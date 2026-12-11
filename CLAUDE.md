@@ -43,6 +43,8 @@ trabajo real.
   - En PS 5.1, `@(... | ConvertFrom-Json)` envuelve el arreglo: asignar a una variable primero.
   - En PS 5.1 (build 26100), `@($lista)` con una `List[object]` falla con "Los tipos de argumentos no
     coinciden": usar `[object[]]$lista` o `.ToArray()`.
+  - En PS 5.1, `Get-Content` sin `-Encoding UTF8` lee los archivos UTF-8 como ANSI y rompe las tildes. Para
+    leer o escribir docs y JSON, usar `[IO.File]::ReadAllText/WriteAllText` con UTF-8 sin BOM.
 
 ## Pruebas del motor
 - `COMPROBAR.bat` (o `LabSetup.ps1 -Comprobar`) valida un pendrive sin tocar nada y sin pedir admin.
