@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- LabSetup.exe: configurador portable (un solo .exe para Windows 10/11, que ya traen .NET Framework 4.8).
+       Compilar: dotnet build -c Release   (o tools\compilar-configurador.ps1, que deja el exe en publicar\) -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>LabSetup</AssemblyName>
+    <RootNamespace>LabSetup</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>LabSetup</Product>
+    <Company>Benjamin Hidalgo</Company>
+    <Authors>Benjamin Hidalgo</Authors>
+    <Copyright>Copyright (c) 2026 Benjamin Hidalgo - MIT</Copyright>
+    <Description>Configurador de salas de computacion (LabSetup)</Description>
+    <ApplicationIcon>recursos\labsetup.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <!-- Sin .exe.config: el exe funciona solo -->
+    <GenerateAppConfig>false</GenerateAppConfig>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <!-- El motor (lo que va al pendrive) viaja DENTRO del exe: "Preparar pendrive" lo escribe tal cual -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\motor\**\*" LogicalName="motor/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="recursos\labsetup.ico" LogicalName="labsetup.ico" />
+  </ItemGroup>
+</Project>

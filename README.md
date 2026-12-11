@@ -35,6 +35,13 @@ docs/           formato de datos, manuales y despliegue
 tools/          utilidades de desarrollo (verificación antes de cada commit)
 ```
 
+## Compilar
+
+- **Configurador:** `tools\compilar-configurador.ps1`. Necesita el SDK de .NET y deja `publicar\LabSetup.exe`,
+  que funciona en cualquier Windows 10/11 sin instalar nada.
+- **Motor:** no se compila. Son scripts de PowerShell 5.1 que el configurador lleva dentro y copia al pendrive.
+- **Pruebas del motor:** `tools\probar-motor.ps1`.
+
 ## Datos privados
 
 El repositorio **no contiene** datos de ninguna institución. Dominio, redes, cuentas, claves y licencias viven

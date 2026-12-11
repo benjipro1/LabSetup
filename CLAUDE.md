@@ -46,6 +46,24 @@ trabajo real.
   - En PS 5.1, `Get-Content` sin `-Encoding UTF8` lee los archivos UTF-8 como ANSI y rompe las tildes. Para
     leer o escribir docs y JSON, usar `[IO.File]::ReadAllText/WriteAllText` con UTF-8 sin BOM.
 
+## Configurador (`configurador/`)
+- Compilar: `tools/compilar-configurador.ps1` → `publicar/LabSetup.exe` (unos 280 KB; el motor va embebido como
+  recurso y "Preparar pendrive" lo escribe tal cual).
+- Opciones sin ventana (sirven para pruebas):
+  - `--datos <carpeta>`: otra área de trabajo.
+  - `--importar <carpeta anterior>`: escribe `importar.log` en el área de trabajo.
+  - `--generar-ini`: escribe `generar-ini.log`.
+  - `--preparar <destino>`: escribe `preparar.log`.
+  - `--captura <carpeta>`: un PNG por pantalla.
+- La interfaz se arma en código (sin diseñador), con piezas en `src/Ui/Estilo.cs`:
+  - `Seccion` es una tarjeta con hijos `Dock=Top` y alto calculado. `AutoSize` en paneles anidados achica el
+    ancho a casi nada.
+  - `Fila` pone la ayuda debajo del campo.
+  - `Columna` es un panel con scroll cuyos hijos ocupan todo el ancho.
+- Revisar cómo se ve: compilar, `--captura` sobre un área de trabajo de prueba y mirar los PNG.
+- `DataContractJsonSerializer` no ejecuta los inicializadores de campos: después de `Json.Leer` llamar a
+  `Normalizar()`.
+
 ## Pruebas del motor
 - `COMPROBAR.bat` (o `LabSetup.ps1 -Comprobar`) valida un pendrive sin tocar nada y sin pedir admin.
 - Prueba en seco: `tools/probar-motor.ps1`. Arma un pendrive con `ejemplos/` + `motor/` y prueba la configuración,
