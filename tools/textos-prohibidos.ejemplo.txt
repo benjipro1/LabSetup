@@ -1,0 +1,8 @@
+# Copia este archivo como textos-prohibidos.txt (NO se versiona) y escribe los textos reales de tu lugar de
+# trabajo que nunca deben llegar al repositorio publico. Uno por linea; no distingue mayusculas.
+# Ejemplos ficticios:
+nombre-de-la-institucion
+dominio.interno
+RED_WIFI_REAL
+cuenta-de-autologon-real
+PREFIJO-REAL-DE-EQUIPOS

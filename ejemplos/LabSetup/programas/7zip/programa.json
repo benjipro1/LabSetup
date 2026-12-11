@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "7zip",
+  "nombre": "7-Zip 24.08",
+  "tipo": "exe-silencioso",
+  "instalador": "7z2408-x64.exe",
+  "argumentos": "/S",
+  "codigosOk": [0],
+  "tiempoMaximoMin": 10,
+  "verificar": { "tipo": "archivo", "valor": "%ProgramFiles%\\7-Zip\\7z.exe" },
+  "acciones": []
+}

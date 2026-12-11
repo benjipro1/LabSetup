@@ -1,0 +1,43 @@
+# LabSetup
+
+Herramienta para configurar los PCs de salas de computación después de clonarlos. Se habla español en el
+código, los mensajes y la documentación. **Repositorio público**: nunca escribir datos reales de una
+institución (dominio, redes, cuentas, nombres de equipos, IPs, licencias, claves). Esos datos viven solo en
+los JSON del pendrive y del área de trabajo. Los ejemplos usan datos ficticios: `ejemplo.local`, `EJEMPLO`,
+`LAB_WIFI`, el prefijo `SEDWSA01LC` y las IPs de documentación `192.0.2.x`.
+
+Si existe `CLAUDE.local.md` (privado y no versionado), ahí están los datos y el historial del lugar de
+trabajo real.
+
+## Componentes
+- `motor/`: corre en el PC de la sala desde el pendrive (`INICIAR.bat` → PowerShell **5.1**).
+  - Archivos `.ps1` en **ASCII** (sin tildes ni ñ), porque PowerShell 5.1 lee mal UTF-8 sin BOM.
+  - Validar la sintaxis con `[System.Management.Automation.Language.Parser]::ParseFile(...)`.
+  - Fases: F1 red, nombre y dominio (reinicia) → F2 Autologon, módulos y programas (termina en Deep Freeze o
+    en un reinicio) → F3 verificación.
+- `configurador/`: `LabSetup.exe`, C# WinForms con destino .NET Framework 4.8, compilado con el SDK de .NET.
+  - **Portable**: un solo exe, sin DLL extra ni escrituras en el registro o en AppData.
+  - JSON con `DataContractJsonSerializer`.
+  - Sus datos van en `LabSetup-datos\`, junto al exe.
+  - No usar ps2exe: los antivirus lo marcan.
+- `dashboard/`: Rust (Axum + SQLite + Askama + htmx + Pico.css embebidos), en un contenedor Docker detrás
+  de un túnel de Cloudflare con Access.
+- El formato de todos los JSON está en `docs/formato-datos.md`. Es el contrato entre los tres componentes:
+  si cambia, se actualizan los tres y los ejemplos.
+
+## Reglas
+- Antes de cada commit corre `tools/verificar-publico.ps1` (hook en `.githooks`; se activa con
+  `tools/instalar-hooks.ps1`). No saltarlo con `--no-verify`.
+- `.gitattributes` tiene `* -text`: Git no cambia los finales de línea, porque los archivos del motor se
+  comparan por hash con el pendrive.
+- Lecciones del motor que no hay que perder al refactorizar (vienen de uso real):
+  - Unir al dominio con `Rename-Computer` + `Add-Computer -Options JoinWithNewName,AccountCreate` contra un
+    DC con IP interna verificada (389 y 445), con un máximo de 2 intentos.
+  - Corregir la hora contra el DC si difiere en más de 60 s.
+  - No iniciar desde el script servicios de control remoto recién instalados: el EDR corporativo corta el
+    proceso. Se dejan en automático para que arranquen con el reinicio.
+  - `Setup.exe` de algunos instaladores vuelve antes que su MSI: esperar mientras el mutex
+    `Global\_MSIExecute` siga tomado.
+  - `trap` global + marca `EN_CURSO_<serie BIOS>` para detectar cortes desde afuera.
+  - `netsh wlan delete profile` devuelve 0 aunque no encuentre el perfil.
+  - En PS 5.1, `@(... | ConvertFrom-Json)` envuelve el arreglo: asignar a una variable primero.

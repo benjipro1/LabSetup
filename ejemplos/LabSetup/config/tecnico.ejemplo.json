@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "nombre": "Ana Pérez",
+  "contacto": "ana.perez@ejemplo.cl",
+  "predeterminados": {
+    "nomenclatura": { "sede": "SED", "tipo": "WS", "uso": "LC", "digitosEquipo": 2, "numeroProfesor": "00" },
+    "red": { "tipo": "wifi", "ssid": "LAB_WIFI" },
+    "dominio": { "unir": true, "fqdn": "ejemplo.local", "netbios": "EJEMPLO", "ou": "" },
+    "autologon": { "alumno": "EJEMPLO\\lab-alumno", "profesor": "EJEMPLO\\lab-docente" }
+  }
+}

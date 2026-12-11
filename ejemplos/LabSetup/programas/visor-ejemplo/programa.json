@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "visor-ejemplo",
+  "nombre": "Visor de ejemplo (muestra todas las acciones)",
+  "tipo": "msi",
+  "instalador": "VisorEjemplo.msi",
+  "argumentos": "INSTALLDIR=\"%ProgramFiles%\\Visor\" SALA={SALA}",
+  "codigosOk": [0, 3010],
+  "tiempoMaximoMin": 20,
+  "verificar": { "tipo": "desinstalar", "valor": "Visor de ejemplo" },
+  "acciones": [
+    { "tipo": "servicio", "nombre": "VisorAgente", "accion": "detener" },
+    { "tipo": "copiar-por-sala", "archivo": "config.ini", "destino": "%ProgramData%\\Visor\\config.ini" },
+    { "tipo": "plantilla", "origen": "equipo.plantilla.ini", "destino": "%ProgramData%\\Visor\\equipo.ini" },
+    { "tipo": "registro", "ruta": "HKLM:\\SOFTWARE\\Visor", "nombre": "Sala", "valor": "{SALA}", "tipoValor": "String" },
+    { "tipo": "comando", "ejecutable": "%ProgramFiles%\\Visor\\visorcfg.exe", "argumentos": "/equipo {NOMBRE}", "codigosOk": [0] },
+    { "tipo": "servicio", "nombre": "VisorAgente", "accion": "automatico" },
+    { "tipo": "copiar", "origen": "manual.pdf", "destino": "%PUBLIC%\\Desktop\\Manual del visor.pdf", "aplicaA": "profesor" }
+  ]
+}

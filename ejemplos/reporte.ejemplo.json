@@ -1,0 +1,27 @@
+{
+  "esquema": "labsetup.reporte/1",
+  "runId": "3f2c8a8e-1d7b-4c55-9a0e-6b1f0e2d9c41",
+  "versionLabSetup": "1.0.0",
+  "inicio": "2026-12-11T11:58:02-03:00",
+  "fin": "2026-12-11T12:05:49-03:00",
+  "equipo": "SEDWSA01LC0105",
+  "equipoAnterior": "SEDWSA01LC0105",
+  "serie": "ABC1234XYZ",
+  "sala": { "id": "101", "nombre": "Laboratorio 101", "prefijo": "SEDWSA01LC01", "cantidadEquipos": 30, "configuradaPor": "Ana Pérez" },
+  "tecnico": "Ana Pérez",
+  "fase": "F2",
+  "tipoEquipo": "alumno",
+  "resultado": "ok",
+  "errores": 0,
+  "avisos": 1,
+  "modulos": { "autologon": "ok", "netsupport": "ok", "office": "aviso", "deepfreeze": "lanzado" },
+  "programas": { "7zip": "ok", "visor-ejemplo": "ok" },
+  "pasos": [
+    { "paso": "Autologon (EJEMPLO\\lab-alumno)", "estado": "ok", "mensajes": ["Autologon configurado"] },
+    { "paso": "NetSupport School (alumno, sala LAB101)", "estado": "ok", "mensajes": ["Instalado y registrado (codigo 0)", "client32u.ini: LAB101"] },
+    { "paso": "Office", "estado": "aviso", "mensajes": ["ProPlus 2024 (...XXXXX): ACTIVADA", "VisioPro2024Volume sin activar (no hay clave para el)"] },
+    { "paso": "Programa 7-Zip 24.08", "estado": "ok", "mensajes": ["Instalado (codigo 0)"] },
+    { "paso": "Deep Freeze", "estado": "ok", "mensajes": ["Instalador lanzado; el equipo se reinicia solo"] }
+  ],
+  "log": { "archivo": "SEDWSA01LC0105_20261211_115802_F2.log", "bytes": 18234, "sha256": "0000000000000000000000000000000000000000000000000000000000000000" }
+}

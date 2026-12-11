@@ -1,0 +1,28 @@
+# --- Datos privados: NUNCA al repositorio (el repo es publico) ---
+secretos.json
+**/config/tecnico.json
+LabSetup-datos/
+# Lista de textos internos que bloquea tools/verificar-publico.ps1
+tools/textos-prohibidos.txt
+# Notas internas para Claude Code (datos reales del lugar de trabajo)
+CLAUDE.local.md
+
+# --- Registros que generan el motor y el dashboard ---
+logs/
+*.log
+resumen.csv
+
+# --- Instaladores y binarios de terceros (viven en el pendrive) ---
+*.exe
+*.msi
+*.ini
+# ...salvo las plantillas ficticias de los ejemplos
+!ejemplos/**/*.ini
+
+# --- Compilacion ---
+bin/
+obj/
+target/
+publicar/
+*.user
+.vs/

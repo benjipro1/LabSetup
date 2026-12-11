@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "102",
+  "nombre": "Sala de prueba sin dominio",
+  "configuradaPor": "Ana Pérez",
+  "actualizada": "2026-12-11T10:30:00-03:00",
+  "nomenclatura": {
+    "sede": "SED", "tipo": "WS", "torre": "B", "piso": "00", "uso": "LC", "codigoSala": "02",
+    "prefijo": "SEDWSB00LC02",
+    "digitosEquipo": 2,
+    "numeroProfesor": "",
+    "cantidadEquipos": 12
+  },
+  "red": { "tipo": "cable" },
+  "dominio": { "unir": false },
+  "autologon": { "alumno": ".\\alumno" },
+  "modulos": {
+    "netsupport": { "activo": false },
+    "office": { "activo": false },
+    "deepfreeze": { "activo": false }
+  },
+  "programas": [
+    { "id": "7zip", "aplicaA": "todos" }
+  ]
+}
