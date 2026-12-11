@@ -1,0 +1,33 @@
+LABSETUP - configuracion de PCs de sala despues de clonar
+==========================================================
+
+Este pendrive lo prepara LabSetup.exe (en el PC del tecnico). No edites los archivos a mano:
+usa LabSetup.exe y vuelve a "Preparar pendrive".
+
+EN CADA PC DE LA SALA
+  1. Abrir INICIAR.bat (acepta el permiso de administrador).
+  2. [1] Fase 1: elige la sala y el numero de equipo. Conecta la red, cambia el nombre, une al
+     dominio (si la sala lo usa) y reinicia.
+  3. Iniciar sesion con la cuenta que indica la pantalla y abrir INICIAR.bat de nuevo.
+  4. [2] Fase 2: Autologon, NetSupport, Office, programas de la sala y Deep Freeze. Termina
+     reiniciando (Deep Freeze reinicia solo). NO retires el pendrive hasta que reinicie.
+  5. Despues del reinicio: [3] Verificar.
+  El PC del profesor es el numero indicado en la sala (normalmente 00): Tutor y sin Deep Freeze.
+
+OTRAS HERRAMIENTAS
+  COMPROBAR.bat    revisa que el pendrive este completo (no cambia nada; sirve en cualquier PC).
+  DIAGNOSTICO.bat  junta informacion de un PC con problemas en logs\Sala<id>\diagnostico\.
+
+REGISTROS
+  logs\Sala<id>\instalacion|errores|verificacion\  un registro por ejecucion
+  logs\resumen.csv                                 una fila por ejecucion (abrir con Excel)
+  logs\reportes\                                   reportes para el dashboard que no se pudieron
+                                                   enviar: subelos desde la pagina "Subir" del dashboard.
+
+Si la ventana se cierra sola en medio de un paso, la siguiente vez que abras INICIAR.bat en ese
+PC te dira en que paso se corto (antivirus, ventana cerrada, pendrive retirado...).
+
+ATENCION: config\secretos.json tiene las claves (Wi-Fi, cuentas, Office, licencias).
+Trata este pendrive como una llave: no lo dejes en equipos de alumnos ni en carpetas compartidas.
+
+LabSetup - Benjamin Hidalgo - github.com/benjipro1

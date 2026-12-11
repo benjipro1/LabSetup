@@ -41,3 +41,11 @@ trabajo real.
   - `trap` global + marca `EN_CURSO_<serie BIOS>` para detectar cortes desde afuera.
   - `netsh wlan delete profile` devuelve 0 aunque no encuentre el perfil.
   - En PS 5.1, `@(... | ConvertFrom-Json)` envuelve el arreglo: asignar a una variable primero.
+  - En PS 5.1 (build 26100), `@($lista)` con una `List[object]` falla con "Los tipos de argumentos no
+    coinciden": usar `[object[]]$lista` o `.ToArray()`.
+
+## Pruebas del motor
+- `COMPROBAR.bat` (o `LabSetup.ps1 -Comprobar`) valida un pendrive sin tocar nada y sin pedir admin.
+- Prueba en seco: `tools/probar-motor.ps1`. Arma un pendrive con `ejemplos/` + `motor/` y prueba la configuración,
+  los comodines, las acciones, los reportes, el envío a un dashboard falso en localhost y la detección de cortes.
+  Sale con 1 si algo falla. Las fases reales (dominio, instaladores) solo se prueban en un PC de sala.

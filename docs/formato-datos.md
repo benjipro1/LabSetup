@@ -10,8 +10,8 @@ Ejemplos completos y ficticios en [`ejemplos/LabSetup/`](../ejemplos/LabSetup/).
 
 ```
 <letra>:\LabSetup\
-  INICIAR.bat  DIAGNOSTICO.bat  LEEME.txt
-  motor\                       LabSetup.ps1 + modulos\*.ps1
+  INICIAR.bat  COMPROBAR.bat  DIAGNOSTICO.bat  LEEME.txt     (desde motor/raiz/ del repositorio)
+  motor\                       LabSetup.ps1, Diagnostico.ps1 + modulos\*.ps1
   config\
     tecnico.json               dueño del pendrive (lo escribe "Preparar pendrive")
     secretos.json              claves: redes, cuentas, Office, licencia de NetSupport, dashboard
@@ -179,10 +179,33 @@ Va **en texto plano**: el pendrive debe tratarse como una llave. Nunca se versio
 ```
 logs\Sala<id>\instalacion\   logs\Sala<id>\errores\   logs\Sala<id>\verificacion\   logs\SinSala\
 logs\_en_curso\              (interno: registro y marca EN_CURSO mientras corre)
-logs\reportes\<runId>.json   un reporte por ejecución, junto a su .log
-logs\reportes\enviados\      reportes que el dashboard ya aceptó
-logs\resumen.csv             una fila por ejecución (";" para Excel)
+logs\reportes\<runId>_r<n>.json   reportes pendientes de enviar (su .log está en logs\Sala<id>\...)
+logs\reportes\enviados\           reportes que el dashboard ya aceptó
+logs\reportes\rechazados\         reportes que el dashboard rechazó, con <nombre>.motivo.txt
+logs\resumen.csv                  una fila por ejecución (";" para Excel)
 ```
+
+Una ejecución (`runId`) puede tener varias **revisiones**. Por ejemplo, la fase 2 genera la revisión 1 justo
+antes de lanzar Deep Freeze (`deepfreeze: "lanzado"`). Si el instalador vuelve, agrega el resultado al log y
+genera la revisión 2 con `deepfreeze: "ok"` o `"error"`. El dashboard muestra la revisión más alta.
+
+### Envío al dashboard
+
+```
+POST {dashboard.url}/api/v1/reportes
+Authorization: Bearer {dashboard.token}
+CF-Access-Client-Id / CF-Access-Client-Secret: {cfAccessClientId} / {cfAccessClientSecret}   (si hay)
+Content-Type: application/json; charset=utf-8
+
+{ "reporte": { ...reporte... }, "log": "<contenido del .log en base64>" }
+```
+
+Respuestas que entiende el motor:
+- `200` o `201`: aceptado; el reporte pasa a `enviados\`.
+- `401`, `403`, `408`, `429`, `5xx` o sin red: queda pendiente.
+- Otro `4xx` (ej. `409` o `422`): rechazado; pasa a `rechazados\` con el motivo (cuerpo de la respuesta).
+
+Después de un envío aceptado, el motor reintenta hasta 20 reportes pendientes del pendrive.
 
 ### Reporte de una ejecución (`esquema: labsetup.reporte/1`)
 
@@ -190,6 +213,7 @@ logs\resumen.csv             una fila por ejecución (";" para Excel)
 {
   "esquema": "labsetup.reporte/1",
   "runId": "3f2c8a8e-1d7b-4c55-9a0e-6b1f0e2d9c41",
+  "revision": 1,
   "versionLabSetup": "1.0.0",
   "inicio": "2026-12-11T11:58:02-03:00",
   "fin": "2026-12-11T12:05:49-03:00",
@@ -220,15 +244,18 @@ logs\resumen.csv             una fila por ejecución (";" para Excel)
 - Estado de cada módulo y programa: `ok`, `aviso`, `error`, `omitido` (inactivo o no aplica a este tipo de
   equipo) o `lanzado` (Deep Freeze: el instalador quedó corriendo y reinicia solo).
 
+- `equipo`: el nombre que tendrá el PC (en la fase 1 es el nombre nuevo, que se aplica al reiniciar).
+  `equipoAnterior`: el nombre al empezar.
+
 **Reglas del dashboard**
-- Un reporte es único por `runId`.
+- Un reporte es único por `runId` + `revision`.
 - Un log es único por `sha256`.
 - Se acepta:
-  - un reporte nuevo;
+  - un reporte nuevo (o una revisión nueva de un `runId` ya recibido);
   - el mismo reporte otra vez (responde "ya existe", sin cambios);
   - un log cuyo hash coincide con un reporte ya recibido.
 - Se rechaza:
-  - un `runId` ya recibido con otro contenido;
+  - un `runId` + `revision` ya recibido con otro contenido;
   - un log que no coincide con el `sha256` de su reporte;
   - JSON que no cumple este esquema;
   - archivos de más de 10 MB.

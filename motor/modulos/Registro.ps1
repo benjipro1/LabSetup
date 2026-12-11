@@ -1,0 +1,270 @@
+# Registro.ps1 - registro (transcript), marca de "en curso" para detectar cortes, resumen.csv y reportes
+# para el dashboard (formato labsetup.reporte/1, ver docs/formato-datos.md).
+#
+#   logs\_en_curso\              registro y marca EN_CURSO_<serie> mientras corre
+#   logs\Sala<id>\instalacion|errores|verificacion|diagnostico\
+#   logs\SinSala\...             si se salio antes de saber la sala
+#   logs\reportes\<runId>_r<n>.json   pendientes de enviar; enviados\ y rechazados\ una vez procesados
+#   logs\resumen.csv             una fila por ejecucion (";" para Excel)
+
+function Iniciar-Registro {
+    $script:DirLogs     = $script:Cfg.DirLogs
+    $script:DirCurso    = Join-Path $script:DirLogs '_en_curso'
+    $script:DirReportes = Join-Path $script:DirLogs 'reportes'
+    New-Item -ItemType Directory -Force $script:DirCurso, $script:DirReportes -ErrorAction SilentlyContinue | Out-Null
+    $script:Inicio         = Get-Date
+    $script:RunId          = [guid]::NewGuid().ToString()
+    $script:Revision       = 0
+    $script:EquipoAnterior = $env:COMPUTERNAME
+    $script:NombreNuevo    = $null     # nombre que tendra el equipo tras la fase 1
+    $script:SalaActual     = $null
+    $script:FaseLog        = $null
+    $script:TipoEquipo     = ''
+    $script:LogFinal       = $null
+    $script:Serie          = Get-Serie
+    $script:Marca          = Join-Path $script:DirCurso "EN_CURSO_$($script:Serie).txt"
+    $script:LogActual      = Join-Path $script:DirCurso "$($env:COMPUTERNAME)_$(Get-Date -Format yyyyMMdd_HHmmss).log"
+    try { Start-Transcript -Path $script:LogActual | Out-Null }
+    catch { Write-Host "[!] No se pudo crear el registro en logs\ (pendrive protegido o lleno?)" -ForegroundColor Yellow }
+}
+
+function Cancelar-Registro {
+    # Se salio del menu sin elegir una fase: no queda registro ni reporte
+    try { Stop-Transcript | Out-Null } catch {}
+    Quitar-Marca
+    if ($script:LogActual) { Remove-Item $script:LogActual -Force -ErrorAction SilentlyContinue }
+    $script:LogActual = $null
+}
+
+function Fijar-Sala($sala) { $script:SalaActual = $sala; Guardar-Marca }
+
+function Get-CarpetaSala([string]$salaId, [string]$equipo) {
+    if (-not $salaId -and $equipo) { $e = Get-SalaDeEquipo $equipo; if ($e) { $salaId = $e.Sala.Id } }
+    if ($salaId) { "Sala$salaId" } else { 'SinSala' }
+}
+
+# ------------------------------------------------------------------ marca EN_CURSO
+function Guardar-Marca {
+    if (-not $script:Marca) { return }
+    try {
+        @("Equipo : $env:COMPUTERNAME",
+          "Sala   : $(if ($script:SalaActual) { $script:SalaActual.Id } else { '(sin elegir)' })",
+          "Fase   : $script:FaseLog",
+          "Paso   : $script:PasoActual",
+          "Hora   : $(Get-Date -Format 'dd-MM-yyyy HH:mm:ss')",
+          "Inicio : $($script:Inicio.ToString('yyyy-MM-ddTHH:mm:sszzz'))",
+          "Tipo   : $script:TipoEquipo",
+          "Nuevo  : $script:NombreNuevo",
+          "RunId  : $script:RunId",
+          "Log    : $script:LogActual") | Set-Content $script:Marca -Encoding UTF8 -ErrorAction Stop
+    } catch {}
+}
+function Quitar-Marca { if ($script:Marca) { Remove-Item $script:Marca -Force -ErrorAction SilentlyContinue } }
+
+function Revisar-Corte {
+    # Si la ejecucion anterior en este PC no alcanzo a terminar (ventana cerrada, pendrive retirado, corte de
+    # luz o el antivirus cerro el proceso), lo explica, archiva su registro como _CORTADO y genera su reporte.
+    if (-not (Test-Path $script:Marca)) { return }
+    $m = @{}
+    Get-Content $script:Marca -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($_ -match '^(\w+)\s*:\s?(.*)$') { $m[$Matches[1]] = $Matches[2].Trim() }
+    }
+    Write-Host ""
+    Write-Host "  ================================================================" -ForegroundColor Yellow
+    Write-Host "   LA EJECUCION ANTERIOR EN ESTE PC SE CORTO SIN TERMINAR" -ForegroundColor Yellow
+    Write-Host "  ================================================================" -ForegroundColor Yellow
+    foreach ($k in 'Equipo', 'Sala', 'Fase', 'Paso', 'Hora') { Write-Host ("   {0,-7}: {1}" -f $k, $m[$k]) -ForegroundColor Yellow }
+    Write-Host ""
+    Write-Host "   El motor no alcanzo a mostrar ningun error: algo lo cerro desde afuera." -ForegroundColor Yellow
+    Write-Host "   Causas posibles: se cerro la ventana, se retiro el pendrive, el equipo se reinicio o" -ForegroundColor Yellow
+    Write-Host "   se apago, o el ANTIVIRUS corto el proceso (si pasa siempre en el mismo paso, es lo" -ForegroundColor Yellow
+    Write-Host "   mas probable: ejecuta DIAGNOSTICO.bat y revisa la consola del antivirus)." -ForegroundColor Yellow
+
+    $salaId = if ($m['Sala'] -match '^[A-Za-z0-9-]+$') { $m['Sala'] } else { '' }
+    $fase   = if ($m['Fase'] -match '^F\d$') { $m['Fase'] } else { '' }
+    $log    = $m['Log']
+    if ($log -and (Test-Path $log)) {
+        $dest = Join-Path $script:DirLogs "$(Get-CarpetaSala $salaId $m['Equipo'])\errores"
+        New-Item -ItemType Directory -Force $dest | Out-Null
+        $nuevo = Join-Path $dest "$([IO.Path]::GetFileNameWithoutExtension($log))$(if ($fase) { "_$fase" })_CORTADO.log"
+        Move-Item $log $nuevo -Force -ErrorAction SilentlyContinue
+        if (Test-Path $nuevo) {
+            Write-Host "   Registro cortado guardado en: $nuevo" -ForegroundColor Yellow
+            Agregar-Resumen $m['Equipo'] (Get-CarpetaSala $salaId $m['Equipo']) $fase 'errores_CORTADO' '' '' $m['RunId'] $nuevo
+            $sala = if ($salaId) { Get-Sala $salaId } else { $null }
+            $rep = Nuevo-Reporte -RunId $m['RunId'] -Revision 1 -Inicio $m['Inicio'] `
+                -Equipo $(if ($m['Nuevo']) { $m['Nuevo'] } else { $m['Equipo'] }) -EquipoAnterior $m['Equipo'] `
+                -Sala $sala -Fase $fase -TipoEquipo $m['Tipo'] -Resultado 'cortado' -Errores 1 -Avisos 0 `
+                -Modulos ([ordered]@{}) -Programas ([ordered]@{}) `
+                -Pasos @([ordered]@{ paso = $m['Paso']; estado = 'error'; mensajes = @("El proceso se corto en este paso ($($m['Hora'])): lo cerraron desde afuera") })
+            Escribir-Reporte $rep $nuevo | Out-Null
+        }
+    }
+    Write-Host ""
+    Quitar-Marca
+    Read-Host "   Enter para continuar"
+}
+
+# ------------------------------------------------------------------ archivar registro
+function Archivar-Log([bool]$conError, [string]$sufijo = '') {
+    # Cierra el registro, lo mueve a logs\Sala<id>\instalacion|errores|verificacion\ y genera el reporte.
+    # Solo una vez por ejecucion.
+    if ($script:LogFinal -or -not $script:LogActual) { return }
+    try { Stop-Transcript | Out-Null } catch {}
+    if (-not (Test-Path $script:LogActual)) { return }
+    $tipo    = if ($conError) { 'errores' } elseif ($script:FaseLog -eq 'F3') { 'verificacion' } else { 'instalacion' }
+    $salaId  = if ($script:SalaActual) { $script:SalaActual.Id } else { '' }
+    $carpeta = Get-CarpetaSala $salaId $env:COMPUTERNAME
+    $destDir = Join-Path $script:DirLogs "$carpeta\$tipo"
+    $base    = [IO.Path]::GetFileNameWithoutExtension($script:LogActual)
+    $fase    = if ($script:FaseLog) { "_$($script:FaseLog)" } else { '' }
+    try {
+        New-Item -ItemType Directory -Force $destDir | Out-Null
+        $script:LogFinal = Join-Path $destDir "$base$fase$sufijo.log"
+        Move-Item $script:LogActual $script:LogFinal -Force -ErrorAction Stop
+    } catch { $script:LogFinal = $script:LogActual }
+    Agregar-Resumen $(Get-EquipoReporte) $carpeta $script:FaseLog "$tipo$sufijo" $script:Errores $script:Avisos $script:RunId $script:LogFinal
+    Guardar-Reporte
+}
+
+function Anotar-Log([string[]]$lineas, [bool]$aErrores) {
+    # Agrega lineas al registro ya archivado (ej. resultado de Deep Freeze), lo pasa a errores\ si corresponde
+    # y genera una nueva revision del reporte con el estado actualizado.
+    if (-not $script:LogFinal -or -not (Test-Path $script:LogFinal)) { return }
+    Add-Content $script:LogFinal -Value $lineas -ErrorAction SilentlyContinue
+    if ($aErrores -and $script:LogFinal -match '\\instalacion\\') {
+        $nuevo = $script:LogFinal -replace '\\instalacion\\', '\errores\'
+        New-Item -ItemType Directory -Force (Split-Path $nuevo) | Out-Null
+        Move-Item $script:LogFinal $nuevo -Force -ErrorAction SilentlyContinue
+        if (Test-Path $nuevo) { $script:LogFinal = $nuevo }
+    }
+    Guardar-Reporte
+}
+
+function Agregar-Resumen($equipo, $carpetaSala, $fase, $resultado, $errores, $avisos, $runId, $log) {
+    try {
+        $csv = Join-Path $script:DirLogs 'resumen.csv'
+        if (-not (Test-Path $csv)) { 'Fecha;Equipo;Sala;Fase;Resultado;Errores;Avisos;Tecnico;RunId;Registro' | Set-Content $csv -Encoding UTF8 }
+        $rel = if ($log) { $log.Replace("$($script:DirLogs)\", '') } else { '' }
+        "$(Get-Date -Format 'dd-MM-yyyy HH:mm');$equipo;$($carpetaSala -replace '^Sala', '');$fase;$resultado;$errores;$avisos;$($script:Cfg.Tecnico);$runId;$rel" |
+            Add-Content $csv -Encoding UTF8
+    } catch {}
+}
+
+# ------------------------------------------------------------------ reportes
+function Get-EquipoReporte { if ($script:NombreNuevo) { $script:NombreNuevo } else { $env:COMPUTERNAME } }
+
+function Nuevo-Reporte {
+    param($RunId, [int]$Revision, $Inicio, $Equipo, $EquipoAnterior, $Sala, $Fase, $TipoEquipo, $Resultado,
+          [int]$Errores, [int]$Avisos, $Modulos, $Programas, $Pasos)
+    # En este PS 5.1, @($lista) con una List[object] falla con "Los tipos de argumentos no coinciden":
+    # se usa [object[]]. Y el [ordered] de la sala se arma aparte (dentro del literal tambien fallaba).
+    $listaPasos = [object[]]$Pasos
+    $infoSala = $null
+    if ($Sala) {
+        $infoSala = [ordered]@{}
+        $infoSala.id = $Sala.Id; $infoSala.nombre = $Sala.Nombre; $infoSala.prefijo = $Sala.Prefijo
+        $infoSala.cantidadEquipos = $Sala.Cantidad; $infoSala.configuradaPor = $Sala.ConfiguradaPor
+    }
+    [ordered]@{
+        esquema         = 'labsetup.reporte/1'
+        runId           = [string]$RunId
+        revision        = $Revision
+        versionLabSetup = $script:Version
+        inicio          = [string]$Inicio
+        fin             = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+        equipo          = [string]$Equipo
+        equipoAnterior  = [string]$EquipoAnterior
+        serie           = $script:Serie
+        sala            = $infoSala
+        tecnico         = $script:Cfg.Tecnico
+        fase            = [string]$Fase
+        tipoEquipo      = [string]$TipoEquipo
+        resultado       = $Resultado
+        errores         = $Errores
+        avisos          = $Avisos
+        modulos         = $Modulos
+        programas       = $Programas
+        pasos           = $listaPasos
+    }
+}
+
+function Guardar-Reporte {
+    # Reporte de la ejecucion actual (cada llamada es una revision nueva: 1, 2...)
+    if (-not $script:FaseLog -or -not $script:LogFinal -or -not (Test-Path $script:LogFinal)) { return }
+    $script:Revision++
+    $res = if ($script:Errores -gt 0) { 'errores' } else { 'ok' }
+    $rep = Nuevo-Reporte -RunId $script:RunId -Revision $script:Revision -Inicio $script:Inicio.ToString('yyyy-MM-ddTHH:mm:sszzz') `
+        -Equipo (Get-EquipoReporte) -EquipoAnterior $script:EquipoAnterior -Sala $script:SalaActual -Fase $script:FaseLog `
+        -TipoEquipo $script:TipoEquipo -Resultado $res -Errores $script:Errores -Avisos $script:Avisos `
+        -Modulos $script:EstadoModulos -Programas $script:EstadoProgramas -Pasos $script:Pasos
+    Escribir-Reporte $rep $script:LogFinal | Out-Null
+}
+
+function Escribir-Reporte($rep, [string]$rutaLog) {
+    try {
+        $f = Get-Item $rutaLog -ErrorAction Stop
+        $rep.log = [ordered]@{ archivo = $f.Name; bytes = $f.Length; sha256 = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower() }
+        $ruta = Join-Path $script:DirReportes "$($rep.runId)_r$($rep.revision).json"
+        Escribir-Utf8 $ruta ($rep | ConvertTo-Json -Depth 8)
+    } catch {
+        Write-Host "  [!] No se pudo guardar el reporte: $($_.Exception.Message)" -ForegroundColor Yellow
+        return 'error'
+    }
+    $r = Enviar-Reporte $ruta $f.FullName
+    if ($r -eq 'enviado') { Enviar-Pendientes }
+    return $r
+}
+
+function Enviar-Reporte([string]$rutaRep, [string]$rutaLog) {
+    # POST {url}/api/v1/reportes con {"reporte": {...}, "log": "<base64>"}. Sin url: queda en el pendrive.
+    $d = $script:Cfg.Dashboard
+    if (-not $d.Url) { return 'sin-dashboard' }
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $cuerpo = '{"reporte":' + [IO.File]::ReadAllText($rutaRep) + ',"log":"' + [Convert]::ToBase64String([IO.File]::ReadAllBytes($rutaLog)) + '"}'
+        $h = @{}
+        if ($d.Token) { $h['Authorization'] = "Bearer $($d.Token)" }
+        if ($d.CfId)  { $h['CF-Access-Client-Id'] = $d.CfId; $h['CF-Access-Client-Secret'] = $d.CfSecreto }
+        Invoke-WebRequest -Uri "$($d.Url)/api/v1/reportes" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($cuerpo)) `
+            -ContentType 'application/json; charset=utf-8' -Headers $h -TimeoutSec 15 -UseBasicParsing | Out-Null
+        Mover-Reporte $rutaRep 'enviados'
+        Write-Host "  Reporte enviado al dashboard." -ForegroundColor DarkGray
+        return 'enviado'
+    } catch {
+        $codigo = 0; $detalle = $_.Exception.Message
+        try {
+            $resp = $_.Exception.Response
+            if ($resp) {
+                $codigo = [int]$resp.StatusCode
+                $detalle = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd()
+            }
+        } catch {}
+        if ($codigo -ge 400 -and $codigo -lt 500 -and $codigo -notin 401, 403, 408, 429) {
+            Mover-Reporte $rutaRep 'rechazados'
+            try { Escribir-Utf8 ((Join-Path (Join-Path $script:DirReportes 'rechazados') ([IO.Path]::GetFileNameWithoutExtension($rutaRep))) + '.motivo.txt') "HTTP $codigo`r`n$detalle" } catch {}
+            Write-Host "  [!] El dashboard rechazo el reporte (HTTP $codigo). Motivo en logs\reportes\rechazados\." -ForegroundColor Yellow
+            return 'rechazado'
+        }
+        $que = if ($codigo -in 401, 403) { "acceso denegado (HTTP $codigo): revisa el token del dashboard en secretos.json" } else { $detalle }
+        Write-Host "  [!] No se pudo enviar el reporte al dashboard ($que). Queda en el pendrive para subirlo despues." -ForegroundColor Yellow
+        return 'pendiente'
+    }
+}
+
+function Mover-Reporte([string]$ruta, [string]$sub) {
+    $dir = Join-Path $script:DirReportes $sub
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Move-Item $ruta (Join-Path $dir (Split-Path $ruta -Leaf)) -Force -ErrorAction SilentlyContinue
+}
+
+function Enviar-Pendientes {
+    # Reintenta (hasta 20) reportes que quedaron en el pendrive; se detiene en el primer fallo de red
+    $pend = @(Get-ChildItem $script:DirReportes -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -First 20)
+    foreach ($p in $pend) {
+        try { $nombreLog = (Leer-Json $p.FullName).log.archivo } catch { continue }
+        $log = Get-ChildItem $script:DirLogs -Recurse -Filter $nombreLog -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $log) { continue }
+        if ((Enviar-Reporte $p.FullName $log.FullName) -eq 'pendiente') { return }
+    }
+}
