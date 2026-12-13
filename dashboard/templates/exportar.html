@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Exportar{% endblock %}
+{% block contenido %}
+<hgroup>
+  <h1>Exportar</h1>
+  <p>El Excel trae dos hojas: <strong>Equipos</strong> (estado actual de cada PC) y <strong>Ejecuciones</strong> (cada fase que corrió, con sus módulos y programas). Los CSV usan «;» para que Excel los abra bien.</p>
+</hgroup>
+<article>
+  <h4>Todas las salas</h4>
+  <a href="/exportar/labsetup.xlsx" role="button">Excel</a>
+  <a href="/exportar/equipos.csv" role="button" class="secondary outline">CSV de equipos</a>
+  <a href="/exportar/ejecuciones.csv" role="button" class="secondary outline">CSV de ejecuciones</a>
+</article>
+{% if !salas.is_empty() %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Sala</th><th class="num">Equipos con datos</th><th>Descargar</th></tr></thead>
+  <tbody>
+  {% for s in salas %}
+    <tr>
+      <td><a href="/sala/{{ s.url_id }}">{{ s.nombre }}</a></td>
+      <td class="num">{{ s.pcs.len() }}</td>
+      <td><a href="/exportar/labsetup.xlsx?sala={{ s.url_id }}">Excel</a> · <a href="/exportar/equipos.csv?sala={{ s.url_id }}">CSV de equipos</a> · <a href="/exportar/ejecuciones.csv?sala={{ s.url_id }}">CSV de ejecuciones</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

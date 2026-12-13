@@ -12,13 +12,17 @@ Tiene tres partes:
 |---|---|---|
 | **Configurador** (`LabSetup.exe`) | PC del técnico | Define técnicos, salas, nomenclatura, programas y claves, y prepara los pendrives. Es portable: un solo .exe, sin instalador. |
 | **Motor** (`INICIAR.bat` + PowerShell) | PC de la sala, desde el pendrive | Aplica la configuración de la sala en 3 fases: red, nombre y dominio → cuentas y programas → verificación. Deja un registro de todo. |
-| **Dashboard** (contenedor Docker) | Servidor | Muestra qué salas se están configurando y cómo quedó cada PC. Recibe los reportes de los equipos y permite subir registros. |
+| **Dashboard** (contenedor Docker) | Servidor | Muestra el avance de cada sala y cómo quedó cada PC. Recibe los reportes de los equipos, permite subir los registros del pendrive y exporta a Excel. |
 
 ## Descargar
 
 El configurador portable está en [Releases](https://github.com/benjipro1/LabSetup/releases): descarga
 `LabSetup.exe`, ponlo en una carpeta y ábrelo. No se instala; guarda sus datos en `LabSetup-datos\`, junto al
 `.exe`.
+
+El dashboard es la imagen Docker `ghcr.io/benjipro1/labsetup-dashboard`. Se instala con Portainer
+([docs/dashboard.md](docs/dashboard.md)) y se puede publicar con Cloudflare Tunnel + Access
+([docs/cloudflare.md](docs/cloudflare.md)).
 
 ## Cómo se usa (resumen)
 
@@ -53,6 +57,8 @@ tools/          utilidades de desarrollo (verificación antes de cada commit)
   que funciona en cualquier Windows 10/11 sin instalar nada.
 - **Motor:** no se compila. Son scripts de PowerShell 5.1 que el configurador lleva dentro y copia al pendrive.
 - **Pruebas del motor:** `tools\probar-motor.ps1`.
+- **Dashboard:** `docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .` (no necesita Rust
+  instalado) y `tools\probar-dashboard.ps1` para probarlo.
 
 ## Datos privados
 

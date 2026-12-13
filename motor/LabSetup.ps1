@@ -7,12 +7,13 @@
     [2] FASE 2  Autologon -> NetSupport -> Office -> programas extra -> Deep Freeze (o reinicio)
     [3] FASE 3  verifica el equipo (activa Office si falta y el equipo esta descongelado)
     [4] Comprobar el pendrive (no cambia nada; tambien con COMPROBAR.bat, sin admin)
+    -ProbarConexion [-Url <direccion>]: prueba la conexion con el dashboard (PROBAR-CONEXION.bat, sin admin)
 
     Estructura del pendrive:  <letra>:\LabSetup\{INICIAR.bat, motor\, config\, programas\, salas\, logs\}
 #>
-param([switch]$Comprobar)
+param([switch]$Comprobar, [switch]$ProbarConexion, [string]$Url)
 
-$script:Version = '1.1.0'
+$script:Version = '1.2.0'
 $BASE = Split-Path $PSScriptRoot -Parent
 
 foreach ($m in 'Comun', 'Config', 'Registro', 'Red', 'Instalador', 'NetSupport', 'Office', 'DeepFreeze', 'Fases') {
@@ -32,6 +33,10 @@ catch {
 if ($Comprobar) {
     Comprobar-Pendrive
     Read-Host "`nPresiona Enter para cerrar"
+    exit $(if ($script:Errores) { 1 } else { 0 })
+}
+if ($ProbarConexion) {
+    Probar-Conexion $Url
     exit $(if ($script:Errores) { 1 } else { 0 })
 }
 

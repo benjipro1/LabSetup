@@ -1,0 +1,40 @@
+# LabSetup dashboard + tunel de Cloudflare (para Portainer: Stacks > Add stack > Repository).
+# Guia completa: docs/dashboard.md y docs/cloudflare.md.
+#
+# En este modo NO se publica ningun puerto: todo entra por el tunel (cloudflared) y Cloudflare Access pide
+# el correo (OTP) a las personas y el token de servicio a los PCs.
+#
+# Variables (en Portainer: "Environment variables" del stack):
+#   LABSETUP_TOKEN        token de la API (el mismo que va en el Kit base del configurador). Obligatorio.
+#   TUNNEL_TOKEN          token del tunel (Cloudflare Zero Trust > Networks > Tunnels). Obligatorio.
+#   LABSETUP_CF_EQUIPO    dominio del equipo de Zero Trust, ej. miequipo.cloudflareaccess.com
+#   LABSETUP_CF_AUD       "Application Audience (AUD) Tag" de la aplicacion de Access
+#   LABSETUP_ACCESO       validar (por defecto) | confiar | no
+#   LABSETUP_RETENCION_DIAS  dias que se guardan los logs (0 = para siempre, por defecto)
+#   TZ                    zona horaria para mostrar las fechas
+services:
+  dashboard:
+    image: ghcr.io/benjipro1/labsetup-dashboard:${LABSETUP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Santiago}
+      LABSETUP_TOKEN: ${LABSETUP_TOKEN:?Falta LABSETUP_TOKEN}
+      LABSETUP_ACCESO: ${LABSETUP_ACCESO:-validar}
+      LABSETUP_CF_EQUIPO: ${LABSETUP_CF_EQUIPO:-}
+      LABSETUP_CF_AUD: ${LABSETUP_CF_AUD:-}
+      LABSETUP_RETENCION_DIAS: ${LABSETUP_RETENCION_DIAS:-0}
+      LABSETUP_TITULO: ${LABSETUP_TITULO:-LabSetup}
+    volumes:
+      - labsetup-datos:/datos
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Falta TUNNEL_TOKEN}
+    depends_on:
+      - dashboard
+
+volumes:
+  labsetup-datos:

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}{{ equipo }}{% endblock %}
+{% block contenido %}
+<nav aria-label="breadcrumb"><ul><li><a href="/">Avance</a></li><li><a href="/sala/{{ sala_url }}">{{ sala_nombre }}</a></li><li>{{ equipo }}</li></ul></nav>
+<hgroup>
+  <h1>{{ equipo }} <span class="insignia {{ clase }}">{{ estado }}</span></h1>
+  <p>{{ ejecuciones.len() }} ejecución(es), de la más reciente a la más antigua.</p>
+</hgroup>
+
+{% for e in ejecuciones %}
+<details class="ejecucion"{% if e.abierta %} open{% endif %}>
+  <summary>
+    <strong>{{ e.fase }}</strong>
+    <span class="insignia {{ e.clase }}">{{ e.resultado }}</span>
+    <span>{{ e.inicio }}</span>
+    <small class="gris">{{ e.hace }}{% if !e.duracion.is_empty() %} · duró {{ e.duracion }}{% endif %}</small>
+    {% if e.errores > 0 %}<span class="insignia error">{{ e.errores }} error(es)</span>{% endif %}
+    {% if e.avisos > 0 %}<span class="insignia aviso">{{ e.avisos }} aviso(s)</span>{% endif %}
+  </summary>
+  <article>
+    <div class="datos">
+      <div><span>Sala:</span> <a href="/sala/{{ e.sala_url }}">{{ e.sala_nombre }}</a></div>
+      <div><span>Tipo de equipo:</span> {{ e.tipo }}</div>
+      <div><span>Técnico:</span> {{ e.tecnico }}</div>
+      <div><span>Nombre al empezar:</span> {{ e.equipo_anterior }}</div>
+      <div><span>Serie (BIOS):</span> {{ e.serie }}</div>
+      <div><span>LabSetup:</span> {{ e.version }}</div>
+      <div><span>Recibido:</span> {{ e.recibido }} ({{ e.origen }})</div>
+      <div><span>Revisión:</span> {{ e.revision }}{% if e.revisiones > 1 %} de {{ e.revisiones }}{% endif %}</div>
+    </div>
+    {% if !e.anteriores.is_empty() %}<p><small class="gris">Se muestra la revisión más alta. Anteriores: {{ e.anteriores }}.</small></p>{% endif %}
+
+    {% if !e.modulos.is_empty() %}
+    <h6>Módulos</h6>
+    <div class="items">{% for m in e.modulos %}<span>{{ m.nombre }} <span class="insignia {{ m.clase }}">{{ m.estado }}</span></span>{% endfor %}</div>
+    {% endif %}
+    {% if !e.programas.is_empty() %}
+    <h6>Programas</h6>
+    <div class="items">{% for m in e.programas %}<span>{{ m.nombre }} <span class="insignia {{ m.clase }}">{{ m.estado }}</span></span>{% endfor %}</div>
+    {% endif %}
+    {% if !e.pasos.is_empty() %}
+    <h6>Pasos</h6>
+    <ul class="pasos">
+      {% for p in e.pasos %}
+      <li><span class="insignia {{ p.clase }}">{{ p.estado }}</span> {{ p.paso }}
+        {% if !p.mensajes.is_empty() %}<ul>{% for m in p.mensajes %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <footer>
+      Registro <code>{{ e.log_archivo }}</code> ({{ e.log_tamano }}):
+      {% if e.log_estado == "ok" %}
+        <a href="/log/{{ e.log_sha }}">ver</a> · <a href="/log/{{ e.log_sha }}/descargar">descargar</a>
+      {% else if e.log_estado == "borrado" %}
+        <span class="gris">se borró por antigüedad.</span>
+      {% else %}
+        <span class="gris">no ha llegado. Súbelo desde <a href="/subir">Subir registros</a> (está en la carpeta <code>logs</code> del pendrive).</span>
+      {% endif %}
+      <br><small class="gris">Ejecución {{ e.run_id }}</small>
+    </footer>
+  </article>
+</details>
+{% endfor %}
+{% endblock %}

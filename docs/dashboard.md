@@ -1,0 +1,170 @@
+# Dashboard de LabSetup: instalación en Portainer
+
+El dashboard muestra **cómo va la configuración de cada sala**: qué PCs ya pasaron la fase 1, la fase 2 o la
+verificación, cuáles tienen errores y cuáles todavía no reportan. Recibe los reportes que envían los PCs al
+terminar cada fase y también permite **subir a mano** los registros que quedaron en el pendrive.
+
+Es un solo contenedor Docker (`ghcr.io/benjipro1/labsetup-dashboard`) con una base de datos SQLite y los
+registros en un volumen. No necesita base de datos aparte ni nada instalado en la VM, salvo Docker.
+
+## Pantallas
+
+| Pantalla | Para qué |
+|---|---|
+| **Avance** | Una fila por sala: barra de avance, PCs en fase 1, fase 2, verificados, con error y sin datos (contra la cantidad de equipos de la sala), técnico, última actividad y la marca **En configuración** si hubo reportes en las últimas 2 horas. Se actualiza sola cada 30 segundos. |
+| **Sala** | Cada PC con su estado, la lista de números que todavía no reportan y la exportación de la sala. |
+| **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
+| **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
+| **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
+
+## Los tres modos
+
+El modo se elige con **variables de entorno**, sin recompilar nada:
+
+| Modo | Cómo llegan los reportes | Quién puede ver las páginas | Archivo de Portainer |
+|---|---|---|---|
+| **Solo pendrive** | Nadie los envía: se suben en *Subir registros*. | Usuario y contraseña del dashboard. | `dashboard/docker-compose.red.yml` sin `LABSETUP_TOKEN` |
+| **Red interna** | Los PCs los envían a `http://IP-de-la-VM:8080`. | Usuario y contraseña del dashboard. | `dashboard/docker-compose.red.yml` |
+| **Túnel de Cloudflare** | Los PCs los envían a `https://labsetup.tu-dominio` desde cualquier red con internet. | Cloudflare Access: código por correo (OTP) a los correos permitidos. | `dashboard/docker-compose.yml` |
+
+El modo **red interna** solo sirve si la red de las salas llega a la red del servidor. El de **Cloudflare**
+funciona aunque no lleguen, porque el servidor sale a internet y Cloudflare hace de puente. Se explica paso a
+paso en [cloudflare.md](cloudflare.md).
+
+## Variables de entorno
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `LABSETUP_TOKEN` | (vacío) | Token de la API (mínimo 16 caracteres). Es el mismo que va en el **Kit base** del configurador (*Token de la app*). Vacío = la API queda desactivada y solo se suben registros a mano. |
+| `LABSETUP_USUARIO`, `LABSETUP_CLAVE` | (vacío) | Usuario y contraseña para ver las páginas. Van juntos. La API no los usa (usa el token). |
+| `LABSETUP_SECRETO_SESION` | (al azar) | Firma de la sesión. Si no se pone, al reiniciar el contenedor hay que volver a entrar. |
+| `LABSETUP_ACCESO` | `no` | Cloudflare Access: `no`, `validar` (verifica la firma del JWT `Cf-Access-Jwt-Assertion`) o `confiar` (exige la cabecera sin verificarla; solo si el puerto no está publicado). |
+| `LABSETUP_CF_EQUIPO` | | Con `validar`: dominio del equipo de Zero Trust, ej. `miequipo.cloudflareaccess.com`. |
+| `LABSETUP_CF_AUD` | | Con `validar`: *Application Audience (AUD) Tag* de la aplicación de Access. |
+| `LABSETUP_RETENCION_DIAS` | `0` | Días que se guardan los registros (`.log`). `0` = para siempre. Los reportes no se borran; del log queda la marca "borrado por antigüedad". |
+| `LABSETUP_ACTIVA_MIN` | `120` | Minutos sin reportes para que una sala deje de mostrarse "En configuración". |
+| `LABSETUP_TITULO` | `LabSetup` | Título de las páginas. |
+| `LABSETUP_PUERTO` | `8080` | Puerto dentro del contenedor (no hace falta cambiarlo). |
+| `LABSETUP_DATOS` | `/datos` | Carpeta de datos dentro del contenedor (el volumen). |
+| `TZ` | `America/Santiago` en los compose | Zona horaria con que se muestran las fechas. |
+
+Para inventar un token o una contraseña larga, en PowerShell:
+
+```powershell
+$b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b) -replace '[+/=]', ''
+```
+
+## Instalar en Portainer
+
+Antes: la imagen la publica la CI de GitHub en `ghcr.io/benjipro1/labsetup-dashboard` (etiquetas `latest`,
+la versión, por ejemplo `1.2.0`, `main` y `develop` para probar lo que viene). La primera vez que se publica, GitHub la deja **privada**: el dueño
+del repositorio entra a GitHub → su perfil → **Packages** → `labsetup-dashboard` → **Package settings** →
+**Change visibility** → **Public**. Así Portainer la descarga sin usuario ni clave.
+
+1. En Portainer: **Stacks** → **Add stack**.
+2. Nombre: `labsetup`.
+3. **Build method: Repository**.
+   - Repository URL: `https://github.com/benjipro1/LabSetup`
+   - Repository reference: `refs/heads/main` (o una versión fija, por ejemplo `refs/tags/v1.2.0`).
+   - Compose path: `dashboard/docker-compose.red.yml` (red interna o solo pendrive) o
+     `dashboard/docker-compose.yml` (túnel de Cloudflare).
+4. **Environment variables** → *Add an environment variable* por cada una:
+   - Red interna: `LABSETUP_USUARIO`, `LABSETUP_CLAVE`, `LABSETUP_TOKEN` y, si quieres, `LABSETUP_SECRETO_SESION`
+     y `LABSETUP_PUERTO_VM` (puerto de la VM, `8080` por defecto).
+   - Túnel: `LABSETUP_TOKEN`, `TUNNEL_TOKEN`, `LABSETUP_CF_EQUIPO` y `LABSETUP_CF_AUD` (ver
+     [cloudflare.md](cloudflare.md)).
+5. **Deploy the stack**.
+6. Revisa en **Containers** que `labsetup-dashboard-1` quede *healthy*. En sus **Logs** se ve el modo con que
+   arrancó; si falta una variable, el contenedor se detiene y el log dice cuál.
+7. Abre el dashboard:
+   - red interna: `http://IP-de-la-VM:8080`;
+   - túnel: `https://labsetup.tu-dominio`.
+
+### Actualizar
+
+Cuando haya una versión nueva: **Stacks** → `labsetup` → **Pull and redeploy**, con la opción **Re-pull
+image** activada. Los datos quedan en el volumen y no se pierden.
+
+Si fijaste una versión (`LABSETUP_VERSION`, por ejemplo `1.2.0`), cámbiala antes del *redeploy*. Sin esa
+variable se usa `latest`.
+
+## Configurar los pendrives
+
+En el configurador: **Modo técnico** → **Kit base** → sección **Dashboard**:
+
+| Campo | Red interna | Túnel de Cloudflare |
+|---|---|---|
+| Dirección | `http://192.0.2.10:8080` (IP de la VM) | `https://labsetup.tu-dominio` |
+| Token de la app | el `LABSETUP_TOKEN` | el `LABSETUP_TOKEN` |
+| Cloudflare Access ID / secreto | vacíos | *Client ID* y *Client Secret* del token de servicio |
+
+Después, **Preparar pendrive** en cada pendrive. Para comprobarlo en un PC de la sala:
+
+- `PROBAR-CONEXION.bat`: prueba la dirección del pendrive y deja escribir otras. Revisa el nombre (DNS), el
+  puerto, el token y Cloudflare Access, y explica qué falta si algo falla.
+- `COMPROBAR.bat` (o la opción **[4]** de `INICIAR.bat`): hace lo mismo como parte de la revisión del pendrive.
+
+Si el pendrive todavía tiene la versión anterior, en PowerShell (cambia la dirección):
+
+```powershell
+Test-NetConnection 192.0.2.10 -Port 8080
+```
+
+```powershell
+(Invoke-WebRequest http://192.0.2.10:8080/salud -UseBasicParsing).Content
+```
+
+La primera debe decir `TcpTestSucceeded : True` y la segunda `ok`.
+
+## Datos y respaldo
+
+Todo queda en el volumen `labsetup_labsetup-datos` (Portainer le antepone el nombre del stack):
+
+```
+/datos/labsetup.db        reportes (SQLite)
+/datos/logs/ab/<sha256>.log   registros, guardados por su hash
+```
+
+Para respaldar, detén el stack un momento y, en la consola de la VM:
+
+```sh
+docker run --rm -v labsetup_labsetup-datos:/datos -v "$PWD":/respaldo debian:trixie-slim \
+  tar czf /respaldo/labsetup-$(date +%F).tar.gz -C /datos .
+```
+
+## API (para referencia)
+
+Formato completo en [formato-datos.md](formato-datos.md).
+
+- `POST /api/v1/reportes` con `Authorization: Bearer <token>` y `{"reporte": {...}, "log": "<base64>"}`:
+  - `201` nuevo;
+  - `200` ya existe (el mismo reporte otra vez);
+  - `409` mismo `runId` + `revision` con otro contenido;
+  - `422` reporte no válido o el log no coincide con su `sha256`;
+  - `413` más de 10 MB;
+  - `401` token incorrecto;
+  - `403` API desactivada (sin `LABSETUP_TOKEN`) o Cloudflare Access no aceptó la credencial.
+- `GET /api/v1/ping` con el token: `200 {"ok":true,"servicio":"labsetup-dashboard","version":"..."}`.
+- `GET /salud`: `ok`, sin autenticación (la usa el *healthcheck* de Docker).
+
+## Desarrollo
+
+No hace falta Rust instalado: todo se compila en Docker.
+
+```powershell
+docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .
+```
+
+```powershell
+tools\probar-dashboard.ps1 -Imagen labsetup-dashboard:prueba
+```
+
+La primera línea compila y corre las pruebas de Rust (`cargo test`). La segunda levanta contenedores de prueba
+y revisa la API, los duplicados, la subida, la exportación y los modos de acceso. La CI hace lo mismo y, si todo
+pasa, publica la imagen.
+
+Código en `dashboard/`:
+
+- `src/`: Axum, SQLite (`rusqlite`), plantillas Askama.
+- `templates/`: HTML.
+- `static/`: htmx, Pico.css y estilos. Quedan dentro del binario.

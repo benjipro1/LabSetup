@@ -268,3 +268,77 @@ function Enviar-Pendientes {
         if ((Enviar-Reporte $p.FullName $log.FullName) -eq 'pendiente') { return }
     }
 }
+
+# ------------------------------------------------------------------ prueba de conexion con el dashboard
+function Invoke-PruebaHttp([string]$url) {
+    # GET sin seguir redirecciones (Cloudflare Access redirige a su pagina de inicio de sesion si falta el
+    # token de servicio). Devuelve Codigo (0 = sin respuesta), Cuerpo, Ubicacion y Error.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $d = $script:Cfg.Dashboard
+    $resp = $null
+    try {
+        $req = [Net.HttpWebRequest]::Create($url)
+        $req.Method = 'GET'; $req.Timeout = 10000; $req.AllowAutoRedirect = $false; $req.UserAgent = "LabSetup/$script:Version"
+        if ($d.Token) { $req.Headers.Add('Authorization', "Bearer $($d.Token)") }
+        if ($d.CfId)  { $req.Headers.Add('CF-Access-Client-Id', $d.CfId); $req.Headers.Add('CF-Access-Client-Secret', $d.CfSecreto) }
+        $resp = $req.GetResponse()
+    } catch {
+        $ex = $_.Exception
+        while ($ex -and -not ($ex -is [Net.WebException])) { $ex = $ex.InnerException }
+        if ($ex -and $ex.Response) { $resp = $ex.Response }
+        else { return [pscustomobject]@{ Codigo = 0; Cuerpo = ''; Ubicacion = ''; Error = $_.Exception.Message } }
+    }
+    try {
+        $cuerpo = ''
+        try { $cuerpo = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch {}
+        return [pscustomobject]@{ Codigo = [int]$resp.StatusCode; Cuerpo = $cuerpo; Ubicacion = [string]$resp.Headers['Location']; Error = '' }
+    } finally { $resp.Close() }
+}
+
+function Probar-Dashboard([string]$url) {
+    # Revisa, en orden: direccion, nombre (DNS), puerto (TCP) y GET /api/v1/ping con el token y las cabeceras de
+    # Cloudflare Access del pendrive. Problemas de red = aviso (los reportes quedan en el pendrive); problemas de
+    # configuracion (token, Access, otra pagina) = error. Devuelve $true si el dashboard acepta los reportes.
+    $url = ([string]$url).Trim().TrimEnd('/')
+    $u = $null
+    if (-not [Uri]::TryCreate($url, [UriKind]::Absolute, [ref]$u) -or $u.Scheme -notin 'http', 'https') {
+        Falla "Direccion no valida: '$url' (debe empezar con http:// o https://)"; return $false
+    }
+    $ips = @()
+    try { $ips = @([Net.Dns]::GetHostAddresses($u.Host) | ForEach-Object { $_.IPAddressToString }) } catch {}
+    if (-not $ips.Count) { Aviso "No se encuentra el nombre $($u.Host) (DNS): revisa la direccion o si la red bloquea ese sitio"; return $false }
+    Info "$($u.Host) = $($ips -join ', ')"
+    $tcp = New-Object Net.Sockets.TcpClient
+    $conecta = $false
+    try { $conecta = $tcp.ConnectAsync($u.Host, $u.Port).Wait(5000) -and $tcp.Connected } catch {} finally { $tcp.Close() }
+    if (-not $conecta) { Aviso "Sin conexion con $($u.Host) puerto $($u.Port): servidor apagado, o la red o un firewall lo bloquean"; return $false }
+    Info "Puerto $($u.Port) abierto"
+
+    $r = Invoke-PruebaHttp "$url/api/v1/ping"
+    $c = $r.Codigo
+    if ($c -eq 200 -and $r.Cuerpo -match '"servicio"\s*:\s*"labsetup-dashboard"') {
+        $v = if ($r.Cuerpo -match '"version"\s*:\s*"([^"]+)"') { $Matches[1] } else { '?' }
+        OK "Dashboard $url responde y acepta el token (version $v): los reportes se enviaran solos"
+        return $true
+    }
+    if ($c -eq 0) { Aviso "No hay respuesta de $url ($($r.Error))"; return $false }
+    if ($c -in 301, 302, 303, 307, 308) {
+        if ($r.Ubicacion -match 'cloudflareaccess\.com') {
+            Falla "Cloudflare Access pide iniciar sesion: falta el token de servicio (Kit base: CF Access Client Id/Secret) o la politica de Access no tiene la accion Service Auth"
+        } else { Falla "El servidor redirige a '$($r.Ubicacion)': revisa la direccion (http o https)" }
+        return $false
+    }
+    switch ($c) {
+        200 { Falla "Responde otra pagina, no el dashboard (filtro web de la red, portal o direccion equivocada)" }
+        401 { Falla "El dashboard rechaza el token: el del Kit base (dashboard.token) no es el LABSETUP_TOKEN del servidor" }
+        403 {
+            if ($r.Cuerpo -match 'API est') { Aviso "El dashboard tiene la API desactivada: los reportes quedan en el pendrive para subirlos a mano" }
+            elseif ($r.Cuerpo -match 'Acceso denegado') { Falla "El dashboard rechaza la credencial de Cloudflare Access: revisa LABSETUP_CF_EQUIPO y LABSETUP_CF_AUD en el servidor" }
+            else { Falla "Acceso prohibido (HTTP 403): revisa el token de servicio de Cloudflare Access en el Kit base y la politica de la aplicacion" }
+        }
+        404 { Falla "Llega a un servidor que no es el dashboard de LabSetup (HTTP 404): revisa la direccion" }
+        { $_ -in 502, 503, 504, 520, 521, 522, 523, 524, 530 } { Aviso "El servidor o Cloudflare no llegan al dashboard (HTTP $c): revisa que el contenedor y el tunel (cloudflared) esten corriendo" }
+        default { Falla "Respuesta inesperada del dashboard (HTTP $c)" }
+    }
+    return $false
+}

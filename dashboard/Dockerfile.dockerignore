@@ -1,0 +1,8 @@
+# El contexto es la raiz del repositorio: solo entra lo que usa la imagen (nunca publicar/ ni LabSetup-datos/)
+*
+!dashboard/Cargo.toml
+!dashboard/Cargo.lock
+!dashboard/src
+!dashboard/templates
+!dashboard/static
+!ejemplos/reporte.ejemplo.json
