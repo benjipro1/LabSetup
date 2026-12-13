@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}{{ s.nombre }}{% endblock %}
+{% block contenido %}
+<nav aria-label="breadcrumb"><ul><li><a href="/">Avance</a></li><li>{{ s.nombre }}</li></ul></nav>
+<hgroup>
+  <h1>{{ s.nombre }} {% if s.activa %}<span class="insignia activa">En configuración</span>{% endif %}</h1>
+  <p>{% if !s.prefijo.is_empty() %}Equipos <strong>{{ s.prefijo }}…</strong> · {% endif %}{% if s.cantidad > 0 %}{{ s.cantidad }} alumnos esperados · {% endif %}{% if !s.tecnicos.is_empty() %}Técnico: {{ s.tecnicos }} · {% endif %}Última actividad {{ s.ultima }} ({{ s.hace }})</p>
+</hgroup>
+
+<div class="cifras">
+  <article><strong>{{ s.n_verif }}</strong><small>Verificados</small></article>
+  <article><strong>{{ s.n_f2 }}</strong><small>Fase 2 lista</small></article>
+  <article><strong>{{ s.n_f1 }}</strong><small>Fase 1 lista</small></article>
+  <article><strong>{{ s.n_error }}</strong><small>Con error</small></article>
+  <article><strong>{{ s.n_sin_datos }}</strong><small>Sin datos</small></article>
+</div>
+<div class="barra" role="img" aria-label="{{ s.n_verif }} de {{ s.total }} verificados">{% for b in s.barras %}<span class="{{ b.clase }}" style="width: {{ b.pct }}%" title="{{ b.titulo }}"></span>{% endfor %}</div>
+<p><small>{{ s.n_verif }} de {{ s.total }} verificados.</small>
+  Exportar esta sala: <a href="/exportar/labsetup.xlsx?sala={{ s.url_id }}">Excel</a> ·
+  <a href="/exportar/equipos.csv?sala={{ s.url_id }}">CSV de equipos</a> ·
+  <a href="/exportar/ejecuciones.csv?sala={{ s.url_id }}">CSV de ejecuciones</a></p>
+
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Equipo</th><th class="num">N°</th><th>Tipo</th><th>Estado</th><th>Última fase</th><th class="num">Errores</th><th class="num">Avisos</th><th>Técnico</th><th>Cuándo</th></tr></thead>
+  <tbody>
+  {% for p in s.pcs %}
+    <tr>
+      <td><a href="/equipo/{{ p.equipo }}"><strong>{{ p.equipo }}</strong></a></td>
+      <td class="num">{{ p.numero }}</td>
+      <td>{{ p.tipo }}</td>
+      <td><span class="insignia {{ p.clase }}">{{ p.etiqueta }}</span></td>
+      <td>{{ p.fase }} · {{ p.resultado }}</td>
+      <td class="num{% if p.errores == 0 %} cero{% endif %}">{{ p.errores }}</td>
+      <td class="num{% if p.avisos == 0 %} cero{% endif %}">{{ p.avisos }}</td>
+      <td>{{ p.tecnico }}</td>
+      <td>{{ p.cuando }}<br><small class="gris">{{ p.hace }}</small></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if !s.faltan.is_empty() %}
+<article>
+  <strong>Equipos sin datos todavía ({{ s.n_sin_datos }}):</strong> {{ s.faltan }}
+  <br><small class="gris">Si ya se configuraron y no aparecen, sube la carpeta <code>logs</code> del pendrive en <a href="/subir">Subir registros</a>.</small>
+</article>
+{% endif %}
+{% endblock %}
