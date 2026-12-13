@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>LabSetup</AssemblyName>
     <RootNamespace>LabSetup</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>LabSetup</Product>
     <Company>Benjamin Hidalgo</Company>
     <Authors>Benjamin Hidalgo</Authors>
