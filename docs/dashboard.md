@@ -57,7 +57,7 @@ $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create
 ## Instalar en Portainer
 
 Antes: la imagen la publica la CI de GitHub en `ghcr.io/benjipro1/labsetup-dashboard` (etiquetas `latest`,
-la versión, por ejemplo `1.2.0`, y `main`). La primera vez que se publica, GitHub la deja **privada**: el dueño
+la versión, por ejemplo `1.2.0`, `main` y `develop` para probar lo que viene). La primera vez que se publica, GitHub la deja **privada**: el dueño
 del repositorio entra a GitHub → su perfil → **Packages** → `labsetup-dashboard` → **Package settings** →
 **Change visibility** → **Public**. Así Portainer la descarga sin usuario ni clave.
 

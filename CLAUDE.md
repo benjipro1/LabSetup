@@ -27,6 +27,12 @@ trabajo real.
   si cambia, se actualizan los tres y los ejemplos.
 
 ## Reglas
+- **Git Flow:** nunca se hace commit directo en `main`.
+  - `feature/<tema>` sale de `develop` y vuelve a `develop` con `merge --no-ff`.
+  - `release/X.Y.Z` sale de `develop`. Ahí se sube la versión y el CHANGELOG. Se cierra con merge a `main` (con
+    la etiqueta `vX.Y.Z`) y a `develop`.
+  - `hotfix/X.Y.Z` sale de `main` y se cierra igual que un release.
+  - Antes de hacer push, etiquetar o hacer merge a `main`, pregúntale al usuario.
 - Antes de cada commit corre `tools/verificar-publico.ps1` (hook en `.githooks`; se activa con
   `tools/instalar-hooks.ps1`). No saltarlo con `--no-verify`.
 - `.gitattributes` tiene `* -text`: Git no cambia los finales de línea, porque los archivos del motor se
