@@ -21,7 +21,8 @@ trabajo real.
   - Sus datos van en `LabSetup-datos\`, junto al exe.
   - No usar ps2exe: los antivirus lo marcan.
 - `dashboard/`: Rust (Axum + SQLite + Askama + htmx + Pico.css embebidos), en un contenedor Docker detrás
-  de un túnel de Cloudflare con Access.
+  de un túnel de Cloudflare con Access (o en la red interna con usuario y contraseña).
+  - En este PC no hay Rust: compilar y probar con Docker (ver "Dashboard" abajo).
 - El formato de todos los JSON está en `docs/formato-datos.md`. Es el contrato entre los tres componentes:
   si cambia, se actualizan los tres y los ejemplos.
 
@@ -73,6 +74,22 @@ trabajo real.
 - Revisar cómo se ve: compilar, `--captura` sobre un área de trabajo de prueba y mirar los PNG.
 - `DataContractJsonSerializer` no ejecuta los inicializadores de campos: después de `Json.Leer` llamar a
   `Normalizar()`.
+
+## Dashboard (`dashboard/`)
+- Imagen: `docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .` desde la raíz. Usa
+  `ejemplos/` en las pruebas, y `Dockerfile.dockerignore` deja fuera todo lo demás (nunca `publicar/`).
+  - Corre `cargo test` al construir.
+  - Para iterar más rápido: `cargo test` en un contenedor `rust:1-slim-trixie`, con volúmenes para el registro
+    de cargo y para `target`.
+- Prueba de punta a punta: `tools/probar-dashboard.ps1`. Levanta contenedores en el puerto 18080 y prueba la API,
+  los duplicados, la subida, la exportación y los modos de acceso. La CI la corre antes de publicar en ghcr.io.
+- `Cargo.toml` también lleva la versión: la CI exige que coincida con el configurador y el motor.
+- Modos por variables de entorno (`docs/dashboard.md`): `LABSETUP_TOKEN` (API), `LABSETUP_USUARIO`/`CLAVE`
+  (páginas), `LABSETUP_ACCESO` = `no` | `confiar` | `validar` (+ `LABSETUP_CF_EQUIPO`, `LABSETUP_CF_AUD`).
+- El reporte se guarda en JSON canónico (claves ordenadas): el mismo contenido con otro orden es "ya existe";
+  con otro contenido, `409`.
+- Las vistas se arman en Rust (`src/vista.rs`) a partir de la última revisión de cada `runId`. El estado de
+  un PC es su ejecución más reciente (por `fin`).
 
 ## Pruebas del motor
 - `COMPROBAR.bat` (o `LabSetup.ps1 -Comprobar`) valida un pendrive sin tocar nada y sin pedir admin.

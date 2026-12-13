@@ -1,5 +1,7 @@
 # Cada push y pull request: revisa que no haya datos privados, valida el motor, lo prueba en seco y compila el
 # configurador portable (LabSetup.exe queda como artefacto). Con una etiqueta v* publica el .exe en Releases.
+# Job "dashboard": construye la imagen Docker (con las pruebas de Rust), la prueba de punta a punta y la publica
+# en ghcr.io/benjipro1/labsetup-dashboard (rama main -> :main; etiqueta vX.Y.Z -> :X.Y.Z, :X.Y y :latest).
 name: CI
 
 on:
@@ -39,8 +41,9 @@ jobs:
         run: |
           $csproj = ([xml](Get-Content configurador/LabSetup.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           $motor = [regex]::Match((Get-Content motor/LabSetup.ps1 -Raw), "Version = '([\d.]+)'").Groups[1].Value
-          Write-Host "configurador $csproj / motor $motor"
-          if ($csproj -ne $motor) { Write-Host "::error::La version del configurador ($csproj) y la del motor ($motor) no coinciden"; exit 1 }
+          $dash = [regex]::Match((Get-Content dashboard/Cargo.toml -Raw), '(?m)^version = "([\d.]+)"').Groups[1].Value
+          Write-Host "configurador $csproj / motor $motor / dashboard $dash"
+          if ($csproj -ne $motor -or $csproj -ne $dash) { Write-Host "::error::Las versiones del configurador ($csproj), el motor ($motor) y el dashboard ($dash) no coinciden"; exit 1 }
           if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$csproj") { Write-Host "::error::La etiqueta $env:GITHUB_REF_NAME no coincide con la version $csproj"; exit 1 }
 
       - name: Motor - prueba en seco
@@ -72,3 +75,59 @@ jobs:
           body: |
             LabSetup ${{ github.ref_name }}: configurador portable para Windows 10/11 (no se instala).
             Descarga `LabSetup.exe`, ponlo en una carpeta y ábrelo. Los cambios están en CHANGELOG.md.
+
+  dashboard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGEN: ghcr.io/benjipro1/labsetup-dashboard
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Construir la imagen (incluye cargo test)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: dashboard/Dockerfile
+          load: true
+          tags: labsetup-dashboard:prueba
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Probar la imagen (API, duplicados, subida, exportar y modos de acceso)
+        shell: pwsh
+        run: tools/probar-dashboard.ps1 -Imagen labsetup-dashboard:prueba
+
+      - name: Etiquetas de la imagen
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGEN }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=main,enable={{is_default_branch}}
+
+      - name: Entrar a ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar en ghcr.io
+        if: github.event_name != 'pull_request' && steps.meta.outputs.tags != ''
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: dashboard/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
