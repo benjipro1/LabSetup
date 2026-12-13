@@ -157,6 +157,26 @@ namespace LabSetup.Ui
             MessageBox.Show(w, msg, "LabSetup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
     }
 
+    /// <summary>Lista desplegable de codigos con su significado ("SE - Sede de ejemplo"); tambien acepta escribir un codigo nuevo.</summary>
+    public class ComboCodigo : ComboBox
+    {
+        public ComboCodigo(System.Collections.Generic.IEnumerable<Codigo> codigos, int ancho = 200)
+        {
+            DropDownStyle = ComboBoxStyle.DropDown; Font = Estilo.Fuente; Width = ancho; Margin = new Padding(0, 3, 8, 3); Anchor = AnchorStyles.Left;
+            foreach (var c in codigos) Items.Add(c);
+        }
+        /// <summary>El codigo elegido o escrito (lo que va antes de " - ").</summary>
+        public string Valor
+        {
+            get { var t = (Text ?? "").Trim(); int i = t.IndexOf(" - ", StringComparison.Ordinal); return (i >= 0 ? t.Substring(0, i) : t).Trim().ToUpperInvariant(); }
+            set
+            {
+                var c = Items.Cast<object>().OfType<Codigo>().FirstOrDefault(x => string.Equals(x.Valor, value, StringComparison.OrdinalIgnoreCase));
+                if (c != null) SelectedItem = c; else Text = value ?? "";
+            }
+        }
+    }
+
     /// <summary>Pastilla de color con texto (estado OK / aviso / error).</summary>
     public class Pastilla : Label
     {

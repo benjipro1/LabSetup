@@ -54,7 +54,17 @@ trabajo real.
   - `--importar <carpeta anterior>`: escribe `importar.log` en el área de trabajo.
   - `--generar-ini`: escribe `generar-ini.log`.
   - `--preparar <destino>`: escribe `preparar.log`.
-  - `--captura <carpeta>`: un PNG por pantalla.
+  - `--captura <carpeta>`: un PNG por pantalla, incluidos los 5 pasos del asistente y el kit base.
+    - Con `LABSETUP_CAPTURA_INSTALADOR=<exe>` también captura "Agregar programa".
+    - Con `LABSETUP_PRUEBA_GUARDAR=1`, además abre y guarda cada sala con el asistente (ida y vuelta: el
+      `sala.json` no debe cambiar).
+  - `--detectar "a.exe|b.msi"`: escribe `detectar.log` con cómo instalaría cada archivo.
+- **Interfaz para operadores, no informáticos:** lo técnico va en Modo técnico (`Ajustes.ModoTecnico`): el kit
+  base y las opciones avanzadas. Los mensajes dicen qué hacer.
+- **Versión:** `<Version>` del csproj = `$script:Version` del motor (CI lo exige) = etiqueta `vX.Y.Z`.
+  Anotar los cambios en `CHANGELOG.md`.
+- **CI** (`.github/workflows/ci.yml`): verificar-publico, sintaxis y ASCII del motor, versión, `probar-motor` y
+  compilación. Una etiqueta publica el `.exe` en Releases.
 - La interfaz se arma en código (sin diseñador), con piezas en `src/Ui/Estilo.cs`:
   - `Seccion` es una tarjeta con hijos `Dock=Top` y alto calculado. `AutoSize` en paneles anidados achica el
     ancho a casi nada.

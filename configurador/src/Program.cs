@@ -35,6 +35,7 @@ namespace LabSetup
         ///   --datos    usar otra area de trabajo (por defecto LabSetup-datos\ junto al exe)
         ///   --captura  abre cada pantalla, guarda una imagen PNG por pantalla en la carpeta y se cierra
         ///   --importar carpeta  importa una carpeta del formato anterior (sin ventana; resultado en importar.log)
+        ///   --detectar "a.exe|b.msi"  muestra como se instalaria cada archivo (sin ventana; detectar.log)
         ///   --generar-ini       genera los .ini de NetSupport de todas las salas que lo usan (sin ventana; generar-ini.log)
         ///   --preparar destino  prepara un pendrive/carpeta con todas las salas (sin ventana; preparar.log)
         /// </summary>
@@ -72,6 +73,15 @@ namespace LabSetup
             {
                 try { File.WriteAllLines(Path.Combine(at.Raiz, "importar.log"), Importador.Importar(importar, at, ctx.Tecnico, null)); }
                 catch (Exception e) { File.WriteAllText(Path.Combine(at.Raiz, "importar.log"), "ERROR: " + e); }
+                return;
+            }
+            if (Arg("--detectar") is string archivos)
+            {
+                File.WriteAllLines(Path.Combine(at.Raiz, "detectar.log"), archivos.Split('|').Select(a =>
+                {
+                    try { var d = Detector.Analizar(a); return $"{Path.GetFileName(a)}: {d.Formato} | tipo={d.Tipo} | args={d.Argumentos} | nombre={d.Nombre} {d.Version} | verificar={d.VerTipo}:{d.VerValor}"; }
+                    catch (Exception e) { return $"{Path.GetFileName(a)}: ERROR {e.Message}"; }
+                }));
                 return;
             }
             if (args.Contains("--generar-ini"))

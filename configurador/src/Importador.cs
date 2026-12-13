@@ -26,7 +26,7 @@ namespace LabSetup
             var sinClave = Regex.Match(script, @"ProductosSinClave\s*=\s*@\(([^)]*)\)") is var mm && mm.Success
                 ? Regex.Matches(mm.Groups[1].Value, "'([^']+)'").Cast<Match>().Select(x => x.Groups[1].Value).ToList() : new List<string>();
             if (string.IsNullOrEmpty(prefijo)) throw new InvalidDataException("No se encontro PrefijoNombre en Configurar-Equipo.ps1.");
-            L($"Configuracion anterior: prefijo {prefijo}, dominio {fqdn}, red {ssid}");
+            L($"Configuración anterior: prefijo {prefijo}, dominio {fqdn}, red {ssid}");
 
             // --- Claves ---
             var sec = at.LeerSecretos();
@@ -40,9 +40,9 @@ namespace LabSetup
                 if (!string.IsNullOrEmpty(ssid) && J("WifiClave") != "") sec.Redes[ssid] = J("WifiClave");
                 if (cuentaAlumno != null) sec.Cuentas[cuentaAlumno] = J("AutologonPassword");
                 if (cuentaProfesor != null) sec.Cuentas[cuentaProfesor] = J("ProfesorPassword");
-                L("Claves de Wi-Fi y cuentas importadas");
+                L("Contraseñas de Wi-Fi y cuentas importadas");
             }
-            else L("[!] No hay secretos.json: escribe las claves de Wi-Fi y cuentas en Claves");
+            else L("[!] No hay secretos.json: escribe las contraseñas de Wi-Fi y cuentas en Contraseñas");
 
             string conjunto = "office";
             string rutaClaves = Path.Combine(origen, "Office", "claves.txt");
@@ -64,7 +64,7 @@ namespace LabSetup
                     t = t.Substring(i);
                     string C(string campo) { var m = Regex.Match(t, campo + @"\s*:\s*(\S+)"); return m.Success ? m.Groups[1].Value : ""; }
                     sec.NetSupport = new LicenciaNss { Licenciatario = C("Licensee"), Serie = C("Serial Number"), MaxClientes = C("Maximum Clients"), CodigoAutorizacion = C("Authorisation") };
-                    L(sec.LicenciaCompleta ? "Licencia de NetSupport importada" : "[!] La licencia de NetSupport quedo incompleta: revisala en Claves");
+                    L(sec.LicenciaCompleta ? "Licencia de NetSupport importada" : "[!] La licencia de NetSupport quedó incompleta: revísala en Kit base (Modo técnico)");
                 }
             }
             at.GuardarSecretos(sec);
@@ -78,11 +78,20 @@ namespace LabSetup
             }
             string auto = Path.Combine(origen, "Autologon", "Autologon64.exe");
             if (File.Exists(auto)) { Directory.CreateDirectory(Path.GetDirectoryName(at.RutaAutologon)); File.Copy(auto, at.RutaAutologon, true); }
-            L("Modulos integrados copiados (NetSupport, CKSINI, plantillas, Autologon)");
+            L("Kit base copiado (NetSupport, CKSINI, plantillas, Autologon)");
 
             // --- Salas (una por instalador LabXXX_*.exe) ---
             var existentes = new HashSet<string>(at.Salas().Select(s => s.Sala.Id), StringComparer.OrdinalIgnoreCase);
-            var partes = Regex.Match(prefijo, @"^([A-Z]{3})([A-Z]{2})([A-Z])(\d{2})([A-Z]{2})$");   // SEDE TIPO TORRE PISO USO
+            var partes = Regex.Match(prefijo, @"^([A-Z]{2})([A-Z])([A-Z]{2})([A-Z])(\d{2})([A-Z]{2})$");   // SEDE AMBITO TIPO TORRE PISO USO
+            if (partes.Success)
+            {
+                // Los codigos encontrados pasan a las listas (sin significado: se completa en Modo tecnico)
+                var cat = at.LeerCatalogo();
+                void Agregar(List<Codigo> l, string v) { if (!l.Any(c => c.Valor == v)) l.Add(new Codigo { Valor = v }); }
+                Agregar(cat.Sedes, partes.Groups[1].Value); Agregar(cat.Ambitos, partes.Groups[2].Value); Agregar(cat.Tipos, partes.Groups[3].Value);
+                Agregar(cat.Torres, partes.Groups[4].Value); Agregar(cat.Usos, partes.Groups[6].Value);
+                at.GuardarCatalogo(cat);
+            }
             foreach (var df in Directory.GetFiles(Path.Combine(origen, "DeepFreeze"), "Lab*_*.exe").OrderBy(f => f))
             {
                 var m = Regex.Match(Path.GetFileName(df), @"^Lab(\d{3})_", RegexOptions.IgnoreCase);
@@ -92,7 +101,7 @@ namespace LabSetup
                 var s = new Sala { Id = id, Nombre = $"Sala {id}" };
                 s.Normalizar();
                 s.Nomenclatura = partes.Success
-                    ? new Nomenclatura { Sede = partes.Groups[1].Value, Tipo = partes.Groups[2].Value, Torre = partes.Groups[3].Value, Piso = partes.Groups[4].Value, Uso = partes.Groups[5].Value, CodigoSala = codigo }
+                    ? new Nomenclatura { Sede = partes.Groups[1].Value, Ambito = partes.Groups[2].Value, Tipo = partes.Groups[3].Value, Torre = partes.Groups[4].Value, Piso = partes.Groups[5].Value, Uso = partes.Groups[6].Value, CodigoSala = codigo }
                     : new Nomenclatura { Prefijo = prefijo + codigo };
                 s.Nomenclatura.DigitosEquipo = 2; s.Nomenclatura.NumeroProfesor = numProf; s.Nomenclatura.CantidadEquipos = 45;
                 s.Red = string.IsNullOrEmpty(ssid) ? new Red { Tipo = "cable" } : new Red { Tipo = "wifi", Ssid = ssid };
@@ -113,7 +122,7 @@ namespace LabSetup
                 }
                 L($"Sala {id}: {s.Nomenclatura.NombreEquipo(1)}..., NetSupport {room}, Deep Freeze {Path.GetFileName(df)}");
             }
-            L("Listo. Revisa cada sala: la cantidad de equipos quedo en 45 (cambiala si es otra).");
+            L("Listo. Revisa cada sala: la cantidad de equipos quedó en 45 (cámbiala si es otra).");
             return log;
         }
     }

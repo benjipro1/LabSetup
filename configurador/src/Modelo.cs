@@ -65,6 +65,7 @@ namespace LabSetup
     public class Nomenclatura
     {
         [DataMember(Name = "sede", Order = 0)] public string Sede = "";
+        [DataMember(Name = "ambito", Order = 1)] public string Ambito = "";
         [DataMember(Name = "tipo", Order = 1)] public string Tipo = "";
         [DataMember(Name = "torre", Order = 2)] public string Torre = "";
         [DataMember(Name = "piso", Order = 3)] public string Piso = "";
@@ -75,7 +76,7 @@ namespace LabSetup
         [DataMember(Name = "numeroProfesor", Order = 8)] public string NumeroProfesor = "00";
         [DataMember(Name = "cantidadEquipos", Order = 9)] public int CantidadEquipos = 30;
 
-        public string PrefijoCalculado => ((Sede ?? "") + (Tipo ?? "") + (Torre ?? "") + (Piso ?? "") + (Uso ?? "") + (CodigoSala ?? "")).Trim().ToUpperInvariant();
+        public string PrefijoCalculado => ((Sede ?? "") + (Ambito ?? "") + (Tipo ?? "") + (Torre ?? "") + (Piso ?? "") + (Uso ?? "") + (CodigoSala ?? "")).Trim().ToUpperInvariant();
         public string PrefijoEfectivo => (string.IsNullOrWhiteSpace(Prefijo) ? PrefijoCalculado : Prefijo.Trim()).ToUpperInvariant();
         public string Numero(int n) => n.ToString().PadLeft(Math.Max(1, DigitosEquipo), '0');
         public string NombreEquipo(int n) => PrefijoEfectivo + Numero(n);
@@ -277,5 +278,38 @@ namespace LabSetup
     {
         [DataMember(Name = "perfil", Order = 0)] public string Perfil = "";
         [DataMember(Name = "ultimoDestino", Order = 1)] public string UltimoDestino = "";
+        [DataMember(Name = "modoTecnico", Order = 2)] public bool ModoTecnico;
+    }
+
+    /// <summary>Listas para armar la nomenclatura (config\nomenclatura.json): codigo + significado.</summary>
+    [DataContract]
+    public class CatalogoNomenclatura
+    {
+        [DataMember(Name = "version", Order = 0)] public int Version = 1;
+        [DataMember(Name = "sedes", Order = 1)] public List<Codigo> Sedes = new List<Codigo>();
+        [DataMember(Name = "ambitos", Order = 2)] public List<Codigo> Ambitos = new List<Codigo>();
+        [DataMember(Name = "tipos", Order = 3)] public List<Codigo> Tipos = new List<Codigo>();
+        [DataMember(Name = "torres", Order = 4)] public List<Codigo> Torres = new List<Codigo>();
+        [DataMember(Name = "usos", Order = 5)] public List<Codigo> Usos = new List<Codigo>();
+
+        public void Normalizar()
+        {
+            Sedes ??= new List<Codigo>(); Ambitos ??= new List<Codigo>(); Tipos ??= new List<Codigo>(); Torres ??= new List<Codigo>(); Usos ??= new List<Codigo>();
+        }
+
+        /// <summary>Lo minimo para empezar (sin datos de ninguna institucion).</summary>
+        public static CatalogoNomenclatura PorDefecto() => new CatalogoNomenclatura
+        {
+            Tipos = new List<Codigo> { new Codigo { Valor = "WS", Nombre = "Estación de trabajo" } },
+            Torres = "ABCD".Select(c => new Codigo { Valor = c.ToString(), Nombre = "Torre " + c }).ToList(),
+        };
+    }
+
+    [DataContract]
+    public class Codigo
+    {
+        [DataMember(Name = "codigo", Order = 0)] public string Valor = "";
+        [DataMember(Name = "nombre", Order = 1)] public string Nombre = "";
+        public override string ToString() => string.IsNullOrWhiteSpace(Nombre) ? Valor : $"{Valor} - {Nombre}";
     }
 }

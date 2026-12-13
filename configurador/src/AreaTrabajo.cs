@@ -31,6 +31,7 @@ namespace LabSetup
         public string DirProgramas => Path.Combine(Raiz, "programas");
         public string RutaSecretos => Path.Combine(Raiz, "config", "secretos.json");
         public string RutaAjustes => Path.Combine(Raiz, "ajustes.json");
+        public string RutaNomenclatura => Path.Combine(Raiz, "config", "nomenclatura.json");
         public string DirNetSupport => Path.Combine(DirProgramas, "netsupport");
         public string RutaAutologon => Path.Combine(DirProgramas, "autologon", "Autologon64.exe");
 
@@ -96,6 +97,16 @@ namespace LabSetup
         }
         public void GuardarSecretos(Secretos s) => Json.Escribir(RutaSecretos, s);
 
+        // ------------------------------------------------------------------ nomenclatura
+        public CatalogoNomenclatura LeerCatalogo()
+        {
+            var c = File.Exists(RutaNomenclatura) ? Intentar(() => Json.Leer<CatalogoNomenclatura>(RutaNomenclatura), RutaNomenclatura) : null;
+            c ??= CatalogoNomenclatura.PorDefecto();
+            c.Normalizar();
+            return c;
+        }
+        public void GuardarCatalogo(CatalogoNomenclatura c) => Json.Escribir(RutaNomenclatura, c);
+
         // ------------------------------------------------------------------ salas
         public List<SalaEnDisco> Salas()
         {
@@ -122,6 +133,7 @@ namespace LabSetup
                 if (Directory.Exists(dir)) throw new InvalidOperationException($"Ya existe la sala {s.Id}.");
                 if (Directory.Exists(viejo)) Directory.Move(viejo, dir);
             }
+            s.Nomenclatura.Prefijo = s.Nomenclatura.PrefijoEfectivo;   // el motor no depende de como se calcula
             s.ConfiguradaPor = tecnico;
             s.Actualizada = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:sszzz");
             Json.Escribir(Path.Combine(dir, "sala.json"), s);

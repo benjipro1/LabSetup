@@ -9,7 +9,7 @@ namespace LabSetup.Ui
     public class PerfilForm : Form
     {
         public Tecnico Resultado;
-        readonly TextBox nombre, contacto, sede, tipo, uso, profesor, ssid, fqdn, netbios, ou, alumno, docente;
+        readonly TextBox nombre, contacto, sede, ambito, tipo, uso, profesor, ssid, fqdn, netbios, ou, alumno, docente;
         readonly NumericUpDown digitos;
         readonly RadioButton wifi = new RadioButton { Text = "Wi-Fi", AutoSize = true, Checked = true }, cable = new RadioButton { Text = "Cable", AutoSize = true };
         readonly CheckBox unir = Estilo.Casilla("Unir los equipos a un dominio");
@@ -19,7 +19,7 @@ namespace LabSetup.Ui
             t ??= new Tecnico(); t.Normalizar();
             var p = t.Predeterminados;
             AutoScaleDimensions = new SizeF(96F, 96F); AutoScaleMode = AutoScaleMode.Dpi;
-            Text = primeraVez ? "LabSetup - Bienvenido" : "Perfil del tecnico";
+            Text = primeraVez ? "LabSetup - Bienvenido" : "Perfil del técnico";
             Icon = Estilo.Icono(); Font = Estilo.Fuente; BackColor = Estilo.Fondo;
             Size = new Size(720, 760); StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
             if (primeraVez) StartPosition = FormStartPosition.CenterScreen;
@@ -28,20 +28,19 @@ namespace LabSetup.Ui
             if (primeraVez)
             {
                 var (bt, bg) = Estilo.Seccion("Bienvenido a LabSetup",
-                    "Todo empieza por quien configura las salas. Crea tu perfil: tu nombre queda en cada sala que configures y en los reportes, " +
-                    "y los valores por defecto se usan para rellenar las salas nuevas (despues puedes cambiarlos en cada sala).");
+                    "Todo empieza por quien configura las salas. Escribe tu nombre: queda en cada sala que configures y en los reportes. " +
+                    "Los valores de abajo rellenan las salas nuevas (después puedes cambiarlos en cada sala) y puedes dejarlos vacíos.");
                 col.Controls.Add(bt);
             }
-            var (t1, g1) = Estilo.Seccion("Tecnico");
+            var (t1, g1) = Estilo.Seccion("Técnico");
             Estilo.Fila(g1, "Nombre", nombre = Estilo.Texto_(t.Nombre));
             Estilo.Fila(g1, "Contacto (opcional)", contacto = Estilo.Texto_(t.Contacto));
             col.Controls.Add(t1);
 
-            var (t2, g2) = Estilo.Seccion("Valores por defecto para salas nuevas", "Puedes dejarlos vacios y completarlos en cada sala.");
-            Estilo.Fila(g2, "Sede / Tipo / Uso", Estilo.Linea(sede = Estilo.Texto_(p.Nomenclatura.Sede, 70), tipo = Estilo.Texto_(p.Nomenclatura.Tipo, 60), uso = Estilo.Texto_(p.Nomenclatura.Uso, 60),
-                Estilo.Etiqueta("ej. SED / WS / LC", null, Estilo.TextoSuave)));
-            Estilo.Fila(g2, "Digitos del equipo", digitos = Estilo.Numero(1, 4, p.Nomenclatura.DigitosEquipo));
-            Estilo.Fila(g2, "Numero del profesor", profesor = Estilo.Texto_(p.Nomenclatura.NumeroProfesor ?? "00", 70), "vacio = sin PC de profesor");
+            var (t2, g2) = Estilo.Seccion("Valores por defecto para salas nuevas", "Puedes dejarlos vacíos y completarlos en cada sala.");
+            Estilo.Fila(g2, "Sede / Ámbito / Tipo / Uso", Estilo.Linea(sede = Estilo.Texto_(p.Nomenclatura.Sede, 60), ambito = Estilo.Texto_(p.Nomenclatura.Ambito, 50), tipo = Estilo.Texto_(p.Nomenclatura.Tipo, 60), uso = Estilo.Texto_(p.Nomenclatura.Uso, 60)), "códigos que más usas, ej. SE / A / WS / LC");
+            Estilo.Fila(g2, "Dígitos del equipo", digitos = Estilo.Numero(1, 4, p.Nomenclatura.DigitosEquipo));
+            Estilo.Fila(g2, "Número del PC del profesor", profesor = Estilo.Texto_(p.Nomenclatura.NumeroProfesor ?? "00", 70), "vacío = las salas no tienen PC del profesor");
             wifi.Checked = p.Red.EsWifi; cable.Checked = !p.Red.EsWifi;
             Estilo.Fila(g2, "Red", Estilo.Linea(wifi, cable, ssid = Estilo.Texto_(p.Red.Ssid, 180)));
             unir.Checked = p.Dominio.Unir;
@@ -69,7 +68,7 @@ namespace LabSetup.Ui
                 Nombre = nombre.Text.Trim(), Contacto = contacto.Text.Trim(),
                 Predeterminados = new Predeterminados
                 {
-                    Nomenclatura = new Nomenclatura { Sede = sede.Text.Trim().ToUpper(), Tipo = tipo.Text.Trim().ToUpper(), Uso = uso.Text.Trim().ToUpper(), DigitosEquipo = (int)digitos.Value, NumeroProfesor = profesor.Text.Trim(), CantidadEquipos = 30 },
+                    Nomenclatura = new Nomenclatura { Sede = sede.Text.Trim().ToUpper(), Ambito = ambito.Text.Trim().ToUpper(), Tipo = tipo.Text.Trim().ToUpper(), Uso = uso.Text.Trim().ToUpper(), DigitosEquipo = (int)digitos.Value, NumeroProfesor = profesor.Text.Trim(), CantidadEquipos = 30 },
                     Red = wifi.Checked ? new Red { Tipo = "wifi", Ssid = ssid.Text.Trim() } : new Red { Tipo = "cable" },
                     Dominio = new Dominio { Unir = unir.Checked, Fqdn = fqdn.Text.Trim(), Netbios = netbios.Text.Trim().ToUpper(), Ou = ou.Text.Trim() },
                     Autologon = new Autologon { Alumno = alumno.Text.Trim(), Profesor = docente.Text.Trim() },
@@ -90,7 +89,7 @@ namespace LabSetup.Ui
         {
             this.ctx = ctx;
             AutoScaleDimensions = new SizeF(96F, 96F); AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "Elegir tecnico"; Icon = Estilo.Icono(); Font = Estilo.Fuente; Size = new Size(460, 420);
+            Text = "Elegir técnico"; Icon = Estilo.Icono(); Font = Estilo.Fuente; Size = new Size(460, 420);
             StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; BackColor = Color.White;
             var barra = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(12, 10, 12, 0) };
             barra.Controls.Add(Estilo.Boton("Usar este perfil", true, (s, e) => Usar()));

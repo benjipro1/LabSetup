@@ -15,14 +15,14 @@ namespace LabSetup.Ui
         readonly ComboBox destino = Estilo.Combo(false);
         readonly Label infoDestino = Estilo.Etiqueta("", null, Estilo.TextoSuave, 820), infoTecnico = Estilo.Etiqueta(""), tamano = Estilo.Etiqueta("", null, Estilo.TextoSuave);
         readonly CheckedListBox salas = new CheckedListBox { Height = 170, CheckOnClick = true, Font = Estilo.Fuente, Anchor = AnchorStyles.Left | AnchorStyles.Right, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false };
-        readonly CheckBox quitar = Estilo.Casilla("Quitar del pendrive las salas que no esten marcadas", true);
+        readonly CheckBox quitar = Estilo.Casilla("Quitar del pendrive las salas que no estén marcadas", true);
         readonly ListView revision = Estilo.Lista(("", 24), ("Donde", 140), ("Detalle", 640));
         readonly ProgressBar barra = new ProgressBar { Height = 18, Anchor = AnchorStyles.Left | AnchorStyles.Right };
         readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 150, Font = Estilo.Mono, Anchor = AnchorStyles.Left | AnchorStyles.Right, BackColor = Color.White };
         readonly Button preparar;
         bool trabajando;
         public string Titulo => "Preparar pendrive";
-        public string Subtitulo => "Escribe en el pendrive el motor, las salas elegidas y solo los instaladores que esas salas usan. Verifica cada archivo.";
+        public string Subtitulo => "Copia al pendrive lo que necesitan las salas elegidas y comprueba que cada archivo quedó bien.";
 
         public PantallaPendrive(Contexto ctx)
         {
@@ -38,7 +38,7 @@ namespace LabSetup.Ui
             Estilo.FilaCompleta(g2, Estilo.Linea(Estilo.Boton("Todas", false, (s, e) => Marcar(true)), Estilo.Boton("Ninguna", false, (s, e) => Marcar(false)), quitar, tamano));
             col.Controls.Add(t2);
 
-            var (t3, g3) = Estilo.Seccion("3. Revision", "Errores (rojo) que conviene corregir antes de ir a la sala. Los avisos (amarillo) no impiden configurar.");
+            var (t3, g3) = Estilo.Seccion("3. Revisión", "Lo rojo conviene arreglarlo antes de ir a la sala; lo amarillo es solo un aviso.");
             revision.HeaderStyle = ColumnHeaderStyle.None; revision.Height = 150; revision.Anchor = AnchorStyles.Left | AnchorStyles.Right; revision.BorderStyle = BorderStyle.FixedSingle;
             Estilo.FilaCompleta(g3, revision);
             col.Controls.Add(t3);
@@ -63,7 +63,7 @@ namespace LabSetup.Ui
             bool primera = salas.Items.Count == 0;
             salas.Items.Clear();
             foreach (var s in ctx.At.Salas()) salas.Items.Add(s, primera || marcadas.Contains(s.Sala.Id));
-            infoTecnico.Text = $"Dueno del pendrive: {ctx.NombreTecnico}  (sale en los reportes de cada PC)";
+            infoTecnico.Text = $"Dueño del pendrive: {ctx.NombreTecnico} (aparece en los reportes de cada PC)";
             Revisar();
         }
 
@@ -95,7 +95,7 @@ namespace LabSetup.Ui
         {
             if (!(destino.SelectedItem is Destino d)) { infoDestino.Text = "No hay pendrives conectados. Conecta uno y pulsa Actualizar, o elige otra carpeta."; return; }
             string c = Pendrive.Carpeta(d.Ruta);
-            if (!Directory.Exists(c)) { infoDestino.Text = $"Se creara {c}"; return; }
+            if (!Directory.Exists(c)) { infoDestino.Text = $"Se creará {c}"; return; }
             var ya = Directory.Exists(Path.Combine(c, "salas")) ? Directory.GetDirectories(Path.Combine(c, "salas")).Select(Path.GetFileName).ToArray() : new string[0];
             int pend = Pendrive.ReportesPendientes(d.Ruta);
             infoDestino.Text = $"Ya tiene LabSetup con {ya.Length} sala(s): {string.Join(", ", ya)}. Sus registros (logs\\) no se tocan." +
@@ -114,7 +114,7 @@ namespace LabSetup.Ui
                 revision.Items.Add(it);
             }
             revision.EndUpdate();
-            if (elegidas.Any()) tamano.Text = $"  Tamano aprox.: {Pendrive.Mb(Pendrive.BytesNecesarios(ctx.At, Opciones(null)))}";
+            if (elegidas.Any()) tamano.Text = $"  Tamaño aprox.: {Pendrive.Mb(Pendrive.BytesNecesarios(ctx.At, Opciones(null)))}";
             else tamano.Text = "";
         }
 
@@ -128,9 +128,9 @@ namespace LabSetup.Ui
             if (!(destino.SelectedItem is Destino d)) { Estilo.Avisar(this, "Elige un pendrive o una carpeta."); return; }
             var o = Opciones(d.Ruta);
             if (!o.Salas.Any()) { Estilo.Avisar(this, "Marca al menos una sala."); return; }
-            if (ctx.Tecnico == null) { Estilo.Avisar(this, "Crea tu perfil de tecnico primero."); return; }
+            if (ctx.Tecnico == null) { Estilo.Avisar(this, "Crea tu perfil de técnico primero."); return; }
             int errores = revision.Items.Cast<ListViewItem>().Count(i => i.ForeColor == Estilo.Error);
-            if (errores > 0 && !Estilo.Preguntar(this, $"La revision tiene {errores} error(es). En la sala esos pasos van a fallar.\n\nPreparar el pendrive igual?")) return;
+            if (errores > 0 && !Estilo.Preguntar(this, $"La revisión tiene {errores} problema(s) en rojo. En la sala esos pasos van a fallar.\n\n¿Preparar el pendrive igual?")) return;
 
             trabajando = true; preparar.Enabled = false; log.Clear(); barra.Value = 0;
             var prog = new Progress<(int Pct, string Msg)>(p => { barra.Value = Math.Max(0, Math.Min(100, p.Pct)); if (p.Msg != null) log.AppendText(p.Msg + Environment.NewLine); });
@@ -139,7 +139,7 @@ namespace LabSetup.Ui
                 await Task.Run(() => Pendrive.Preparar(ctx.At, o, prog));
                 ctx.Ajustes.UltimoDestino = d.Ruta; ctx.At.GuardarAjustes(ctx.Ajustes);
                 log.AppendText($"{Environment.NewLine}Pendrive listo en {Pendrive.Carpeta(d.Ruta)}. En cada PC de la sala: INICIAR.bat.{Environment.NewLine}");
-                if (Estilo.Preguntar(this, "Pendrive listo. Abrir la carpeta?")) Process.Start("explorer.exe", Pendrive.Carpeta(d.Ruta));
+                if (Estilo.Preguntar(this, "Pendrive listo. ¿Abrir la carpeta?")) Process.Start("explorer.exe", Pendrive.Carpeta(d.Ruta));
             }
             catch (Exception e) { log.AppendText("ERROR: " + e.Message + Environment.NewLine); Estilo.Avisar(this, "No se pudo preparar el pendrive: " + e.Message, true); }
             finally { trabajando = false; preparar.Enabled = true; InfoDestino(); }
