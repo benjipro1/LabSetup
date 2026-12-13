@@ -12,7 +12,7 @@
 #>
 param([switch]$Comprobar)
 
-$script:Version = '1.0.0'
+$script:Version = '1.1.0'
 $BASE = Split-Path $PSScriptRoot -Parent
 
 foreach ($m in 'Comun', 'Config', 'Registro', 'Red', 'Instalador', 'NetSupport', 'Office', 'DeepFreeze', 'Fases') {

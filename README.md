@@ -14,10 +14,22 @@ Tiene tres partes:
 | **Motor** (`INICIAR.bat` + PowerShell) | PC de la sala, desde el pendrive | Aplica la configuración de la sala en 3 fases: red, nombre y dominio → cuentas y programas → verificación. Deja un registro de todo. |
 | **Dashboard** (contenedor Docker) | Servidor | Muestra qué salas se están configurando y cómo quedó cada PC. Recibe los reportes de los equipos y permite subir registros. |
 
+## Descargar
+
+El configurador portable está en [Releases](https://github.com/benjipro1/LabSetup/releases): descarga
+`LabSetup.exe`, ponlo en una carpeta y ábrelo. No se instala; guarda sus datos en `LabSetup-datos\`, junto al
+`.exe`.
+
 ## Cómo se usa (resumen)
 
-1. En el **Configurador**: elegir tu perfil de técnico → crear la sala (nomenclatura con vista previa del
-   nombre de los equipos) → elegir red, dominio, cuentas, módulos y programas → **Preparar pendrive**.
+1. En el **Configurador**:
+   - Escribe tu nombre la primera vez.
+   - Crea la sala con el asistente: ubicación (con vista previa del nombre de los equipos), cantidad de
+     equipos, red y cuentas, qué se instala y resumen.
+   - Pulsa **Preparar pendrive**.
+
+   La parte técnica (instalador y licencia de NetSupport, claves de Office) va en un **kit base** que se carga
+   una vez desde el **Modo técnico**.
 2. En cada **PC de la sala**: abrir `INICIAR.bat` desde el pendrive y seguir las fases.
 3. En el **Dashboard**: revisar el estado de la sala; si un PC no pudo enviar su reporte, subir sus registros
    desde el pendrive.

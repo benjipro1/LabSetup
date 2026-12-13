@@ -1,0 +1,74 @@
+# Cada push y pull request: revisa que no haya datos privados, valida el motor, lo prueba en seco y compila el
+# configurador portable (LabSetup.exe queda como artefacto). Con una etiqueta v* publica el .exe en Releases.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verificar-y-compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sin datos privados (reglas fijas)
+        shell: powershell
+        run: tools/verificar-publico.ps1
+
+      - name: Motor - sintaxis y ASCII (PowerShell 5.1)
+        shell: powershell
+        run: |
+          $mal = 0
+          foreach ($f in Get-ChildItem motor -Recurse -Filter *.ps1) {
+            $e = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { Write-Host "::error file=$($f.FullName)::$($e -join '; ')"; $mal++ }
+            if (@([IO.File]::ReadAllBytes($f.FullName) | Where-Object { $_ -gt 127 }).Count) { Write-Host "::error file=$($f.FullName)::tiene caracteres no ASCII"; $mal++ }
+          }
+          exit $mal
+
+      - name: Misma version en configurador, motor y etiqueta
+        shell: powershell
+        run: |
+          $csproj = ([xml](Get-Content configurador/LabSetup.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $motor = [regex]::Match((Get-Content motor/LabSetup.ps1 -Raw), "Version = '([\d.]+)'").Groups[1].Value
+          Write-Host "configurador $csproj / motor $motor"
+          if ($csproj -ne $motor) { Write-Host "::error::La version del configurador ($csproj) y la del motor ($motor) no coinciden"; exit 1 }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$csproj") { Write-Host "::error::La etiqueta $env:GITHUB_REF_NAME no coincide con la version $csproj"; exit 1 }
+
+      - name: Motor - prueba en seco
+        shell: powershell
+        run: tools/probar-motor.ps1 -Dest "$env:RUNNER_TEMP\labsetup-prueba"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Compilar LabSetup.exe (portable)
+        shell: powershell
+        run: |
+          dotnet build configurador -c Release -nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Get-Item configurador/bin/Release/net48/LabSetup.exe
+          Write-Host "LabSetup.exe: $([Math]::Round($exe.Length / 1KB)) KB, version $((Get-Item $exe).VersionInfo.ProductVersion)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LabSetup-exe
+          path: configurador/bin/Release/net48/LabSetup.exe
+
+      - name: Publicar en Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: configurador/bin/Release/net48/LabSetup.exe
+          body: |
+            LabSetup ${{ github.ref_name }}: configurador portable para Windows 10/11 (no se instala).
+            Descarga `LabSetup.exe`, ponlo en una carpeta y ábrelo. Los cambios están en CHANGELOG.md.
