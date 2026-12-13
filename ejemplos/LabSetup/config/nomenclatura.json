@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "sedes": [ { "codigo": "SE", "nombre": "Sede de ejemplo" } ],
+  "ambitos": [ { "codigo": "A", "nombre": "Académico" }, { "codigo": "D", "nombre": "Administrativo" } ],
+  "tipos": [ { "codigo": "WS", "nombre": "Estación de trabajo" } ],
+  "torres": [ { "codigo": "A", "nombre": "Torre A" }, { "codigo": "B", "nombre": "Torre B" } ],
+  "usos": [ { "codigo": "LC", "nombre": "Laboratorio de ejemplo" }, { "codigo": "SC", "nombre": "Sala de clases" } ]
+}

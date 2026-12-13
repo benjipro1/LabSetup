@@ -29,6 +29,35 @@ Las rutas relativas dentro de los JSON usan `/` y se resuelven así:
 - en `sala.json`, desde la carpeta de la sala;
 - en `programa.json`, desde la carpeta del programa.
 
+## Área de trabajo del configurador
+
+El configurador guarda sus datos en `LabSetup-datos\`, junto a `LabSetup.exe`, con la misma estructura que el
+pendrive (`config\`, `programas\`, `salas\`) más:
+- `perfiles\`: un JSON por técnico.
+- `ajustes.json`: último técnico, último destino y modo técnico.
+- `_papelera\`: salas y programas eliminados.
+
+El **kit base** es la parte técnica que se prepara una vez:
+- `programas\netsupport\` y `programas\autologon\`;
+- la licencia, las claves de Office y el dashboard dentro de `config\secretos.json`;
+- `config\nomenclatura.json`.
+
+## `config/nomenclatura.json`: listas de la nomenclatura
+
+Solo lo usa el configurador. Son los códigos que se ofrecen en el paso 1 de cada sala, con su significado.
+Siempre se puede escribir un código nuevo.
+
+```json
+{
+  "version": 1,
+  "sedes":   [ { "codigo": "SE", "nombre": "Sede de ejemplo" } ],
+  "ambitos": [ { "codigo": "A", "nombre": "Académico" }, { "codigo": "D", "nombre": "Administrativo" } ],
+  "tipos":   [ { "codigo": "WS", "nombre": "Estación de trabajo" } ],
+  "torres":  [ { "codigo": "A", "nombre": "Torre A" } ],
+  "usos":    [ { "codigo": "SC", "nombre": "Sala de clases" } ]
+}
+```
+
 ## `config/tecnico.json`: perfil del técnico
 
 El configurador guarda los perfiles en su área de trabajo (`LabSetup-datos\perfiles\<nombre>.json`) y copia
@@ -62,13 +91,14 @@ El nombre del equipo es `prefijo` + número de equipo con `digitosEquipo` dígit
 
 | Campo | Ejemplo | Descripción |
 |---|---|---|
-| `sede` | `SED` | Código de la sede. |
+| `sede` | `SE` | Código de la sede. |
+| `ambito` | `D` | Ámbito (opcional), por ejemplo académico o administrativo. |
 | `tipo` | `WS` | Tipo de equipo (WS = workstation). |
 | `torre` | `A` | Torre o edificio. |
 | `piso` | `01` | Piso. |
-| `uso` | `LC` | Uso del espacio (LC = laboratorio de computación). |
+| `uso` | `LC` | Código del uso del espacio (sala de clases, laboratorio…). |
 | `codigoSala` | `01` | Código de la sala dentro del piso. |
-| `prefijo` | `SEDWSA01LC01` | Se calcula como `sede+tipo+torre+piso+uso+codigoSala`. Se puede escribir a mano: si existe, **manda el prefijo**. |
+| `prefijo` | `SEDWSA01LC01` | Se calcula como `sede+ambito+tipo+torre+piso+uso+codigoSala`. Se puede escribir a mano: si existe, **manda el prefijo**. El configurador lo guarda siempre. |
 | `digitosEquipo` | `2` | Cantidad de dígitos del número de equipo. |
 | `numeroProfesor` | `"00"` | Número del PC del profesor (texto con `digitosEquipo` dígitos). Vacío = la sala no tiene PC de profesor. |
 | `cantidadEquipos` | `30` | Equipos de alumnos esperados (1..cantidad). El motor no acepta números mayores; el dashboard lo usa para el avance. |

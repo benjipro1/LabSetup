@@ -70,7 +70,7 @@ function Convertir-Sala($j, [string]$dir) {
     $dig = [int](Valor $n.digitosEquipo 2)
     if ($dig -lt 1 -or $dig -gt 4) { throw "digitosEquipo debe estar entre 1 y 4" }
     $pref = [string](Valor $n.prefijo '')
-    if (-not $pref) { $pref = '{0}{1}{2}{3}{4}{5}' -f $n.sede, $n.tipo, $n.torre, $n.piso, $n.uso, $n.codigoSala }
+    if (-not $pref) { $pref = '{0}{1}{2}{3}{4}{5}{6}' -f $n.sede, $n.ambito, $n.tipo, $n.torre, $n.piso, $n.uso, $n.codigoSala }
     $pref = $pref.Trim().ToUpper()
     if ($pref -notmatch '^[A-Z0-9-]+$') { throw "prefijo '$pref' invalido (solo A-Z, 0-9 y -)" }
     if ($pref.Length + $dig -gt 15) { throw "prefijo '$pref' + $dig digitos pasa de 15 caracteres (limite de Windows)" }

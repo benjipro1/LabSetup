@@ -5,7 +5,7 @@
   "configuradaPor": "Ana Pérez",
   "actualizada": "2026-12-11T10:00:00-03:00",
   "nomenclatura": {
-    "sede": "SED", "tipo": "WS", "torre": "A", "piso": "01", "uso": "LC", "codigoSala": "01",
+    "sede": "SE", "ambito": "D", "tipo": "WS", "torre": "A", "piso": "01", "uso": "LC", "codigoSala": "01",
     "prefijo": "SEDWSA01LC01",
     "digitosEquipo": 2,
     "numeroProfesor": "00",
