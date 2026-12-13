@@ -3,6 +3,44 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El configurador y el motor comparten número de versión.
 
+## [1.2.0] - 2026-12-13
+
+El dashboard: el avance de cada sala en una página, con los reportes que envían los PCs o que se suben desde
+el pendrive.
+
+### Agregado
+- **Dashboard** (`dashboard/`, Rust: Axum, SQLite, Askama, htmx y Pico.css en un solo binario):
+  - **Avance por sala:** PCs con la fase 1 lista, con la fase 2 lista, verificados, con error y sin datos,
+    contra la cantidad de equipos de la sala. Muestra el técnico, la última actividad y la marca
+    "En configuración", y se actualiza solo.
+  - **Detalle de sala y de PC:** ejecuciones, pasos, módulos y programas. El registro se puede ver o
+    descargar.
+  - **Subir registros:** la carpeta `logs` del pendrive o archivos sueltos. Da un resultado por archivo y no
+    duplica nada.
+  - **Exportar** a Excel (`.xlsx`) y CSV, de una sala o de todas.
+  - **API** `POST /api/v1/reportes`:
+    - responde `201` si el reporte es nuevo, `200` si ya existe, `409` si llega otro contenido con el mismo
+      `runId` y revisión, `422` si no es válido o el log no coincide, y `413` si pesa más de 10 MB;
+    - solo agrega: nunca sobrescribe;
+    - guarda los logs por `sha256`.
+  - **API** `GET /api/v1/ping` para probar la conexión.
+  - **Tres modos sin recompilar:** solo pendrive, red interna (usuario y contraseña) y Cloudflare Tunnel +
+    Access (verifica el JWT de Access o confía en él).
+  - Retención de logs configurable (`LABSETUP_RETENCION_DIAS`; por defecto no se borra nada).
+- **Imagen Docker** `ghcr.io/benjipro1/labsetup-dashboard`:
+  - La CI la construye, corre las pruebas de Rust y de punta a punta (`tools/probar-dashboard.ps1`) y la
+    publica (`main`, la versión y `latest`).
+  - `dashboard/docker-compose.yml` (con `cloudflared`, sin puertos) y `dashboard/docker-compose.red.yml`
+    (red interna), para Portainer.
+- **Motor:**
+  - `PROBAR-CONEXION.bat` prueba desde un PC de sala si llega al dashboard: DNS, puerto, token y Cloudflare
+    Access. Si algo falla, dice qué hacer.
+  - `COMPROBAR.bat` y la opción [4] también prueban la conexión si el pendrive tiene la dirección del
+    dashboard.
+- **Guías:**
+  - [docs/dashboard.md](docs/dashboard.md): instalación en Portainer, variables, respaldo y actualización.
+  - [docs/cloudflare.md](docs/cloudflare.md): Cloudflare paso a paso para quien no lo ha usado.
+
 ## [1.1.0] - 2026-12-13
 
 Pensada para operadores que no son de informática: preguntas simples y lo técnico se hace solo.
