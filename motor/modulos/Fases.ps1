@@ -385,7 +385,9 @@ function Comprobar-Pendrive {
     Paso "General"
     foreach ($pr in $script:Cfg.Problemas) { Falla $pr }
     if ($script:Cfg.Dashboard.Url) {
-        OK "Dashboard: $($script:Cfg.Dashboard.Url)$(if (-not $script:Cfg.Dashboard.Token) { ' (sin token)' })"
+        if (-not $script:Cfg.Dashboard.Token) { Aviso "Dashboard $($script:Cfg.Dashboard.Url) sin token (Kit base del configurador)" }
+        Info "Probando la conexion con el dashboard (en el PC del tecnico puede no haber red: es solo un aviso)..."
+        Probar-Dashboard $script:Cfg.Dashboard.Url | Out-Null
     } else { Aviso "Sin dashboard configurado: los reportes quedan en logs\reportes\ para subirlos a mano" }
     $pend = @(Get-ChildItem (Join-Path $script:Cfg.DirLogs 'reportes') -Filter *.json -File -ErrorAction SilentlyContinue).Count
     if ($pend) { Aviso "$pend reporte(s) pendiente(s) de subir al dashboard (logs\reportes\)" }
@@ -439,4 +441,29 @@ function Comprobar-Pendrive {
     Write-Host ""
     if ($script:Errores) { Write-Host "  RESULTADO: $($script:Errores) error(es) y $($script:Avisos) aviso(s). Corrige lo marcado en rojo con LabSetup.exe." -ForegroundColor Red }
     else { Write-Host "  RESULTADO: pendrive listo ($($script:Avisos) aviso(s))." -ForegroundColor Green }
+}
+
+function Probar-Conexion([string]$Url) {
+    # PROBAR-CONEXION.bat: prueba una o varias direcciones del dashboard desde este PC (no cambia nada).
+    Write-Host "===============================================" -ForegroundColor Cyan
+    Write-Host "  LabSetup $script:Version - Probar conexion con el dashboard" -ForegroundColor Cyan
+    Write-Host "===============================================" -ForegroundColor Cyan
+    Write-Host "  Equipo : $env:COMPUTERNAME"
+    $ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' } | ForEach-Object { $_.IPAddress })
+    Write-Host "  IP     : $(if ($ips) { $ips -join ', ' } else { '(sin red)' })"
+    $ssid = (netsh wlan show interfaces 2>$null | Select-String '^\s*SSID\s*:' | Select-Object -First 1)
+    if ($ssid) { Write-Host "  Wi-Fi  : $(($ssid.ToString() -split ':', 2)[1].Trim())" }
+    $d = $script:Cfg.Dashboard
+    Write-Host "  Pendrive: $(if ($d.Url) { $d.Url } else { '(sin dashboard)' }), token $(if ($d.Token) { 'si' } else { 'no' }), Cloudflare Access $(if ($d.CfId) { 'si' } else { 'no' })"
+    $porDefecto = if ($Url) { $Url } else { $d.Url }
+    while ($true) {
+        $pregunta = if ($porDefecto) { "`nDireccion a probar [Enter = $porDefecto, 0 = salir]" } else { "`nDireccion a probar (ej. http://192.0.2.10:8080 o https://labsetup.ejemplo.cl; Enter = salir)" }
+        $r = ([string](Read-Host $pregunta)).Trim()
+        if ($r -eq '0') { break }
+        if (-not $r) { $r = $porDefecto }
+        if (-not $r) { break }
+        Paso "Conexion con $r"
+        Probar-Dashboard $r | Out-Null
+        $porDefecto = ''
+    }
 }

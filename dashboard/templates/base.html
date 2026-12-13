@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{% endblock %} · {{ comun.titulo }}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/pico.min.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<header class="container">
+  <nav>
+    <ul><li><a href="/" class="marca contrast"><img src="/static/favicon.svg" alt=""><strong>{{ comun.titulo }}</strong></a></li></ul>
+    {% if comun.seccion != "entrar" %}
+    <ul>
+      <li><a href="/"{% if comun.seccion == "avance" %} aria-current="page"{% endif %}>Avance</a></li>
+      <li><a href="/subir"{% if comun.seccion == "subir" %} aria-current="page"{% endif %}>Subir registros</a></li>
+      <li><a href="/exportar"{% if comun.seccion == "exportar" %} aria-current="page"{% endif %}>Exportar</a></li>
+      {% if !comun.identidad.is_empty() %}<li><small class="gris">{{ comun.identidad }}</small></li>{% endif %}
+      {% if comun.con_salir %}<li><a href="/salir" class="secondary">Salir</a></li>{% endif %}
+    </ul>
+    {% endif %}
+  </nav>
+</header>
+<main class="container">
+{% block contenido %}{% endblock %}
+</main>
+<footer class="container"><small>LabSetup {{ comun.version }} · {{ comun.modo }}</small></footer>
+</body>
+</html>

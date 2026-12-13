@@ -233,7 +233,18 @@ Content-Type: application/json; charset=utf-8
 Respuestas que entiende el motor:
 - `200` o `201`: aceptado; el reporte pasa a `enviados\`.
 - `401`, `403`, `408`, `429`, `5xx` o sin red: queda pendiente.
-- Otro `4xx` (ej. `409` o `422`): rechazado; pasa a `rechazados\` con el motivo (cuerpo de la respuesta).
+- Otro `4xx` (ej. `409`, `413` o `422`): rechazado; pasa a `rechazados\` con el motivo (cuerpo de la respuesta,
+  `{"error": "..."}` en español).
+
+Prueba de conexión (la usan `COMPROBAR.bat` y `PROBAR-CONEXION.bat`, con las mismas cabeceras):
+
+```
+GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.2.0"}
+                                      401 token incorrecto; 403 API desactivada o Cloudflare Access lo rechazó
+```
+
+El dashboard y sus modos (red interna, Cloudflare Tunnel + Access) están en [dashboard.md](dashboard.md) y
+[cloudflare.md](cloudflare.md).
 
 Después de un envío aceptado, el motor reintenta hasta 20 reportes pendientes del pendrive.
 

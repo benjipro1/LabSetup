@@ -17,6 +17,8 @@ EN CADA PC DE LA SALA
 OTRAS HERRAMIENTAS
   COMPROBAR.bat    revisa que el pendrive este completo (no cambia nada; sirve en cualquier PC).
   DIAGNOSTICO.bat  junta informacion de un PC con problemas en logs\Sala<id>\diagnostico\.
+  PROBAR-CONEXION.bat  prueba si este PC llega al dashboard (red, puerto, token y Cloudflare).
+                   COMPROBAR.bat tambien lo prueba si el pendrive tiene la direccion del dashboard.
 
 REGISTROS
   logs\Sala<id>\instalacion|errores|verificacion\  un registro por ejecucion

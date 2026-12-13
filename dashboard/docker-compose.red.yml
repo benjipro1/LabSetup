@@ -1,0 +1,30 @@
+# LabSetup dashboard en la red interna (sin Cloudflare): http://<IP de la VM>:8080
+# Para Portainer: Stacks > Add stack > Repository, "Compose path" = dashboard/docker-compose.red.yml.
+# Guia completa: docs/dashboard.md.
+#
+# Variables (en Portainer: "Environment variables" del stack):
+#   LABSETUP_USUARIO / LABSETUP_CLAVE  usuario y contrasena para ver las paginas. Obligatorios.
+#   LABSETUP_TOKEN        token de la API (el mismo que va en el Kit base del configurador).
+#                         Vacio = API desactivada: solo se suben los registros del pendrive a mano.
+#   LABSETUP_PUERTO_VM    puerto de la VM (8080 por defecto)
+#   LABSETUP_RETENCION_DIAS  dias que se guardan los logs (0 = para siempre, por defecto)
+#   TZ                    zona horaria para mostrar las fechas
+services:
+  dashboard:
+    image: ghcr.io/benjipro1/labsetup-dashboard:${LABSETUP_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${LABSETUP_PUERTO_VM:-8080}:8080"
+    environment:
+      TZ: ${TZ:-America/Santiago}
+      LABSETUP_USUARIO: ${LABSETUP_USUARIO:?Falta LABSETUP_USUARIO}
+      LABSETUP_CLAVE: ${LABSETUP_CLAVE:?Falta LABSETUP_CLAVE}
+      LABSETUP_TOKEN: ${LABSETUP_TOKEN:-}
+      LABSETUP_SECRETO_SESION: ${LABSETUP_SECRETO_SESION:-}
+      LABSETUP_RETENCION_DIAS: ${LABSETUP_RETENCION_DIAS:-0}
+      LABSETUP_TITULO: ${LABSETUP_TITULO:-LabSetup}
+    volumes:
+      - labsetup-datos:/datos
+
+volumes:
+  labsetup-datos:

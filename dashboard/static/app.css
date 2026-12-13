@@ -1,0 +1,46 @@
+/* LabSetup dashboard: complementos a Pico.css */
+:root { --ls-ok: #2a9d5b; --ls-f2: #3a7bd5; --ls-f1: #8db8ea; --ls-error: #d64545; --ls-aviso: #d99a1e; --ls-sin: #c9ced6; --ls-lanzado: #7a5cc4; }
+body > header nav { border-bottom: 1px solid var(--pico-muted-border-color); }
+.marca { display: inline-flex; align-items: center; gap: .5rem; }
+.marca img { width: 1.6rem; height: 1.6rem; }
+footer { color: var(--pico-muted-color); }
+.gris { color: var(--pico-muted-color); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num a { text-decoration: none; }
+.cero { color: var(--pico-muted-color); opacity: .5; }
+
+/* barra de avance apilada */
+.barra { display: flex; height: .9rem; border-radius: .45rem; overflow: hidden; background: var(--ls-sin); min-width: 10rem; margin-bottom: .2rem; }
+.barra span { display: block; height: 100%; }
+.barra .ok { background: var(--ls-ok); } .barra .f2 { background: var(--ls-f2); } .barra .f1 { background: var(--ls-f1); }
+.barra .error { background: var(--ls-error); } .barra .sin { background: var(--ls-sin); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .85rem; color: var(--pico-muted-color); margin-bottom: 1rem; }
+.leyenda i { display: inline-block; width: .8rem; height: .8rem; border-radius: .2rem; margin-right: .3rem; vertical-align: -1px; }
+.leyenda .ok { background: var(--ls-ok); } .leyenda .f2 { background: var(--ls-f2); } .leyenda .f1 { background: var(--ls-f1); }
+.leyenda .error { background: var(--ls-error); } .leyenda .sin { background: var(--ls-sin); }
+
+/* insignias de estado */
+.insignia { display: inline-block; padding: .05rem .5rem; border-radius: 1rem; font-size: .8rem; font-weight: 600; white-space: nowrap; color: #fff; background: var(--ls-sin); }
+.insignia.ok { background: var(--ls-ok); } .insignia.f2 { background: var(--ls-f2); } .insignia.f1 { background: var(--ls-f1); color: #123; }
+.insignia.error { background: var(--ls-error); } .insignia.aviso { background: var(--ls-aviso); } .insignia.lanzado { background: var(--ls-lanzado); }
+.insignia.omitido, .insignia.igual { background: var(--ls-sin); color: #333; }
+.insignia.activa { background: transparent; color: var(--ls-ok); border: 1px solid var(--ls-ok); animation: latido 2s ease-in-out infinite; }
+@keyframes latido { 50% { opacity: .45; } }
+
+.cifras { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.cifras article { flex: 1 1 8rem; margin: 0; padding: .8rem 1rem; text-align: center; }
+.cifras strong { display: block; font-size: 1.8rem; line-height: 1.1; }
+.cifras small { color: var(--pico-muted-color); }
+
+.ejecucion > summary { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; }
+.ejecucion > summary::after { margin-left: auto; }
+.datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .2rem 1.5rem; font-size: .9rem; margin-bottom: 1rem; }
+.datos div span { color: var(--pico-muted-color); }
+.items { display: flex; flex-wrap: wrap; gap: .4rem .8rem; margin-bottom: 1rem; }
+.pasos { list-style: none; padding: 0; }
+.pasos li { list-style: none; margin-bottom: .5rem; }
+.pasos ul { margin: .2rem 0 0 1.2rem; font-size: .88rem; color: var(--pico-muted-color); }
+pre.log { max-height: 75vh; overflow: auto; font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
+.zona-subir { border: 2px dashed var(--pico-muted-border-color); border-radius: var(--pico-border-radius); padding: 1.2rem; }
+.htmx-indicator { display: none; } .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }
+.htmx-request button[type=submit] { opacity: .5; pointer-events: none; }

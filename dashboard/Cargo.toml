@@ -1,0 +1,32 @@
+[package]
+name = "labsetup-dashboard"
+version = "1.2.0"
+edition = "2021"
+description = "Dashboard de LabSetup: recibe los reportes de los PCs de sala y muestra el avance"
+license = "MIT"
+repository = "https://github.com/benjipro1/LabSetup"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "signal", "fs"] }
+askama = "0.16"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+sha2 = "0.10"
+hmac = "0.12"
+subtle = "2"
+hex = "0.4"
+base64 = "0.22"
+rand = "0.9"
+jsonwebtoken = "9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rust_xlsxwriter = "0.105"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true

@@ -1,0 +1,234 @@
+<#
+    probar-dashboard.ps1 - Prueba la imagen Docker del dashboard de punta a punta (la usa la CI).
+
+    Uso:
+        docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .
+        tools\probar-dashboard.ps1 [-Imagen labsetup-dashboard:prueba] [-Puerto 18080]
+
+    Levanta contenedores temporales (se borran al final) y prueba:
+      - API: token, 201 nuevo, 200 ya existe, 409 otro contenido, 422 invalido o log que no coincide, 413 grande;
+        revisiones (se muestra la mas alta).
+      - Subir registros: .json y .log, duplicados, archivo malo, log sin reporte.
+      - Pantallas, ver y descargar el log, exportar CSV y Excel.
+      - Modos: usuario y contrasena, API desactivada, Cloudflare Access (confiar y validar).
+    Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
+#>
+param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$Repo = (Split-Path $PSScriptRoot -Parent))
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Net.Http
+$script:Fallos = 0
+function Revisar($nombre, $cond) { if ($cond) { Write-Host "  PASA  $nombre" -ForegroundColor Green } else { Write-Host "  FALLA $nombre" -ForegroundColor Red; $script:Fallos++ } }
+
+$handler = New-Object System.Net.Http.HttpClientHandler
+$handler.AllowAutoRedirect = $false
+$handler.UseCookies = $false
+$http = New-Object System.Net.Http.HttpClient($handler)
+$http.Timeout = [TimeSpan]::FromSeconds(30)
+
+function Pedir([string]$metodo, [string]$ruta, $cuerpo = $null, [string]$tipo = 'application/json', [hashtable]$cab = @{}) {
+    $m = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::new($metodo), "$script:Base$ruta")
+    foreach ($k in $cab.Keys) { [void]$m.Headers.TryAddWithoutValidation($k, [string]$cab[$k]) }
+    if ($null -ne $cuerpo) {
+        $bytes = if ($cuerpo -is [byte[]]) { $cuerpo } else { [Text.Encoding]::UTF8.GetBytes([string]$cuerpo) }
+        $m.Content = New-Object System.Net.Http.ByteArrayContent(, $bytes)
+        $m.Content.Headers.TryAddWithoutValidation('Content-Type', $tipo) | Out-Null
+    }
+    $r = $http.SendAsync($m).GetAwaiter().GetResult()
+    $b = $r.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+    $vals = $null
+    $cookie = if ($r.Headers.TryGetValues('Set-Cookie', [ref]$vals)) { @($vals)[0] } else { '' }
+    [pscustomobject]@{
+        Codigo = [int]$r.StatusCode
+        Bytes  = $b
+        Texto  = [Text.Encoding]::UTF8.GetString($b)
+        Tipo   = [string]$r.Content.Headers.ContentType
+        Lugar  = [string]$r.Headers.Location
+        Cookie = $cookie
+    }
+}
+
+function Sha256([byte[]]$b) {
+    $h = [Security.Cryptography.SHA256]::Create()
+    ([BitConverter]::ToString($h.ComputeHash($b)) -replace '-', '').ToLower()
+}
+
+function Nuevo-Reporte([string]$equipo, [string]$fase, [int]$revision, [byte[]]$log, [string]$runId = [guid]::NewGuid().ToString(), [string]$resultado = 'ok') {
+    $r = [IO.File]::ReadAllText((Join-Path $Repo 'ejemplos/reporte.ejemplo.json')) | ConvertFrom-Json
+    $r.runId = $runId; $r.revision = $revision; $r.equipo = $equipo; $r.fase = $fase; $r.resultado = $resultado
+    $r.inicio = (Get-Date).AddMinutes(-8).ToString('yyyy-MM-ddTHH:mm:sszzz'); $r.fin = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+    $r.log.archivo = "${equipo}_$fase.log"; $r.log.bytes = $log.Length; $r.log.sha256 = Sha256 $log
+    $r
+}
+
+function Cuerpo-Api($rep, [byte[]]$log) {
+    '{"reporte":' + ($rep | ConvertTo-Json -Depth 8 -Compress) + ',"log":"' + [Convert]::ToBase64String($log) + '"}'
+}
+
+function Multipart([object[]]$archivos) {
+    # archivos: @(@{ Nombre = 'a.json'; Bytes = [byte[]] }, ...)
+    $limite = '----labsetup' + [guid]::NewGuid().ToString('N')
+    $ms = New-Object IO.MemoryStream
+    foreach ($a in $archivos) {
+        $enc = "--$limite`r`nContent-Disposition: form-data; name=`"archivos`"; filename=`"$($a.Nombre)`"`r`nContent-Type: application/octet-stream`r`n`r`n"
+        $b = [Text.Encoding]::UTF8.GetBytes($enc); $ms.Write($b, 0, $b.Length)
+        $ms.Write($a.Bytes, 0, $a.Bytes.Length)
+        $b = [Text.Encoding]::UTF8.GetBytes("`r`n"); $ms.Write($b, 0, $b.Length)
+    }
+    $b = [Text.Encoding]::UTF8.GetBytes("--$limite--`r`n"); $ms.Write($b, 0, $b.Length)
+    @{ Bytes = $ms.ToArray(); Tipo = "multipart/form-data; boundary=$limite" }
+}
+
+function Iniciar-Contenedor([string]$nombre, [string[]]$entorno) {
+    docker rm -f -v $nombre 2>$null | Out-Null
+    $a = @('run', '-d', '--name', $nombre, '-p', "127.0.0.1:${Puerto}:8080")
+    foreach ($e in $entorno) { $a += @('-e', $e) }
+    $a += $Imagen
+    docker @a | Out-Null
+    if ($LASTEXITCODE) { throw "No se pudo iniciar $nombre" }
+    $script:Base = "http://127.0.0.1:$Puerto"
+    for ($i = 0; $i -lt 60; $i++) {
+        try { if ((Pedir GET '/salud').Codigo -eq 200) { return } } catch {}
+        Start-Sleep -Milliseconds 500
+    }
+    docker logs $nombre
+    throw "El contenedor $nombre no respondio"
+}
+
+function Detener-Contenedor([string]$nombre) { docker rm -f -v $nombre 2>$null | Out-Null }
+
+$token = 'token-de-prueba-0123456789abcdef'
+$auth = @{ Authorization = "Bearer $token" }
+$c1 = 'labsetup-prueba-api'
+try {
+    # ================================================================ modo red interna (token + usuario)
+    Write-Host "`n== API (token) ==" -ForegroundColor Cyan
+    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_USUARIO=operador', 'LABSETUP_CLAVE=clave-de-prueba', 'LABSETUP_SECRETO_SESION=secreto-de-prueba')
+    Revisar "ping sin token -> 401" ((Pedir GET '/api/v1/ping').Codigo -eq 401)
+    $r = Pedir GET '/api/v1/ping' -cab $auth
+    Revisar "ping con token -> 200 labsetup-dashboard" ($r.Codigo -eq 200 -and $r.Texto -match 'labsetup-dashboard')
+
+    $log1 = [Text.Encoding]::UTF8.GetBytes("Registro de prueba F2`r`nAcci$([char]0xF3)n con tilde: configuraci$([char]0xF3)n`r`n")
+    $run1 = [guid]::NewGuid().ToString()
+    $rep1 = Nuevo-Reporte 'SEDWSA01LC0105' 'F2' 1 $log1 $run1
+    $r = Pedir POST '/api/v1/reportes' (Cuerpo-Api $rep1 $log1) -cab $auth
+    Revisar "reporte nuevo -> 201" ($r.Codigo -eq 201)
+    Revisar "mismo reporte sin token -> 401" ((Pedir POST '/api/v1/reportes' (Cuerpo-Api $rep1 $log1)).Codigo -eq 401)
+    $r = Pedir POST '/api/v1/reportes' (Cuerpo-Api $rep1 $log1) -cab $auth
+    Revisar "mismo reporte otra vez -> 200 ya existe" ($r.Codigo -eq 200 -and $r.Texto -match 'ya existe')
+    $otro = Nuevo-Reporte 'SEDWSA01LC0105' 'F2' 1 $log1 $run1; $otro.errores = 5
+    $r = Pedir POST '/api/v1/reportes' (Cuerpo-Api $otro $log1) -cab $auth
+    Revisar "mismo runId + revision con otro contenido -> 409" ($r.Codigo -eq 409 -and $r.Texto -match 'otro contenido')
+    $mal = Nuevo-Reporte 'SEDWSA01LC0106' 'F2' 1 $log1
+    $r = Pedir POST '/api/v1/reportes' (Cuerpo-Api $mal ([Text.Encoding]::UTF8.GetBytes('otro log'))) -cab $auth
+    Revisar "log que no coincide con su sha256 -> 422" ($r.Codigo -eq 422 -and $r.Texto -match 'no coincide')
+    $mal.esquema = 'otra-cosa/9'
+    Revisar "esquema desconocido -> 422" ((Pedir POST '/api/v1/reportes' (Cuerpo-Api $mal $log1) -cab $auth).Codigo -eq 422)
+    Revisar "JSON roto -> 422" ((Pedir POST '/api/v1/reportes' '{"reporte": ' -cab $auth).Codigo -eq 422)
+    $grande = New-Object byte[] (11MB)
+    $r = Pedir POST '/api/v1/reportes' (Cuerpo-Api (Nuevo-Reporte 'SEDWSA01LC0107' 'F2' 1 $grande) $grande) -cab $auth
+    Revisar "log de mas de 10 MB -> 413" ($r.Codigo -eq 413)
+
+    # Revision 2 (Deep Freeze termino): se muestra la mas alta
+    $log1b = [Text.Encoding]::UTF8.GetBytes("Registro de prueba F2`r`nAcci$([char]0xF3)n con tilde: configuraci$([char]0xF3)n`r`nDeep Freeze: ok`r`n")
+    $rep1b = Nuevo-Reporte 'SEDWSA01LC0105' 'F2' 2 $log1b $run1; $rep1b.modulos.deepfreeze = 'ok'
+    Revisar "revision 2 -> 201" ((Pedir POST '/api/v1/reportes' (Cuerpo-Api $rep1b $log1b) -cab $auth).Codigo -eq 201)
+    # Otro PC de la sala: F1 lista, y uno con error
+    $logF1 = [Text.Encoding]::UTF8.GetBytes("F1 de 02")
+    Revisar "F1 de otro PC -> 201" ((Pedir POST '/api/v1/reportes' (Cuerpo-Api (Nuevo-Reporte 'SEDWSA01LC0102' 'F1' 1 $logF1) $logF1) -cab $auth).Codigo -eq 201)
+    $logE = [Text.Encoding]::UTF8.GetBytes("F2 con error de 03")
+    Revisar "F2 con error -> 201" ((Pedir POST '/api/v1/reportes' (Cuerpo-Api (Nuevo-Reporte 'SEDWSA01LC0103' 'F2' 1 $logE -resultado 'errores') $logE) -cab $auth).Codigo -eq 201)
+
+    # ================================================================ paginas (con usuario y contrasena)
+    Write-Host "`n== Paginas (usuario y contrasena) ==" -ForegroundColor Cyan
+    $r = Pedir GET '/'
+    Revisar "sin sesion -> redirige a /entrar" ($r.Codigo -in 302, 303, 307 -and $r.Lugar -eq '/entrar')
+    Revisar "la API no pide sesion (solo token)" ((Pedir GET '/api/v1/ping' -cab $auth).Codigo -eq 200)
+    $r = Pedir POST '/entrar' 'usuario=operador&clave=mala' 'application/x-www-form-urlencoded'
+    Revisar "contrasena mala -> 401" ($r.Codigo -eq 401)
+    $r = Pedir POST '/entrar' 'usuario=operador&clave=clave-de-prueba' 'application/x-www-form-urlencoded'
+    Revisar "contrasena buena -> cookie de sesion" ($r.Codigo -in 302, 303 -and $r.Cookie -match '^labsetup_sesion=')
+    $ses = @{ Cookie = ($r.Cookie -split ';')[0] }
+    $r = Pedir GET '/' -cab $ses
+    Revisar "avance: sala 101 en configuracion, con F1, F2 y error" ($r.Codigo -eq 200 -and $r.Texto -match 'Laboratorio 101' -and $r.Texto -match 'En configuraci' -and $r.Texto -match '0 de 30 verificados')
+    $r = Pedir GET '/sala/101' -cab $ses
+    Revisar "sala 101: 3 PCs, faltan equipos" ($r.Codigo -eq 200 -and $r.Texto -match 'SEDWSA01LC0102' -and $r.Texto -match 'SEDWSA01LC0103' -and $r.Texto -match 'Equipos sin datos')
+    $r = Pedir GET '/equipo/SEDWSA01LC0105' -cab $ses
+    Revisar "equipo: muestra la revision 2 de 2" ($r.Codigo -eq 200 -and $r.Texto -match 'Revisi.n:</span> 2 de 2' -and $r.Texto -match 'Deep Freeze|deepfreeze')
+    $sha = Sha256 $log1b
+    $r = Pedir GET "/log/$sha" -cab $ses
+    Revisar "ver log (con tildes)" ($r.Codigo -eq 200 -and $r.Texto -match "configuraci$([char]0xF3)n")
+    $r = Pedir GET "/log/$sha/descargar" -cab $ses
+    Revisar "descargar log identico" ($r.Codigo -eq 200 -and (Sha256 $r.Bytes) -eq $sha)
+    Revisar "equipo inexistente -> 404" ((Pedir GET '/equipo/NOEXISTE01' -cab $ses).Codigo -eq 404)
+
+    # ================================================================ subir registros
+    Write-Host "`n== Subir registros ==" -ForegroundColor Cyan
+    $logS = [Text.Encoding]::UTF8.GetBytes("Registro subido a mano de 08")
+    $repS = Nuevo-Reporte 'SEDWSA01LC0108' 'F2' 1 $logS
+    $jsonS = [Text.Encoding]::UTF8.GetBytes(($repS | ConvertTo-Json -Depth 8))
+    $bom = [byte[]](0xEF, 0xBB, 0xBF) + $jsonS
+    $mp = Multipart @(
+        @{ Nombre = "logs/Sala101/instalacion/SEDWSA01LC0108_F2.log"; Bytes = $logS },
+        @{ Nombre = "logs/reportes/$($repS.runId)_r1.json"; Bytes = $bom },
+        @{ Nombre = "logs/reportes/enviados/${run1}_r1.json"; Bytes = [Text.Encoding]::UTF8.GetBytes(($rep1 | ConvertTo-Json -Depth 8)) },
+        @{ Nombre = "logs/reportes/roto.json"; Bytes = [Text.Encoding]::UTF8.GetBytes('{ no es json') },
+        @{ Nombre = "logs/Sala101/errores/suelto.log"; Bytes = [Text.Encoding]::UTF8.GetBytes('log sin reporte') },
+        @{ Nombre = "logs/resumen.csv"; Bytes = [Text.Encoding]::UTF8.GetBytes('a;b') }
+    )
+    $r = Pedir POST '/subir' $mp.Bytes $mp.Tipo -cab $ses
+    Revisar "subir sin sesion no se puede" ((Pedir POST '/subir' $mp.Bytes $mp.Tipo).Codigo -in 302, 303, 307)
+    $t = $r.Texto
+    Revisar "subir: 5 revisados, 2 nuevos (json + su log), 1 ya estaba, 1 sin reporte, 1 rechazado, 1 omitido" (
+        $r.Codigo -eq 200 -and $t -match '5 archivo\(s\) revisados: 2 nuevo\(s\), 1 ya estaban, 1 sin reporte y 1 rechazado' -and $t -match 'Se omitieron 1')
+    $mp2 = Multipart @(@{ Nombre = 'otra-vez.json'; Bytes = $jsonS }, @{ Nombre = 'otra-vez.log'; Bytes = $logS })
+    $r = Pedir POST '/subir' $mp2.Bytes $mp2.Tipo -cab ($ses + @{ 'HX-Request' = 'true' })
+    Revisar "subir lo mismo otra vez: sin duplicados (fragmento htmx)" ($r.Texto -match '0 nuevo\(s\), 2 ya estaban' -and $r.Texto -notmatch '<html')
+    Revisar "el PC subido aparece con su log" ((Pedir GET "/log/$(Sha256 $logS)" -cab $ses).Codigo -eq 200)
+
+    # ================================================================ exportar
+    Write-Host "`n== Exportar ==" -ForegroundColor Cyan
+    $r = Pedir GET '/exportar/equipos.csv?sala=101' -cab $ses
+    Revisar "CSV de equipos: BOM, ';' y 4 PCs" ($r.Codigo -eq 200 -and $r.Bytes[0] -eq 0xEF -and $r.Texto -match 'Sala;Equipo;N' -and ([regex]::Matches($r.Texto, '(?m)^101;SEDWSA01LC01\d\d;')).Count -eq 4)
+    $r = Pedir GET '/exportar/ejecuciones.csv' -cab $ses
+    Revisar "CSV de ejecuciones: revision 2 y no la 1" ($r.Codigo -eq 200 -and $r.Texto -match "$run1" -and ([regex]::Matches($r.Texto, $run1)).Count -eq 1)
+    $r = Pedir GET '/exportar/labsetup.xlsx' -cab $ses
+    Revisar "Excel (.xlsx)" ($r.Codigo -eq 200 -and $r.Bytes[0] -eq 0x50 -and $r.Bytes[1] -eq 0x4B -and $r.Tipo -match 'spreadsheetml')
+    Revisar "pagina Exportar" ((Pedir GET '/exportar' -cab $ses).Texto -match 'labsetup.xlsx\?sala=101')
+    Detener-Contenedor $c1
+
+    # ================================================================ API desactivada, sin usuario
+    Write-Host "`n== Solo pendrive (API desactivada) ==" -ForegroundColor Cyan
+    Iniciar-Contenedor $c1 @()
+    $r = Pedir GET '/api/v1/ping' -cab $auth
+    Revisar "ping -> 403 API desactivada" ($r.Codigo -eq 403 -and $r.Texto -match 'desactivada')
+    Revisar "paginas sin contrasena" ((Pedir GET '/subir').Codigo -eq 200)
+    Detener-Contenedor $c1
+
+    # ================================================================ Cloudflare Access
+    Write-Host "`n== Cloudflare Access ==" -ForegroundColor Cyan
+    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=confiar')
+    Revisar "confiar: sin cabecera de Access -> 403" ((Pedir GET '/').Codigo -eq 403)
+    $cf = @{ 'Cf-Access-Jwt-Assertion' = 'x.y.z'; 'Cf-Access-Authenticated-User-Email' = 'ana@ejemplo.cl' }
+    $r = Pedir GET '/' -cab $cf
+    Revisar "confiar: con cabecera -> 200 y muestra el correo" ($r.Codigo -eq 200 -and $r.Texto -match 'ana@ejemplo.cl')
+    Revisar "confiar: API con cabecera y token -> 200" ((Pedir GET '/api/v1/ping' -cab ($cf + $auth)).Codigo -eq 200)
+    Revisar "/salud siempre responde" ((Pedir GET '/salud').Codigo -eq 200)
+    Detener-Contenedor $c1
+    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=validar', 'LABSETUP_CF_EQUIPO=equipo-de-prueba.invalid', 'LABSETUP_CF_AUD=aud-de-prueba')
+    $r = Pedir GET '/' -cab @{ 'Cf-Access-Jwt-Assertion' = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJhdWQiOiJ4In0.ZmFsc2E' }
+    Revisar "validar: JWT falso -> 403" ($r.Codigo -eq 403)
+    Revisar "validar: sin JWT -> 403" ((Pedir GET '/api/v1/ping' -cab $auth).Codigo -eq 403)
+    Detener-Contenedor $c1
+
+    # ================================================================ configuracion invalida
+    Write-Host "`n== Configuracion invalida ==" -ForegroundColor Cyan
+    $ErrorActionPreference = 'Continue'
+    $salida = docker run --rm -e LABSETUP_ACCESO=validar $Imagen 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    Revisar "validar sin equipo -> no arranca y lo explica" ($salida -match 'LABSETUP_CF_EQUIPO')
+} finally {
+    Detener-Contenedor $c1
+}
+
+Write-Host "`nRESULTADO: $(if ($script:Fallos) { "$script:Fallos prueba(s) FALLARON" } else { 'todas las pruebas pasaron' })" -ForegroundColor $(if ($script:Fallos) { 'Red' } else { 'Green' })
+exit $(if ($script:Fallos) { 1 } else { 0 })

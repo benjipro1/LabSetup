@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Avance{% endblock %}
+{% block contenido %}
+<hgroup>
+  <h1>Avance por sala</h1>
+  <p>Estado de cada sala según el último reporte de cada PC. Se actualiza solo cada 30 segundos.</p>
+</hgroup>
+<div class="leyenda">
+  <span><i class="ok"></i>Verificado (fase 3)</span>
+  <span><i class="f2"></i>Fase 2 lista</span>
+  <span><i class="f1"></i>Fase 1 lista</span>
+  <span><i class="error"></i>Con error</span>
+  <span><i class="sin"></i>Sin datos</span>
+</div>
+<div id="tabla-avance" hx-get="/fragmento/avance" hx-trigger="every 30s" hx-swap="innerHTML">
+{% include "avance_tabla.html" %}
+</div>
+{% endblock %}
