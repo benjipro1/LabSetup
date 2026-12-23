@@ -27,7 +27,7 @@ El dashboard es la imagen Docker `ghcr.io/benjipro1/labsetup-dashboard`. Se inst
 ## Cómo se usa (resumen)
 
 1. En el **Configurador**:
-   - Escribe tu nombre la primera vez.
+   - Inicia sesión con tu cuenta del dashboard o escribe tu nombre (solo la primera vez).
    - Crea la sala con el asistente: ubicación (con vista previa del nombre de los equipos), cantidad de
      equipos, red y cuentas, qué se instala y resumen.
    - Pulsa **Preparar pendrive**.
@@ -57,6 +57,7 @@ tools/          utilidades de desarrollo (verificación antes de cada commit)
   que funciona en cualquier Windows 10/11 sin instalar nada.
 - **Motor:** no se compila. Son scripts de PowerShell 5.1 que el configurador lleva dentro y copia al pendrive.
 - **Pruebas del motor:** `tools\probar-motor.ps1` y `tools\simular-sala.ps1` (una sala ficticia completa).
+- **Prueba del inicio de sesión:** `tools\probar-sesion.ps1 -Exe publicar\LabSetup.exe`.
 - **Dashboard:** `docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .` (no necesita Rust
   instalado) y `tools\probar-dashboard.ps1` para probarlo.
 

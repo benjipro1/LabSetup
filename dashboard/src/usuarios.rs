@@ -5,7 +5,7 @@
 //! `LABSETUP_ADMINS` son siempre administradores y no se pueden cambiar ni bloquear desde el panel: asi nadie
 //! se queda afuera por error.
 
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db::{ahora, Db};
 use crate::historial;
@@ -64,6 +64,16 @@ pub fn ingreso(db: &Db, fijos: &[String], quien: &str) -> rusqlite::Result<Permi
         db.con.execute("UPDATE usuarios SET ultimo = ?1 WHERE correo = ?2", params![hoy, quien])?;
     }
     Ok(permiso)
+}
+
+/// Nombre con que la persona inicia sesion en LabSetup.exe (vacio si todavia no lo hace).
+pub fn nombre(db: &Db, correo: &str) -> rusqlite::Result<String> {
+    Ok(db.con.query_row("SELECT nombre FROM nombres WHERE correo = ?1", params![normalizar(correo)], |f| f.get(0)).optional()?.unwrap_or_default())
+}
+
+pub fn guardar_nombre(con: &Connection, correo: &str, nombre: &str) -> rusqlite::Result<()> {
+    con.execute("INSERT INTO nombres (correo, nombre) VALUES (?1, ?2) ON CONFLICT (correo) DO UPDATE SET nombre = ?2", params![normalizar(correo), nombre])?;
+    Ok(())
 }
 
 pub fn lista(db: &Db, fijos: &[String]) -> rusqlite::Result<Vec<Usuario>> {

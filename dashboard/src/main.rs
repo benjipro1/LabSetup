@@ -10,6 +10,7 @@ mod api;
 mod archivos;
 mod auth;
 mod ayuda;
+mod conectar;
 mod config;
 mod db;
 mod distribucion;
@@ -109,6 +110,8 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/subir", get(web::subir_form).post(web::subir).layer(DefaultBodyLimit::max(500 * 1024 * 1024)))
         .route("/exportar", get(web::exportar_pagina))
         .route("/exportar/{archivo}", get(web::exportar))
+        .route("/conectar", get(conectar::pagina).post(conectar::confirmar))
+        .route("/conectar/listo", get(conectar::listo))
         .route("/entrar", get(web::entrar_form).post(web::entrar))
         .route("/salir", get(web::salir))
         .route("/api/v1/reportes", post(api::reportes).layer(DefaultBodyLimit::max(reporte::MAX_BYTES * 4 / 3 + 1024 * 1024)))

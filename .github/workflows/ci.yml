@@ -67,6 +67,10 @@ jobs:
           $exe = Get-Item configurador/bin/Release/net48/LabSetup.exe
           Write-Host "LabSetup.exe: $([Math]::Round($exe.Length / 1KB)) KB, version $((Get-Item $exe).VersionInfo.ProductVersion)"
 
+      - name: Configurador - iniciar sesion
+        shell: powershell
+        run: tools/probar-sesion.ps1 -Exe configurador/bin/Release/net48/LabSetup.exe -Dest "$env:RUNNER_TEMP\labsetup-sesion"
+
       - uses: actions/upload-artifact@v4
         with:
           name: LabSetup-exe

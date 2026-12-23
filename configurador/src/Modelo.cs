@@ -14,6 +14,8 @@ namespace LabSetup
         [DataMember(Name = "nombre", Order = 1)] public string Nombre = "";
         [DataMember(Name = "contacto", Order = 2)] public string Contacto = "";
         [DataMember(Name = "predeterminados", Order = 3)] public Predeterminados Predeterminados = new Predeterminados();
+        /// <summary>Correo con que inicio sesion en el dashboard (vacio = perfil escrito a mano).</summary>
+        [DataMember(Name = "cuenta", Order = 4, EmitDefaultValue = false)] public string Cuenta;
 
         public void Normalizar() { Predeterminados ??= new Predeterminados(); Predeterminados.Normalizar(); }
     }
@@ -279,6 +281,8 @@ namespace LabSetup
         [DataMember(Name = "perfil", Order = 0)] public string Perfil = "";
         [DataMember(Name = "ultimoDestino", Order = 1)] public string UltimoDestino = "";
         [DataMember(Name = "modoTecnico", Order = 2)] public bool ModoTecnico;
+        /// <summary>Direccion donde se inicio sesion la ultima vez.</summary>
+        [DataMember(Name = "dashboard", Order = 3, EmitDefaultValue = false)] public string Dashboard;
     }
 
     /// <summary>Listas para armar la nomenclatura (config\nomenclatura.json): codigo + significado.</summary>
