@@ -19,6 +19,7 @@ function Test-AgenteFaronics {
 
 function Instalar-DeepFreeze($sala) {
     $exe = $sala.DeepFreeze.Instalador
+    $antes = $script:Errores   # los intentos fallidos cuentan como un solo error, y ninguno si al final queda instalado
     for ($intento = 1; $intento -le 3; $intento++) {
         $hora = Get-Date -Format 'HH:mm:ss'
         Write-Host "  Intento $intento ($hora): ejecutando $(Split-Path $exe -Leaf)..."
@@ -31,6 +32,12 @@ function Instalar-DeepFreeze($sala) {
         if ($ok) {
             Write-Host "  [OK] Deep Freeze instalado (codigo $codigo). Se descarga y reinicia el equipo solo; puede tardar unos minutos." -ForegroundColor Green
             $script:EstadoModulos['deepfreeze'] = 'ok'
+            $script:Errores = $antes
+            if ($intento -gt 1) {
+                $script:Avisos++
+                $script:Pasos[$script:Pasos.Count - 1].estado = 'aviso'
+            }
+            Anotar-Paso 'ok' "Deep Freeze instalado en el intento $intento"
             Anotar-Log @("", "  [OK] ($hora) Deep Freeze instalado en el intento $intento (codigo $codigo)") $false
             Write-Host "`nSi el equipo no se reinicia solo en 10 minutos, reinicialo manualmente." -ForegroundColor Yellow
             return
@@ -41,7 +48,8 @@ function Instalar-DeepFreeze($sala) {
         Write-Host "          No hay rastro de Faronics en el equipo: el instalador fallo antes de instalar." -ForegroundColor Red
         Write-Host "          Causas probables: bloqueo del antivirus o falla momentanea con la nube de Faronics." -ForegroundColor Yellow
         Write-Host "          Si el instalador mostro un mensaje, sacale una foto." -ForegroundColor Yellow
-        $script:Errores++
+        $script:Errores = $antes + 1
+        Anotar-Paso 'error' "Deep Freeze NO quedo instalado (intento $intento, codigo de salida $codigo): antivirus o falla con la nube de Faronics"
         $script:EstadoModulos['deepfreeze'] = 'error'
         Anotar-Log @("", "  [ERROR] ($hora) Deep Freeze NO instalado - intento $intento, codigo de salida $codigo") $true
 

@@ -87,7 +87,7 @@ $job = Start-Job -ArgumentList $Puerto, $Dest -ScriptBlock {
         [IO.File]::WriteAllText("$dest\recibido_$i.json", $cuerpo)
         [IO.File]::WriteAllText("$dest\auth_$i.txt", $c.Request.Headers['Authorization'])
         $c.Response.StatusCode = $(if ($i -eq 1) { 201 } else { 409 })
-        $b = [Text.Encoding]::UTF8.GetBytes('{"motivo":"prueba"}'); $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
+        $b = [Text.Encoding]::UTF8.GetBytes($(if ($i -eq 1) { '{"resultado":"nuevo"}' } else { '{"error":"motivo de prueba"}' })); $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
     }
     Start-Sleep 2; $l.Stop()
 }
@@ -109,7 +109,7 @@ Revisar "reporte: esquema, sala, fase, avisos, pasos" ($cuerpo.reporte.esquema -
 Revisar "log archivado en Sala101\instalacion" ($script:LogFinal -match '\\Sala101\\instalacion\\')
 # Revision 2 (como hace Deep Freeze): el dashboard responde 409 -> rechazados\
 Anotar-Log @('linea agregada') $true
-Revisar "r2 rechazado (409) -> rechazados\ con motivo" ((Test-Path "$p\logs\reportes\rechazados\$($script:RunId)_r2.json") -and (Test-Path "$p\logs\reportes\rechazados\$($script:RunId)_r2.motivo.txt"))
+Revisar "r2 rechazado (409) -> rechazados\ con motivo" ((Test-Path "$p\logs\reportes\rechazados\$($script:RunId)_r2.json") -and (Get-Content "$p\logs\reportes\rechazados\$($script:RunId)_r2.motivo.txt" -Raw) -match 'motivo de prueba')
 Revisar "log movido a errores\ por Anotar-Log" ($script:LogFinal -match '\\errores\\')
 Receive-Job $job -Wait -AutoRemoveJob | Out-Null
 
