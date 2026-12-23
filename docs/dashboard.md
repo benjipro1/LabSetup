@@ -15,6 +15,7 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 | **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
+| **Administración** | Solo para administradores: usuarios, roles e historial de cambios. Ver [Roles](#roles). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
 
 ### Distribución de los puestos
@@ -31,6 +32,31 @@ Al principio el mapa va por número, en filas de seis. Para que siga la forma re
 
 Se guarda en la base de datos del dashboard y la puede cambiar cualquiera que entre a las páginas. Todavía no se
 pueden armar salas con dos pasillos, con mesas en U ni con números que avanzan por columna.
+
+## Roles
+
+| Rol | Qué puede hacer |
+|---|---|
+| **Operador** | Ver las salas y los equipos, subir registros, exportar y editar la distribución de las salas. |
+| **Administrador** | Todo lo del Operador, más la página **Administración**: ver quién ha entrado, cambiarle el rol o bloquearlo, y revisar el historial de cambios. |
+
+Los roles usan el correo con que cada persona entra por Cloudflare Access:
+
+1. Pon tu correo en la variable `LABSETUP_ADMINS` del stack (varios, separados por coma) y vuelve a desplegar.
+2. Entra al dashboard: en el menú aparece **Administración**.
+3. Los demás aparecen en **Usuarios** la primera vez que entran, como Operador. Ahí les cambias el rol.
+
+Conviene saber:
+
+- Los correos de `LABSETUP_ADMINS` siempre son administradores y no se pueden cambiar ni bloquear desde el panel.
+  Si algo sale mal, esa variable te devuelve el acceso.
+- Siempre queda al menos un administrador.
+- Una persona bloqueada no ve ninguna página. Si ya no trabaja ahí, quítala también de la política `Personas` de
+  Cloudflare, que es la que decide quién puede entrar.
+- Los PCs no se ven afectados: envían sus reportes con su token.
+- Sin `LABSETUP_ADMINS`, nadie ve el panel y todos trabajan como Operador.
+- En el modo **red interna** todos entran con la misma cuenta, así que los roles no separan a las personas. Si
+  pones ese usuario en `LABSETUP_ADMINS`, todos los que la usan verán el panel.
 
 ## Los tres modos
 
@@ -56,6 +82,7 @@ paso en [cloudflare.md](cloudflare.md).
 | `LABSETUP_ACCESO` | `no` | Cloudflare Access: `no`, `validar` (verifica la firma del JWT `Cf-Access-Jwt-Assertion`) o `confiar` (exige la cabecera sin verificarla; solo si el puerto no está publicado). |
 | `LABSETUP_CF_EQUIPO` | | Con `validar`: dominio del equipo de Zero Trust, ej. `miequipo.cloudflareaccess.com`. |
 | `LABSETUP_CF_AUD` | | Con `validar`: *Application Audience (AUD) Tag* de la aplicación de Access. |
+| `LABSETUP_ADMINS` | (vacío) | Correos de los administradores fijos, separados por coma. Ver [Roles](#roles). |
 | `LABSETUP_RETENCION_DIAS` | `0` | Días que se guardan los registros (`.log`). `0` = para siempre. Los reportes no se borran; del log queda la marca "borrado por antigüedad". |
 | `LABSETUP_ACTIVA_MIN` | `120` | Minutos sin reportes para que una sala deje de mostrarse "En configuración". |
 | `LABSETUP_TITULO` | `LabSetup` | Título de las páginas. |
@@ -87,7 +114,7 @@ del repositorio entra a GitHub → su perfil → **Packages** → `labsetup-dash
    - Red interna: `LABSETUP_USUARIO`, `LABSETUP_CLAVE`, `LABSETUP_TOKEN` y, si quieres, `LABSETUP_SECRETO_SESION`
      y `LABSETUP_PUERTO_VM` (puerto de la VM, `8080` por defecto).
    - Túnel: `LABSETUP_TOKEN`, `TUNNEL_TOKEN`, `LABSETUP_CF_EQUIPO` y `LABSETUP_CF_AUD` (ver
-     [cloudflare.md](cloudflare.md)).
+     [cloudflare.md](cloudflare.md)) y `LABSETUP_ADMINS` con tu correo.
 5. **Deploy the stack**.
 6. Revisa en **Containers** que `labsetup-dashboard-1` quede *healthy*. En sus **Logs** se ve el modo con que
    arrancó; si falta una variable, el contenedor se detiene y el log dice cuál.
@@ -136,7 +163,7 @@ La primera debe decir `TcpTestSucceeded : True` y la segunda `ok`.
 Todo queda en el volumen `labsetup_labsetup-datos` (Portainer le antepone el nombre del stack):
 
 ```
-/datos/labsetup.db        reportes y distribución de las salas (SQLite)
+/datos/labsetup.db        reportes, distribución de las salas, usuarios e historial (SQLite)
 /datos/logs/ab/<sha256>.log   registros, guardados por su hash
 ```
 

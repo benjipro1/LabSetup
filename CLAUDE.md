@@ -101,6 +101,10 @@ trabajo real.
     clases del servidor al terminar el cambio: por eso `sala.js` aplica su estado también en `afterSettle`.
   - Las tarjetas del inicio van siempre con el porcentaje, la barra y las cinco cifras: es lo que más usan.
   - `src/ayuda.rs` repite las causas de `Explicar-Error` (`motor/LabSetup.ps1`): si cambia una, cambiar la otra.
+- Roles (`src/usuarios.rs`, `src/admin.rs`): Operador y Administrador. La identidad es el correo de Access; los de
+  `LABSETUP_ADMINS` son fijos. Toda ruta nueva del panel va dentro de `panel` en `rutas()` (main.rs): ahí
+  `solo_admin` exige el rol y, para los cambios, la cabecera de htmx (contra CSRF). Los cambios se anotan con
+  `historial::anotar` en la misma transacción.
 - Las vistas se arman en Rust (`src/vista.rs`) a partir de la última revisión de cada `runId`. El estado de
   un PC es su ejecución más reciente (por `fin`).
 

@@ -47,6 +47,9 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .top { background: var(--surface); border-bottom: 1px solid var(--border); }
 .top > div { max-width: 1280px; margin: 0 auto; padding: 8px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
 .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; min-height: 44px; }
+.logo { display: flex; align-items: center; gap: 10px; }
+.credito { display: inline-flex; align-items: center; min-height: 32px; padding-left: 10px; border-left: 1px solid var(--border); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.credito:hover { color: var(--text); }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; }
 .top nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 6px; color: var(--muted); }
 .top nav a[aria-current] { background: var(--nav); color: var(--text); font-weight: 600; }
@@ -249,6 +252,37 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 500; min-
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }
 .htmx-request button[type="submit"] { opacity: .5; pointer-events: none; }
 
+/* administracion */
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chico { font-size: 12px; }
+h2.grande { font-size: 18px; font-weight: 700; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tabs a { display: inline-flex; align-items: center; min-height: 46px; padding: 0 14px; color: var(--muted); font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; }
+.tabs a:hover { color: var(--text); text-decoration: none; }
+.tabs a[aria-current] { color: var(--text); font-weight: 600; border-color: var(--accent); }
+.tabs :focus-visible { outline-offset: -3px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.filtros .sel { max-width: 260px; }
+.fichas th, .fichas td { height: 56px; overflow-wrap: anywhere; }
+.fichas thead th { height: 44px; }
+.fichas .sel, .fichas .btn { min-height: 40px; }
+.fichas .chico { display: block; margin-top: 4px; }
+.sel:disabled { opacity: 1; color: var(--muted); border-color: var(--border); cursor: not-allowed; }
+.accion { text-align: right; }
+.mas-filas { padding: 12px 14px; border-top: 1px solid var(--border); text-align: right; }
+.roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.roles .caja { padding: 16px 18px; }
+.roles p { margin-top: 4px; }
+div.av { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; }
+.av button { border: 0; background: none; min-height: 32px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.confirmar { width: calc(100% - 32px); max-width: 460px; padding: 22px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
+.confirmar::backdrop { background: rgb(5 10 18 / .55); }
+.confirmar h2 { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.confirmar p { margin-top: 12px; }
+.confirmar div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+.rojo { background: #b42a2a; border-color: #b42a2a; color: #fff; font-weight: 600; }
+.rojo:hover { background: #982222; border-color: #982222; }
+
 @media (max-width: 1000px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ult { grid-column: 1 / -1; }
@@ -257,7 +291,7 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 500; min-
   main { padding: 16px 16px 24px; }
   .pagina { padding: 0 16px 16px; }
   .top > div { padding: 8px 16px; gap: 4px 8px; }
-  .marca { flex: 1; }
+  .logo { flex: 1; }
   .ico.menu { display: grid; }
   .top nav { display: none; order: 9; flex: 1 0 100%; flex-direction: column; }
   .top nav.abierto { display: flex; }
@@ -297,6 +331,20 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 500; min-
   .cerrada .mas { display: none; }
   .cerrada .largo { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .datos { grid-template-columns: minmax(0, 1fr); }
+  /* tablas del panel: cada fila es una ficha */
+  .tabs { margin: 0 -16px; padding: 0 8px; }
+  .roles { grid-template-columns: minmax(0, 1fr); }
+  .filtros, .filtros .sel { width: 100%; max-width: none; }
+  .fichas table, .fichas tbody { display: block; }
+  .fichas thead { display: none; }
+  .fichas tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px; border-bottom: 1px solid var(--border); }
+  .fichas tbody tr:last-child { border: 0; }
+  .fichas tbody th, .fichas td { display: block; height: auto; padding: 0; border: 0; grid-column: 1 / -1; }
+  .fichas tbody th { font-weight: 600; }
+  .fichas td.medio { grid-column: auto; align-self: center; }
+  .fichas .ancho .sel, .fichas .accion .btn { width: 100%; min-height: 44px; }
+  .fichas .accion:empty { display: none; }
+  .confirmar .btn { flex: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .c, .btn, .seg > *, .caja { transition: background-color .15s, border-color .15s, opacity .15s; }

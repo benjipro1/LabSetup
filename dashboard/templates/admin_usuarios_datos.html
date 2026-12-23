@@ -1,0 +1,23 @@
+<div id="usuarios" class="pila" hx-target="this" hx-swap="outerHTML">
+{% if !d.mensaje.is_empty() %}
+<div class="av{% if d.mal %} mal{% endif %}" role="status"><span>{{ d.mensaje }}</span>
+{% if let Some(x) = d.deshacer %}<form hx-post="/admin/usuarios/rol"><input type="hidden" name="correo" value="{{ x.0 }}"><input type="hidden" name="rol" value="{{ x.1 }}"><button type="submit">Deshacer</button></form>{% endif %}
+</div>
+{% endif %}
+<div class="caja fichas">
+<table>
+  <thead><tr><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Último ingreso</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
+  <tbody>
+  {% for x in d.usuarios %}
+    <tr>
+      <th scope="row">{{ x.u.correo }}{% if x.tu %} <span class="tag">Tú</span>{% endif %}</th>
+      <td class="ancho"><form hx-post="/admin/usuarios/rol" hx-trigger="change"><input type="hidden" name="correo" value="{{ x.u.correo }}"><select class="sel" id="rol-{{ loop.index }}" name="rol" autocomplete="off" aria-label="Rol de {{ x.u.correo }}"{% if x.rol_fijo %} disabled{% endif %}><option value="operador"{% if !x.u.admin %} selected{% endif %}>Operador</option><option value="admin"{% if x.u.admin %} selected{% endif %}>Administrador</option></select></form>{% if x.u.fijo %}<span class="gris chico">Fijado en el servidor</span>{% endif %}</td>
+      <td class="medio">{% if x.u.bloqueado %}<span class="tag g-error">Bloqueado</span>{% else %}<span class="tag g-ok">Activo</span>{% endif %}</td>
+      <td class="medio gris" title="{{ x.ultimo_fecha }}">{{ x.ultimo }}</td>
+      <td class="accion">{% if !x.tu && !x.u.fijo %}<form hx-post="/admin/usuarios/bloqueo"{% if !x.u.bloqueado %} hx-confirm="¿Bloquear a {{ x.u.correo }}?" data-detalle="No podrá ver ninguna página del dashboard. Puedes desbloquearlo cuando quieras." data-nota="Si ya no trabaja aquí, quítalo también de Cloudflare." data-boton="Bloquear"{% endif %}><input type="hidden" name="correo" value="{{ x.u.correo }}"><input type="hidden" name="bloquear" value="{{ !x.u.bloqueado }}"><button type="submit" class="btn" id="bloqueo-{{ loop.index }}" aria-label="{% if x.u.bloqueado %}Desbloquear{% else %}Bloquear{% endif %} a {{ x.u.correo }}">{% if x.u.bloqueado %}Desbloquear{% else %}Bloquear{% endif %}</button></form>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>

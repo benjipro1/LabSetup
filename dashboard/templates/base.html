@@ -12,12 +12,13 @@
 </head>
 <body>
 <header class="top"><div>
-  <a href="/" class="marca"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="#2563eb"/><rect x="6" y="7" width="14" height="9" rx="1.5" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M10 19.5h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>{{ comun.titulo }}</a>
+  <div class="logo"><a href="/" class="marca"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="#2563eb"/><rect x="6" y="7" width="14" height="9" rx="1.5" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M10 19.5h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>{{ comun.titulo }}</a><a class="credito" href="https://github.com/benjipro1" target="_blank" rel="noopener">Hecho por benji</a></div>
   {% if comun.seccion != "entrar" %}
   <nav id="nav" aria-label="Principal">
     <a href="/"{% if comun.seccion == "avance" %} aria-current="page"{% endif %}>Avance</a>
     <a href="/subir"{% if comun.seccion == "subir" %} aria-current="page"{% endif %}>Subir registros</a>
     <a href="/exportar"{% if comun.seccion == "exportar" %} aria-current="page"{% endif %}>Exportar</a>
+    {% if comun.admin %}<a href="/admin"{% if comun.seccion == "admin" %} aria-current="page"{% endif %}>Administración</a>{% endif %}
     {% if comun.con_salir %}<a href="/salir">Salir</a>{% endif %}
   </nav>
   {% if !comun.identidad.is_empty() %}<span class="gris quien">{{ comun.identidad }}</span>{% endif %}

@@ -13,6 +13,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   causa probable y qué hacer, con los mismos textos del motor.
 - **Dashboard, inicio:** resumen de todas las salas, actividad reciente y búsqueda de salas y equipos.
 - **Dashboard:** modo claro y oscuro.
+- **Dashboard, roles:** *Operador* (todo lo que ya se podía hacer) y *Administrador* (además, el panel
+  **Administración**):
+  - **Usuarios:** quién ha entrado y cuándo, cambiarle el rol o bloquearlo.
+  - **Historial:** quién cambió qué (roles, bloqueos, distribución de las salas y archivos subidos).
+  - `LABSETUP_ADMINS`: correos que siempre son administradores. Sin ella nadie ve el panel y todo sigue igual.
 
 ### Cambiado
 - **Dashboard:** diseño nuevo en todas las páginas, también para el celular. Las salas del inicio son tarjetas

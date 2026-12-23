@@ -12,6 +12,7 @@
       - Pantallas, busqueda, ver y descargar el log, exportar CSV y Excel.
       - Distribucion de los puestos de una sala: guardar, validar y quien puede.
       - Modos: usuario y contrasena, API desactivada, Cloudflare Access (confiar y validar).
+      - Roles: que puede ver y cambiar un operador, un administrador y alguien bloqueado; historial.
     Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
 #>
 param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$Repo = (Split-Path $PSScriptRoot -Parent))
@@ -180,6 +181,7 @@ try {
     Revisar "sala inexistente -> 404" ((Pedir POST '/sala/999/distribucion' $dist -cab $ses).Codigo -eq 404)
     Revisar "guardar -> 200" ((Pedir POST '/sala/101/distribucion' $dist -cab $ses).Codigo -eq 200)
     $r = Pedir GET '/fragmento/sala/101' -cab $ses
+    Revisar "sin LABSETUP_ADMINS nadie abre el panel" ((Pedir GET '/admin/usuarios' -cab $ses).Codigo -eq 403)
     Revisar "queda guardada" ($r.Texto -match 'data-guardada="true"' -and $r.Texto -match '&#34;filas&#34;:5' -and $r.Texto -match '0-3')
 
     # ================================================================ subir registros
@@ -235,6 +237,41 @@ try {
     Revisar "confiar: API con cabecera y token -> 200" ((Pedir GET '/api/v1/ping' -cab ($cf + $auth)).Codigo -eq 200)
     Revisar "/salud siempre responde" ((Pedir GET '/salud').Codigo -eq 200)
     Detener-Contenedor $c1
+
+    # ================================================================ roles (con Access: cada persona es un correo)
+    Write-Host "`n== Roles y panel de administracion ==" -ForegroundColor Cyan
+    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=confiar', 'LABSETUP_ADMINS=Jefe@ejemplo.local')
+    $como = { param($correo, [switch]$Hx) $h = @{ 'Cf-Access-Jwt-Assertion' = 'x.y.z'; 'Cf-Access-Authenticated-User-Email' = $correo }; if ($Hx) { $h['HX-Request'] = 'true' }; $h }
+    $jefe = & $como 'jefe@ejemplo.local'; $jefeHx = & $como 'jefe@ejemplo.local' -Hx
+    $ana = & $como 'ana@ejemplo.local'; $anaHx = & $como 'ana@ejemplo.local' -Hx
+    $form = 'application/x-www-form-urlencoded'
+    $r = Pedir GET '/' -cab $ana
+    Revisar "operador: ve el dashboard, sin el panel en el menu" ($r.Codigo -eq 200 -and $r.Texto -notmatch 'href="/admin"')
+    $cerradas = foreach ($x in '/admin', '/admin/usuarios', '/admin/historial') { (Pedir GET $x -cab $ana).Codigo }
+    Revisar "operador: el panel responde 403" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    $r = Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=admin' $form -cab $anaHx
+    Revisar "operador: no puede hacerse administrador" ($r.Codigo -eq 403 -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 403)
+    Revisar "un token de servicio no entra al panel" ((Pedir GET '/admin/usuarios' -cab (& $como '')).Codigo -eq 403)
+    $r = Pedir GET '/admin/usuarios' -cab $jefe
+    Revisar "administrador fijo: ve los usuarios" ($r.Codigo -eq 200 -and $r.Texto -match 'ana@ejemplo.local' -and $r.Texto -match 'Fijado en el servidor')
+    Revisar "administrador: tiene el panel en el menu" ((Pedir GET '/' -cab $jefe).Texto -match 'href="/admin"')
+    Revisar "un cambio desde otra pagina web no se acepta" ((Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=admin' $form -cab $jefe).Codigo -eq 403)
+    $r = Pedir POST '/admin/usuarios/bloqueo' 'correo=jefe%40ejemplo.local&bloquear=true' $form -cab $jefeHx
+    Revisar "el administrador fijo no se puede bloquear" ($r.Texto -match 'LABSETUP_ADMINS' -and (Pedir GET '/admin/usuarios' -cab $jefe).Codigo -eq 200)
+    $r = Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=admin' $form -cab $jefeHx
+    Revisar "cambiar el rol: el nuevo administrador entra al panel" ($r.Codigo -eq 200 -and $r.Texto -match 'ahora es Administrador' -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/usuarios/bloqueo' 'correo=ana%40ejemplo.local&bloquear=true' $form -cab $jefeHx
+    $r2 = Pedir GET '/' -cab $ana
+    Revisar "bloqueado: no ve nada y se le explica" ($r.Codigo -eq 200 -and $r2.Codigo -eq 403 -and $r2.Texto -match 'bloqueado' -and (Pedir GET '/exportar/equipos.csv' -cab $ana).Codigo -eq 403)
+    Revisar "bloquear a una persona no corta la API de los PCs" ((Pedir GET '/api/v1/ping' -cab ($ana + $auth)).Codigo -eq 200)
+    [void](Pedir POST '/admin/usuarios/bloqueo' 'correo=ana%40ejemplo.local&bloquear=false' $form -cab $jefeHx)
+    Revisar "desbloqueado: vuelve a entrar" ((Pedir GET '/' -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=operador' $form -cab $anaHx
+    Revisar "quien deja de ser administrador sale del panel" ($r.Codigo -eq 200 -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 403)
+    $r = Pedir GET '/admin/historial?seccion=Usuarios' -cab $jefe
+    Revisar "historial: quien cambio que" ($r.Texto -match 'a Administrador a ana@ejemplo.local' -and $r.Texto -match 'Bloque. a ana@ejemplo.local' -and $r.Texto -match 'por primera vez, como Administrador')
+    Detener-Contenedor $c1
+
     Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=validar', 'LABSETUP_CF_EQUIPO=equipo-de-prueba.invalid', 'LABSETUP_CF_AUD=aud-de-prueba')
     $r = Pedir GET '/' -cab @{ 'Cf-Access-Jwt-Assertion' = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJhdWQiOiJ4In0.ZmFsc2E' }
     Revisar "validar: JWT falso -> 403" ($r.Codigo -eq 403)

@@ -7,6 +7,7 @@
 #   LABSETUP_TOKEN        token de la API (el mismo que va en el Kit base del configurador).
 #                         Vacio = API desactivada: solo se suben los registros del pendrive a mano.
 #   LABSETUP_PUERTO_VM    puerto de la VM (8080 por defecto)
+#   LABSETUP_ADMINS       usuario que puede abrir el panel de administracion (el mismo LABSETUP_USUARIO)
 #   LABSETUP_RETENCION_DIAS  dias que se guardan los logs (0 = para siempre, por defecto)
 #   TZ                    zona horaria para mostrar las fechas
 services:
@@ -21,6 +22,7 @@ services:
       LABSETUP_CLAVE: ${LABSETUP_CLAVE:?Falta LABSETUP_CLAVE}
       LABSETUP_TOKEN: ${LABSETUP_TOKEN:-}
       LABSETUP_SECRETO_SESION: ${LABSETUP_SECRETO_SESION:-}
+      LABSETUP_ADMINS: ${LABSETUP_ADMINS:-}
       LABSETUP_RETENCION_DIAS: ${LABSETUP_RETENCION_DIAS:-0}
       LABSETUP_TITULO: ${LABSETUP_TITULO:-LabSetup}
     volumes:
