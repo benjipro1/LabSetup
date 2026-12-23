@@ -101,6 +101,20 @@ CREATE TABLE IF NOT EXISTS usuarios (
     primero   TEXT NOT NULL,
     ultimo    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ocultos (
+    equipo TEXT PRIMARY KEY,
+    cuando TEXT NOT NULL,
+    por    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS alertas_descartadas (
+    clave  TEXT PRIMARY KEY,
+    cuando TEXT NOT NULL,
+    por    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ajustes (
+    clave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS historial (
     id      INTEGER PRIMARY KEY,
     cuando  TEXT NOT NULL,
@@ -249,6 +263,13 @@ impl Db {
         v
     }
 
+    /// Las ejecuciones de los equipos que no estan ocultos: lo que muestran las salas y lo que se exporta.
+    pub fn visibles(&self) -> rusqlite::Result<Vec<Fila>> {
+        let mut st = self.con.prepare_cached(&format!("{SELECT_EJECUCIONES} AND r.equipo NOT IN (SELECT equipo FROM ocultos) ORDER BY r.momento DESC, r.id DESC"))?;
+        let v = st.query_map([], fila)?.collect();
+        v
+    }
+
     pub fn ejecuciones_de_equipo(&self, equipo: &str) -> rusqlite::Result<Vec<Fila>> {
         let mut st = self.con.prepare_cached(&format!("{SELECT_EJECUCIONES} AND r.equipo = ?1 ORDER BY r.momento DESC, r.id DESC"))?;
         let v = st.query_map(params![equipo], fila)?.collect();
@@ -294,11 +315,24 @@ impl Db {
             let v = st.query_map(params![limite], |f| f.get(0))?.collect::<Result<_, _>>()?;
             v
         };
-        let hoy = ahora();
-        for sha in &viejos {
-            let _ = std::fs::remove_file(self.ruta_log(sha));
-            self.con.execute("UPDATE logs SET borrado = ?1 WHERE sha256 = ?2", params![hoy, sha])?;
-        }
+        self.borrar_logs(&viejos, None)?;
         Ok(viejos.len())
+    }
+
+    /// Marca los logs como borrados y quita sus archivos. `anotar`: quien y que, para el historial.
+    pub fn borrar_logs(&self, shas: &[String], anotar: Option<(&str, &str)>) -> rusqlite::Result<()> {
+        let hoy = ahora();
+        let t = self.con.unchecked_transaction()?;
+        for sha in shas {
+            t.execute("UPDATE logs SET borrado = ?1 WHERE sha256 = ?2", params![hoy, sha])?;
+        }
+        if let Some((quien, que)) = anotar {
+            historial::anotar(&t, quien, historial::ARCHIVOS, que)?;
+        }
+        t.commit()?;
+        for sha in shas {
+            let _ = std::fs::remove_file(self.ruta_log(sha));
+        }
+        Ok(())
     }
 }

@@ -1,4 +1,4 @@
-//! Panel de administracion (/admin): usuarios e historial de cambios. Solo entran administradores: lo exige
+//! Panel de administracion (/admin): usuarios e historial de cambios (equipos y archivos, en admin_*.rs). Solo entran administradores: lo exige
 //! `solo_admin`, que envuelve todas las rutas de este panel (ver `rutas` en main.rs).
 
 use std::sync::Arc;
@@ -156,7 +156,7 @@ struct PaginaHistorial {
     comun: Comun,
     anotaciones: Vec<Anotacion>,
     personas: Vec<String>,
-    secciones: [&'static str; 3],
+    secciones: [&'static str; 4],
     quien: String,
     seccion: String,
     /// Cuantas mostrar con "Mostrar más"; None = ya estan todas.

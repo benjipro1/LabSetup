@@ -1,0 +1,58 @@
+<div id="equipos" class="pila" hx-target="this" hx-swap="outerHTML">
+<div>
+  <h2 class="grande">Equipos</h2>
+  <p class="gris">{{ d.total }} con reportes en {{ d.n_salas }} {% if d.n_salas == 1 %}sala{% else %}salas{% endif %}.{% if d.antiguos > 0 %} {{ d.antiguos }} {% if d.antiguos == 1 %}usa{% else %}usan{% endif %} una versión anterior de LabSetup.{% endif %}</p>
+</div>
+{% if !d.mensaje.is_empty() %}
+<div class="av{% if d.mal %} mal{% endif %}" role="status"><span>{{ d.mensaje }}</span>
+{% if let Some(x) = d.deshacer %}<form hx-post="/admin/equipos/ocultar" hx-include="#filtros-equipos"><input type="hidden" name="equipo" value="{{ x.0 }}"><input type="hidden" name="ocultar" value="{{ x.1 }}"><button type="submit">Deshacer</button></form>{% endif %}
+</div>
+{% endif %}
+{% if !d.alertas.is_empty() && !d.viendo_ocultos %}
+<section class="caja aler" aria-label="Alertas"><ul>
+{% for a in d.alertas %}
+  <li><div><b>{{ a.titulo }}</b><span class="gris">{{ a.detalle }}</span></div>
+  <div class="acc"><a class="btn" href="/admin/equipos?q={{ a.buscar|urlencode_strict }}">Ver</a>
+  {% if let Some(o) = a.ocultar %}<form hx-post="/admin/equipos/ocultar"><input type="hidden" name="equipo" value="{{ o }}"><input type="hidden" name="ocultar" value="true"><button type="submit" class="btn">Ocultar {{ o }}</button></form>{% endif %}
+  <form hx-post="/admin/equipos/descartar"><input type="hidden" name="clave" value="{{ a.clave }}"><button type="submit" class="btn" aria-label="Descartar: {{ a.titulo }}">Descartar</button></form></div></li>
+{% endfor %}
+</ul></section>
+{% endif %}
+<form id="filtros-equipos" class="filtros" action="/admin/equipos" method="get" hx-get="/admin/equipos" hx-target="#lista-equipos" hx-select="#lista-equipos" hx-trigger="submit, input changed delay:300ms from:#q-equipos, change" hx-push-url="true" hx-sync="this:replace">
+  <input type="search" id="q-equipos" name="q" value="{{ d.f.q }}" maxlength="60" autocomplete="off" placeholder="Nombre, serie o técnico" aria-label="Buscar equipos por nombre, serie o técnico">
+  <select class="sel" id="sala-equipos" name="sala" aria-label="Sala"><option value="">Todas las salas</option>{% for s in d.salas %}<option value="{{ s.0 }}"{% if s.0 == d.f.sala %} selected{% endif %}>{{ s.1 }}</option>{% endfor %}</select>
+  <select class="sel" id="estado-equipos" name="estado" aria-label="Estado"><option value="">Todos los estados</option><option value="ok"{% if d.f.estado == "ok" %} selected{% endif %}>Verificado</option><option value="f2"{% if d.f.estado == "f2" %} selected{% endif %}>Fase 2 lista</option><option value="f1"{% if d.f.estado == "f1" %} selected{% endif %}>Fase 1 lista</option><option value="error"{% if d.f.estado == "error" %} selected{% endif %}>Con error</option></select>
+  {% if d.viendo_ocultos %}<input type="hidden" name="ocultos" value="1">{% endif %}
+  <a class="btn der" href="/exportar/labsetup.xlsx">Exportar Excel</a>
+</form>
+<div id="lista-equipos" class="pila">
+{% if d.viendo_ocultos %}<p class="gris">Estos equipos no cuentan en las salas ni en lo exportado. Sus reportes se conservan.</p>{% endif %}
+<div class="caja fichas">
+{% if d.equipos.is_empty() %}
+<p class="aire gris">{% if d.filtrado() %}Ningún equipo coincide con esos filtros.{% else %}Todavía no hay equipos con reportes.{% endif %}</p>
+{% else %}
+<table>
+  <thead><tr><th scope="col">Equipo</th><th scope="col">Sala</th><th scope="col">Estado</th><th scope="col">Serie</th><th scope="col">LabSetup</th><th scope="col">Técnico</th><th scope="col">Reporte</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
+  <tbody>
+  {% for e in d.equipos %}
+    <tr>
+      <th scope="row"><a class="mono" href="/equipo/{{ e.pc.equipo }}">{{ e.pc.equipo }}</a></th>
+      <td data-t="Sala">{{ e.sala }}</td>
+      <td><span class="tag g-{{ e.pc.clase }}">{{ e.pc.etiqueta }}</span></td>
+      <td data-t="Serie"><span class="mono">{{ e.pc.serie }}</span></td>
+      <td data-t="LabSetup">{{ e.pc.version }}</td>
+      <td data-t="Técnico">{{ e.pc.tecnico }}</td>
+      <td data-t="Reporte" class="gris" title="{{ e.pc.cuando }}">{{ e.pc.hace }}</td>
+      <td class="accion"><form hx-post="/admin/equipos/ocultar" hx-include="#filtros-equipos"><input type="hidden" name="equipo" value="{{ e.pc.equipo }}"><input type="hidden" name="ocultar" value="{{ !d.viendo_ocultos }}"><button type="submit" class="btn" aria-label="{% if d.viendo_ocultos %}Mostrar{% else %}Ocultar{% endif %} {{ e.pc.equipo }}">{% if d.viendo_ocultos %}Mostrar{% else %}Ocultar{% endif %}</button></form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<div class="mas-filas"><span class="gris">Se muestran {{ d.equipos.len() }} de {{ d.calzan }}</span><div class="acc">
+  {% if d.viendo_ocultos %}<a class="btn" href="/admin/equipos">Volver a la lista</a>{% else if d.n_ocultos > 0 %}<a class="btn" href="/admin/equipos?ocultos=1">Ver {{ d.n_ocultos }} {% if d.n_ocultos == 1 %}oculto{% else %}ocultos{% endif %}</a>{% endif %}
+  {% if let Some(n) = d.mas %}<a class="btn" href="/admin/equipos?q={{ d.f.q|urlencode_strict }}&amp;sala={{ d.f.sala|urlencode_strict }}&amp;estado={{ d.f.estado|urlencode_strict }}&amp;ocultos={{ d.f.ocultos|urlencode_strict }}&amp;ver={{ n }}">Mostrar más</a>{% endif %}
+</div></div>
+</div>
+</div>
+</div>

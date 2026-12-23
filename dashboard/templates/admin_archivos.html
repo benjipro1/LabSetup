@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titulo %}Archivos{% endblock %}
+{% block contenido %}
+{% let pestana = "archivos" %}{% include "admin_tabs.html" %}
+{% include "admin_archivos_datos.html" %}
+<script src="/static/archivos.js?v={{ comun.recursos }}"></script>
+{% endblock %}

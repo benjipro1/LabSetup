@@ -106,7 +106,7 @@ pub fn tabla_ejecuciones(filas: &[Fila]) -> Tabla {
                 match &r.log_estado {
                     None => "no".into(),
                     Some(None) => "sí".into(),
-                    Some(Some(_)) => "borrado por antigüedad".into(),
+                    Some(Some(_)) => "borrado".into(),
                 },
                 r.run_id.clone(),
                 vista::fecha(&r.recibido),

@@ -13,6 +13,7 @@
       - Distribucion de los puestos de una sala: guardar, validar y quien puede.
       - Modos: usuario y contrasena, API desactivada, Cloudflare Access (confiar y validar).
       - Roles: que puede ver y cambiar un operador, un administrador y alguien bloqueado; historial.
+      - Equipos (alertas, ocultar) y archivos (descargar, borrar, plazo).
     Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
 #>
 param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$Repo = (Split-Path $PSScriptRoot -Parent))
@@ -270,6 +271,43 @@ try {
     Revisar "quien deja de ser administrador sale del panel" ($r.Codigo -eq 200 -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 403)
     $r = Pedir GET '/admin/historial?seccion=Usuarios' -cab $jefe
     Revisar "historial: quien cambio que" ($r.Texto -match 'a Administrador a ana@ejemplo.local' -and $r.Texto -match 'Bloque. a ana@ejemplo.local' -and $r.Texto -match 'por primera vez, como Administrador')
+
+    # ================================================================ equipos y alertas
+    Write-Host "`n== Equipos y alertas ==" -ForegroundColor Cyan
+    $enviar = { param($equipo, $serie, $texto) $l = [Text.Encoding]::UTF8.GetBytes($texto); $x = Nuevo-Reporte $equipo 'F2' 1 $l; $x.serie = $serie; $x.equipoAnterior = 'OTRO-NOMBRE'
+        [void](Pedir POST '/api/v1/reportes' (Cuerpo-Api $x $l) -cab ($jefe + $auth)); $l }
+    $l1 = & $enviar 'SEDWSA01LC0112' 'EJ112X7' 'registro uno'
+    $l2 = & $enviar 'SEDWSA01LC0112' 'EJ731X9' 'registro dos'
+    $l3 = & $enviar 'SEDWSA01LC0118' 'EJ118X7' 'registro tres'
+    $r = Pedir GET '/admin/equipos' -cab $jefe
+    Revisar "equipos: lista y alerta de nombre repetido" ($r.Codigo -eq 200 -and $r.Texto -match 'Dos PCs usan el nombre SEDWSA01LC0112' -and $r.Texto -match 'EJ118X7')
+    Revisar "buscar por serie" ((Pedir GET '/admin/equipos?q=ej118' -cab $jefe).Texto -match 'Se muestran 1 de 1')
+    $abiertas = foreach ($x in '/admin/equipos', '/admin/archivos', '/admin/archivos/zip?ids=0123456789abcdef') { (Pedir GET $x -cab $ana).Codigo }
+    Revisar "operador: no entra a Equipos ni a Archivos" (@($abiertas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    $r = Pedir POST '/admin/equipos/descartar' 'clave=nombre%7CSEDWSA01LC0112%7CEJ112X7%7CEJ731X9' $form -cab $jefeHx
+    Revisar "descartar una alerta" ($r.Codigo -eq 200 -and (Pedir GET '/admin/equipos' -cab $jefe).Texto -notmatch 'Dos PCs usan')
+    $r = Pedir POST '/admin/equipos/ocultar' 'equipo=SEDWSA01LC0118&ocultar=true' $form -cab $jefeHx
+    Revisar "ocultar: no cuenta en la sala ni en lo exportado" ($r.Codigo -eq 200 -and (Pedir GET '/sala/101' -cab $ana).Texto -notmatch 'data-clave="SEDWSA01LC0118"' -and (Pedir GET '/exportar/equipos.csv' -cab $ana).Texto -notmatch 'SEDWSA01LC0118' -and (Pedir GET '/equipo/SEDWSA01LC0118' -cab $ana).Codigo -eq 200)
+    [void](Pedir POST '/admin/equipos/ocultar' 'equipo=SEDWSA01LC0118&ocultar=false' $form -cab $jefeHx)
+    Revisar "volver a mostrar" ((Pedir GET '/sala/101' -cab $ana).Texto -match 'data-clave="SEDWSA01LC0118"')
+
+    # ================================================================ archivos
+    Write-Host "`n== Archivos ==" -ForegroundColor Cyan
+    $i1 = (Sha256 $l1).Substring(0, 16); $i2 = (Sha256 $l2).Substring(0, 16); $i3 = (Sha256 $l3).Substring(0, 16)
+    Revisar "archivos: los 3 registros" ((Pedir GET '/admin/archivos' -cab $jefe).Texto -match '3 registros, ')
+    $r = Pedir GET "/admin/archivos/zip?ids=$i1,$i2" -cab $jefe
+    Add-Type -AssemblyName System.IO.Compression
+    $dentro = @((New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(, $r.Bytes)), [IO.Compression.ZipArchiveMode]::Read)).Entries)
+    Revisar "descargar dos en un .zip" ($r.Codigo -eq 200 -and $dentro.Count -eq 2 -and @($dentro | Where-Object { $_.FullName -like 'Laboratorio 101/*' }).Count -eq 2)
+    Revisar "seleccion no valida -> 422" ((Pedir GET '/admin/archivos/zip?ids=..%2F..%2Fetc' -cab $jefe).Codigo -eq 422)
+    Revisar "operador: no puede borrar" ((Pedir POST '/admin/archivos/borrar' "ids=$i1" $form -cab $anaHx).Codigo -eq 403 -and (Pedir GET "/log/$(Sha256 $l1)" -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/archivos/borrar' "ids=$i1" $form -cab $jefeHx
+    Revisar "borrar uno: se va el registro y queda el reporte" ($r.Texto -match '2 registros, ' -and (Pedir GET "/log/$(Sha256 $l1)" -cab $ana).Codigo -eq 410 -and (Pedir GET "/log/$(Sha256 $l2)" -cab $ana).Codigo -eq 200 -and (Pedir GET '/equipo/SEDWSA01LC0112' -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/archivos/retencion' 'dias=90' $form -cab $jefeHx
+    Revisar "cambiar el plazo: nada vencido, no borra" ($r.Texto -match 'se guardan 90 d' -and $r.Texto -match '2 registros, ')
+    Revisar "un plazo inventado -> 422" ((Pedir POST '/admin/archivos/retencion' 'dias=1' $form -cab $jefeHx).Codigo -eq 422)
+    $r = Pedir GET '/admin/historial' -cab $jefe
+    Revisar "historial: ocultar, descartar, borrar y plazo" ($r.Texto -match 'Ocult. SEDWSA01LC0118' -and $r.Texto -match 'Descart. la alerta' -and $r.Texto -match 'Borr. el registro' -and $r.Texto -match 'se guardan los registros: 90')
     Detener-Contenedor $c1
 
     Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=validar', 'LABSETUP_CF_EQUIPO=equipo-de-prueba.invalid', 'LABSETUP_CF_AUD=aud-de-prueba')

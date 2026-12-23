@@ -1,5 +1,7 @@
 <h1>Administración</h1>
 <nav class="tabs" aria-label="Secciones de administración">
   <a href="/admin/usuarios"{% if pestana == "usuarios" %} aria-current="page"{% endif %}>Usuarios</a>
+  <a href="/admin/equipos"{% if pestana == "equipos" %} aria-current="page"{% endif %}>Equipos</a>
+  <a href="/admin/archivos"{% if pestana == "archivos" %} aria-current="page"{% endif %}>Archivos</a>
   <a href="/admin/historial"{% if pestana == "historial" %} aria-current="page"{% endif %}>Historial</a>
 </nav>

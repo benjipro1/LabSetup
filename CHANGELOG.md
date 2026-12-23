@@ -16,7 +16,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 - **Dashboard, roles:** *Operador* (todo lo que ya se podía hacer) y *Administrador* (además, el panel
   **Administración**):
   - **Usuarios:** quién ha entrado y cuándo, cambiarle el rol o bloquearlo.
-  - **Historial:** quién cambió qué (roles, bloqueos, distribución de las salas y archivos subidos).
+  - **Equipos:** todos los PCs con su serie y su versión de LabSetup. Avisa si dos PCs usan el mismo nombre o si
+    un mismo PC aparece con dos, y permite ocultar los que no corresponden.
+  - **Archivos:** buscar los registros, descargar varios en un `.zip`, borrarlos y elegir cuánto se guardan.
+  - **Historial:** quién cambió qué.
   - `LABSETUP_ADMINS`: correos que siempre son administradores. Sin ella nadie ve el panel y todo sigue igual.
 
 ### Cambiado

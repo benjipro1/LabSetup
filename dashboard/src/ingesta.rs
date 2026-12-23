@@ -83,7 +83,7 @@ pub fn reporte(db: &Db, v: &Value, log: Option<&[u8]>, origen: &str) -> Result<I
 pub enum IngresoLog {
     Guardado { equipo: String, fase: String },
     YaExiste { equipo: String },
-    BorradoPorRetencion,
+    Borrado,
     SinReporte,
 }
 
@@ -94,7 +94,7 @@ pub fn log_suelto(db: &Db, datos: &[u8]) -> Result<IngresoLog, Rechazo> {
     let sha = reporte::sha256_hex(datos);
     let ejec = db.ejecucion_de_log(&sha).map_err(error_interno)?;
     match (db.estado_log(&sha).map_err(error_interno)?, ejec) {
-        (Some(Some(_)), _) => Ok(IngresoLog::BorradoPorRetencion),
+        (Some(Some(_)), _) => Ok(IngresoLog::Borrado),
         (Some(None), Some((equipo, _))) => Ok(IngresoLog::YaExiste { equipo }),
         (Some(None), None) => Ok(IngresoLog::YaExiste { equipo: String::new() }),
         (None, Some((equipo, fase))) => {
@@ -197,7 +197,7 @@ mod pruebas {
         assert!(matches!(json_subido(&db, cuerpo.to_string().as_bytes()), Ok(Ingreso::YaExiste { .. })));
         // Retencion: el log se borra y queda marcado
         assert_eq!(db.aplicar_retencion("9999-01-01T00:00:00Z").unwrap(), 1);
-        assert!(matches!(log_suelto(&db, log), Ok(IngresoLog::BorradoPorRetencion)));
+        assert!(matches!(log_suelto(&db, log), Ok(IngresoLog::Borrado)));
         std::fs::remove_dir_all(dir).ok();
     }
 }

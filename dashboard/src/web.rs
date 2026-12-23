@@ -36,7 +36,7 @@ pub struct Comun {
 
 fn recursos() -> &'static str {
     static HUELLA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js")).as_bytes())[..10].to_string())
+    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js")).as_bytes())[..10].to_string())
 }
 
 pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
@@ -89,7 +89,7 @@ struct PaginaError {
 }
 
 async fn ejecuciones(st: &Arc<Estado>) -> Result<Vec<Fila>, Falla> {
-    Ok(con_db(st, |db| db.ejecuciones()).await?)
+    Ok(con_db(st, |db| db.visibles()).await?)
 }
 
 // ------------------------------------------------------------------ avance
@@ -223,7 +223,7 @@ struct SalaDatos {
 
 async fn datos_sala(st: &Arc<Estado>, sala: &str) -> Result<DatosSala, Falla> {
     let id = if sala == "_" { String::new() } else { sala.to_string() };
-    let (filas, dist) = con_db(st, move |db| -> rusqlite::Result<_> { Ok((db.ejecuciones()?, db.distribucion(&id)?)) }).await?;
+    let (filas, dist) = con_db(st, move |db| -> rusqlite::Result<_> { Ok((db.visibles()?, db.distribucion(&id)?)) }).await?;
     let salas = vista::salas(&filas, st.cfg.activa_min);
     let nombres: Vec<_> = salas.iter().map(|s| (s.url_id.clone(), s.nombre.clone())).collect();
     let s = salas
@@ -422,7 +422,7 @@ async fn leer_log(st: &Arc<Estado>, sha: &str) -> Result<(String, String, Vec<u8
     .await?;
     match estado {
         None => Err(no_existe("ese registro: todavía no se ha subido")),
-        Some(Some(fecha)) => Err(Falla(StatusCode::GONE, format!("Ese registro se borró por antigüedad el {} (retención configurada).", vista::fecha(&fecha)))),
+        Some(Some(fecha)) => Err(Falla(StatusCode::GONE, format!("Ese registro se borró el {}. El reporte del equipo se conserva.", vista::fecha(&fecha)))),
         Some(None) => {
             let datos = tokio::fs::read(&ruta).await.map_err(|e| Falla(StatusCode::INTERNAL_SERVER_ERROR, format!("No se pudo leer el registro: {e}")))?;
             Ok((nombre.unwrap_or_else(|| format!("{sha}.log")), equipo.map(|e| e.0).unwrap_or_default(), datos))
@@ -445,7 +445,7 @@ pub async fn ver_log(State(st): State<Arc<Estado>>, id: Option<Extension<Identid
     ))
 }
 
-fn nombre_descarga(n: &str) -> String {
+pub fn nombre_descarga(n: &str) -> String {
     n.chars().map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' }).collect()
 }
 
@@ -545,11 +545,11 @@ fn procesar(db: &crate::db::Db, archivos: Vec<(String, Bytes)>) -> (Vec<Resultad
                 detalle: if equipo.is_empty() { "Registro".into() } else { format!("Registro de {equipo}") },
                 enlace: if equipo.is_empty() { String::new() } else { format!("/equipo/{equipo}") },
             },
-            Ok(IngresoLog::BorradoPorRetencion) => ResultadoArchivo {
+            Ok(IngresoLog::Borrado) => ResultadoArchivo {
                 archivo,
                 estado: "Ya estaba",
                 clase: "igual",
-                detalle: "Se borró por antigüedad (retención); no se vuelve a guardar".into(),
+                detalle: "Ese registro ya se borró antes; no se vuelve a guardar".into(),
                 enlace: String::new(),
             },
             Ok(IngresoLog::SinReporte) => ResultadoArchivo {
@@ -719,6 +719,7 @@ pub async fn estatico(Path(archivo): Path<String>) -> Response {
     let (tipo, datos): (&str, &'static [u8]) = match archivo.as_str() {
         "app.css" => ("text/css; charset=utf-8", include_bytes!("../static/app.css")),
         "app.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/app.js")),
+        "archivos.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/archivos.js")),
         "sala.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/sala.js")),
         "inter.woff2" => ("font/woff2", include_bytes!("../static/inter.woff2")),
         "inter-LICENSE.txt" => ("text/plain; charset=utf-8", include_bytes!("../static/inter-LICENSE.txt")),
