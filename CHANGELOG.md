@@ -3,6 +3,15 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El configurador, el motor y el dashboard comparten número de versión.
 
+## [1.4.1] - 2026-12-23
+
+Corrección del motor: hay que volver a preparar los pendrives con este `LabSetup.exe`.
+
+### Corregido
+- **Motor, cortes:** si el registro de una ejecución cortada está ocupado (por ejemplo, el antivirus lo está
+  revisando), el motor insiste unos segundos y reporta el corte igual. Antes se perdía sin avisar. También insiste al
+  archivar el registro y al preparar el reporte.
+
 ## [1.4.0] - 2026-12-23
 
 El configurador y el motor no cambian: solo llevan el mismo número de versión. Los pendrives preparados con la 1.3.1

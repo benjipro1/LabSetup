@@ -38,6 +38,13 @@ function Cancelar-Registro {
 
 function Fijar-Sala($sala) { $script:SalaActual = $sala; Guardar-Marca }
 
+function Reintentar([scriptblock]$accion) {
+    # Archivos del pendrive ocupados un instante (el antivirus revisa lo recien escrito): insiste hasta 5 s
+    for ($i = 1; $i -le 10; $i++) {
+        try { return (& $accion) } catch { if ($i -eq 10) { throw }; Start-Sleep -Milliseconds 500 }
+    }
+}
+
 function Get-CarpetaSala([string]$salaId, [string]$equipo) {
     if (-not $salaId -and $equipo) { $e = Get-SalaDeEquipo $equipo; if ($e) { $salaId = $e.Sala.Id } }
     if ($salaId) { "Sala$salaId" } else { 'SinSala' }
@@ -83,11 +90,17 @@ function Revisar-Corte {
     $salaId = if ($m['Sala'] -match '^[A-Za-z0-9-]+$') { $m['Sala'] } else { '' }
     $fase   = if ($m['Fase'] -match '^F\d$') { $m['Fase'] } else { '' }
     $log    = $m['Log']
-    if ($log -and (Test-Path $log)) {
+    if ($log -and $m['RunId']) {
         $dest = Join-Path $script:DirLogs "$(Get-CarpetaSala $salaId $m['Equipo'])\errores"
         New-Item -ItemType Directory -Force $dest | Out-Null
         $nuevo = Join-Path $dest "$([IO.Path]::GetFileNameWithoutExtension($log))$(if ($fase) { "_$fase" })_CORTADO.log"
-        Move-Item $log $nuevo -Force -ErrorAction SilentlyContinue
+        try { Reintentar { Move-Item $log $nuevo -Force -ErrorAction Stop } }
+        catch {
+            # El corte se reporta igual, con lo que dice la marca en lugar del registro
+            $lineas = @('El registro original no se pudo leer (ocupado, danado o borrado):', "  $log", "  $($_.Exception.Message)", '') +
+                      @(Get-Content $script:Marca -Encoding UTF8 -ErrorAction SilentlyContinue)
+            Set-Content $nuevo -Value $lineas -Encoding UTF8 -ErrorAction SilentlyContinue
+        }
         if (Test-Path $nuevo) {
             Write-Host "   Registro cortado guardado en: $nuevo" -ForegroundColor Yellow
             Agregar-Resumen $m['Equipo'] (Get-CarpetaSala $salaId $m['Equipo']) $fase 'errores_CORTADO' '' '' $m['RunId'] $nuevo
@@ -121,7 +134,7 @@ function Archivar-Log([bool]$conError, [string]$sufijo = '') {
     try {
         New-Item -ItemType Directory -Force $destDir | Out-Null
         $script:LogFinal = Join-Path $destDir "$base$fase$sufijo.log"
-        Move-Item $script:LogActual $script:LogFinal -Force -ErrorAction Stop
+        Reintentar { Move-Item $script:LogActual $script:LogFinal -Force -ErrorAction Stop }
     } catch { $script:LogFinal = $script:LogActual }
     Agregar-Resumen $(Get-EquipoReporte) $carpeta $script:FaseLog "$tipo$sufijo" $script:Errores $script:Avisos $script:RunId $script:LogFinal
     Guardar-Reporte
@@ -206,7 +219,7 @@ function Guardar-Reporte {
 function Escribir-Reporte($rep, [string]$rutaLog) {
     try {
         $f = Get-Item $rutaLog -ErrorAction Stop
-        $rep.log = [ordered]@{ archivo = $f.Name; bytes = $f.Length; sha256 = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower() }
+        $rep.log = [ordered]@{ archivo = $f.Name; bytes = $f.Length; sha256 = (Reintentar { Get-FileHash $f.FullName -Algorithm SHA256 -ErrorAction Stop }).Hash.ToLower() }
         $ruta = Join-Path $script:DirReportes "$($rep.runId)_r$($rep.revision).json"
         Escribir-Utf8 $ruta ($rep | ConvertTo-Json -Depth 8)
     } catch {

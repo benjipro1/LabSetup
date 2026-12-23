@@ -129,6 +129,18 @@ Cancelar-Registro
 $csv = Get-Content "$p\logs\resumen.csv"
 Revisar "resumen.csv con encabezado y 2 filas (F2 y el corte)" ($csv.Count -eq 3)
 
+Write-Host "`n== Corte con el registro ocupado (antivirus) =="
+Iniciar-Registro
+$script:FaseLog = 'F2'; Fijar-Sala $s1; Paso "NetSupport School"
+try { Stop-Transcript | Out-Null } catch {}
+$runOcupado = $script:RunId
+$ocupado = [IO.File]::Open($script:LogActual, 'Open', 'Read', 'None')
+Start-Sleep 2; Iniciar-Registro
+try { Revisar-Corte } finally { $ocupado.Close() }
+$ro = Get-Content "$p\logs\reportes\${runOcupado}_r1.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+Revisar "el corte se reporta aunque no se pueda leer su registro" ($ro.resultado -eq 'cortado' -and $ro.pasos[0].paso -eq 'NetSupport School' -and (Get-Content "$p\logs\Sala101\errores\$($ro.log.archivo)" -Raw) -match 'no se pudo leer')
+Cancelar-Registro
+
 Write-Host "`nRESULTADO: $(if ($script:Fallos) { "$script:Fallos prueba(s) FALLARON" } else { 'todas las pruebas pasaron' })" -ForegroundColor $(if ($script:Fallos) { 'Red' } else { 'Green' })
 
 
