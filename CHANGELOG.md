@@ -1,9 +1,12 @@
 # Cambios
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
-[SemVer](https://semver.org/lang/es/). El configurador y el motor comparten número de versión.
+[SemVer](https://semver.org/lang/es/). El configurador, el motor y el dashboard comparten número de versión.
 
-## [Sin publicar]
+## [1.3.0] - 2026-12-23
+
+El dashboard cambia de cara y suma un panel de administración. El configurador y el motor no cambian: solo llevan el
+mismo número de versión. Los pendrives con la 1.2.0 siguen funcionando con este dashboard.
 
 ### Agregado
 - **Dashboard, distribución de los puestos:** cada sala tiene un mapa y se le puede dar la forma real con
@@ -30,6 +33,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   con su porcentaje, su barra y sus cifras.
 - La página de una sala se actualiza sola cada 30 segundos, igual que el inicio.
 - Ya no usa Pico.css. La letra Inter (licencia OFL) va incluida: no se pide nada a internet.
+- El plazo para guardar los registros se elige en el panel. `LABSETUP_RETENCION_DIAS` queda como valor inicial.
 
 ## [1.2.0] - 2026-12-13
 
