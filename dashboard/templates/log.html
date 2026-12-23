@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block titulo %}{{ nombre }}{% endblock %}
 {% block contenido %}
-<nav aria-label="breadcrumb"><ul><li><a href="/">Avance</a></li>{% if !equipo.is_empty() %}<li><a href="/equipo/{{ equipo }}">{{ equipo }}</a></li>{% endif %}<li>Registro</li></ul></nav>
-<hgroup>
-  <h1>{{ nombre }}</h1>
-  <p>{{ tamano }} · <a href="/log/{{ sha }}/descargar">Descargar</a></p>
-</hgroup>
-<pre class="log">{{ texto }}</pre>
+<nav class="ruta" aria-label="Ruta"><a href="/">Avance</a>{% if !equipo.is_empty() %} / <a href="/equipo/{{ equipo }}">{{ equipo }}</a>{% endif %} / <span>Registro</span></nav>
+<div class="cab">
+  <div><h1>{{ nombre }}</h1><p class="gris">{{ tamano }}</p></div>
+  <a class="btn" href="/log/{{ sha }}/descargar">Descargar</a>
+</div>
+<pre class="caja log" tabindex="0">{{ texto }}</pre>
 {% endblock %}

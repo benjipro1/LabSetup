@@ -1,25 +1,25 @@
 {% extends "base.html" %}
 {% block titulo %}{{ equipo }}{% endblock %}
 {% block contenido %}
-<nav aria-label="breadcrumb"><ul><li><a href="/">Avance</a></li><li><a href="/sala/{{ sala_url }}">{{ sala_nombre }}</a></li><li>{{ equipo }}</li></ul></nav>
-<hgroup>
-  <h1>{{ equipo }} <span class="insignia {{ clase }}">{{ estado }}</span></h1>
-  <p>{{ ejecuciones.len() }} ejecución(es), de la más reciente a la más antigua.</p>
-</hgroup>
+<nav class="ruta" aria-label="Ruta"><a href="/">Avance</a> / <a href="/sala/{{ sala_url }}?equipo={{ equipo }}">{{ sala_nombre }}</a> / <span>{{ equipo }}</span></nav>
+<div>
+  <div class="tit"><h1>{{ equipo }}</h1><span class="tag g-{{ clase }}">{{ estado }}</span></div>
+  <p class="gris">{% if ejecuciones.len() == 1 %}1 ejecución.{% else %}{{ ejecuciones.len() }} ejecuciones, de la más reciente a la más antigua.{% endif %}</p>
+</div>
 
 {% for e in ejecuciones %}
-<details class="ejecucion"{% if e.abierta %} open{% endif %}>
+<details class="caja ejec"{% if e.abierta %} open{% endif %}>
   <summary>
     <strong>{{ e.fase }}</strong>
-    <span class="insignia {{ e.clase }}">{{ e.resultado }}</span>
+    <span class="tag g-{{ e.clase }}">{{ e.resultado }}</span>
     <span>{{ e.inicio }}</span>
-    <small class="gris">{{ e.hace }}{% if !e.duracion.is_empty() %} · duró {{ e.duracion }}{% endif %}</small>
-    {% if e.errores > 0 %}<span class="insignia error">{{ e.errores }} error(es)</span>{% endif %}
-    {% if e.avisos > 0 %}<span class="insignia aviso">{{ e.avisos }} aviso(s)</span>{% endif %}
+    <span class="gris">{{ e.hace }}{% if !e.duracion.is_empty() %}, duró {{ e.duracion }}{% endif %}</span>
+    {% if e.errores > 0 %}<span class="tag g-error">{{ e.errores }} error(es)</span>{% endif %}
+    {% if e.avisos > 0 %}<span class="tag g-aviso">{{ e.avisos }} aviso(s)</span>{% endif %}
   </summary>
-  <article>
+  <div>
     <div class="datos">
-      <div><span>Sala:</span> <a href="/sala/{{ e.sala_url }}">{{ e.sala_nombre }}</a></div>
+      <div><span>Sala:</span> <a class="enlace" href="/sala/{{ e.sala_url }}">{{ e.sala_nombre }}</a></div>
       <div><span>Tipo de equipo:</span> {{ e.tipo }}</div>
       <div><span>Técnico:</span> {{ e.tecnico }}</div>
       <div><span>Nombre al empezar:</span> {{ e.equipo_anterior }}</div>
@@ -28,39 +28,35 @@
       <div><span>Recibido:</span> {{ e.recibido }} ({{ e.origen }})</div>
       <div><span>Revisión:</span> {{ e.revision }}{% if e.revisiones > 1 %} de {{ e.revisiones }}{% endif %}</div>
     </div>
-    {% if !e.anteriores.is_empty() %}<p><small class="gris">Se muestra la revisión más alta. Anteriores: {{ e.anteriores }}.</small></p>{% endif %}
-
+    {% if !e.anteriores.is_empty() %}<p class="gris">Se muestra la revisión más alta. Anteriores: {{ e.anteriores }}.</p>{% endif %}
     {% if !e.modulos.is_empty() %}
-    <h6>Módulos</h6>
-    <div class="items">{% for m in e.modulos %}<span>{{ m.nombre }} <span class="insignia {{ m.clase }}">{{ m.estado }}</span></span>{% endfor %}</div>
+    <div><h3>Módulos</h3><div class="items">{% for m in e.modulos %}<span>{{ m.nombre }} <span class="tag g-{{ m.clase }}">{{ m.estado }}</span></span>{% endfor %}</div></div>
     {% endif %}
     {% if !e.programas.is_empty() %}
-    <h6>Programas</h6>
-    <div class="items">{% for m in e.programas %}<span>{{ m.nombre }} <span class="insignia {{ m.clase }}">{{ m.estado }}</span></span>{% endfor %}</div>
+    <div><h3>Programas</h3><div class="items">{% for m in e.programas %}<span>{{ m.nombre }} <span class="tag g-{{ m.clase }}">{{ m.estado }}</span></span>{% endfor %}</div></div>
     {% endif %}
     {% if !e.pasos.is_empty() %}
-    <h6>Pasos</h6>
+    <div><h3>Pasos</h3>
     <ul class="pasos">
       {% for p in e.pasos %}
-      <li><span class="insignia {{ p.clase }}">{{ p.estado }}</span> {{ p.paso }}
-        {% if !p.mensajes.is_empty() %}<ul>{% for m in p.mensajes %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+      <li><span class="tag g-{{ p.clase }}">{{ p.estado }}</span><span>{{ p.paso }}</span>
+        {% if !p.mensajes.is_empty() %}<ul class="msj">{% for m in p.mensajes %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
       </li>
       {% endfor %}
-    </ul>
+    </ul></div>
     {% endif %}
-
-    <footer>
-      Registro <code>{{ e.log_archivo }}</code> ({{ e.log_tamano }}):
+    <div class="registro">
+      <p>Registro <code>{{ e.log_archivo }}</code> ({{ e.log_tamano }}):
       {% if e.log_estado == "ok" %}
         <a href="/log/{{ e.log_sha }}">ver</a> · <a href="/log/{{ e.log_sha }}/descargar">descargar</a>
       {% else if e.log_estado == "borrado" %}
         <span class="gris">se borró por antigüedad.</span>
       {% else %}
-        <span class="gris">no ha llegado. Súbelo desde <a href="/subir">Subir registros</a> (está en la carpeta <code>logs</code> del pendrive).</span>
-      {% endif %}
-      <br><small class="gris">Ejecución {{ e.run_id }}</small>
-    </footer>
-  </article>
+        <span class="gris">no ha llegado. Súbelo desde <a class="enlace" href="/subir">Subir registros</a> (está en la carpeta <code>logs</code> del pendrive).</span>
+      {% endif %}</p>
+      <p class="gris">Ejecución {{ e.run_id }}</p>
+    </div>
+  </div>
 </details>
 {% endfor %}
 {% endblock %}

@@ -9,7 +9,8 @@
       - API: token, 201 nuevo, 200 ya existe, 409 otro contenido, 422 invalido o log que no coincide, 413 grande;
         revisiones (se muestra la mas alta).
       - Subir registros: .json y .log, duplicados, archivo malo, log sin reporte.
-      - Pantallas, ver y descargar el log, exportar CSV y Excel.
+      - Pantallas, busqueda, ver y descargar el log, exportar CSV y Excel.
+      - Distribucion de los puestos de una sala: guardar, validar y quien puede.
       - Modos: usuario y contrasena, API desactivada, Cloudflare Access (confiar y validar).
     Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
 #>
@@ -160,6 +161,25 @@ try {
     $r = Pedir GET "/log/$sha/descargar" -cab $ses
     Revisar "descargar log identico" ($r.Codigo -eq 200 -and (Sha256 $r.Bytes) -eq $sha)
     Revisar "equipo inexistente -> 404" ((Pedir GET '/equipo/NOEXISTE01' -cab $ses).Codigo -eq 404)
+    $r = Pedir GET '/?f=error' -cab $ses
+    Revisar "avance: lista de equipos con error" ($r.Texto -match '1 equipo con error' -and $r.Texto -match '/sala/101\?equipo=SEDWSA01LC0103')
+    $r = Pedir GET '/fragmento/avance?q=0102' -cab $ses
+    Revisar "buscar un equipo (fragmento htmx)" ($r.Texto -match '1 equipo encontrado' -and $r.Texto -match 'SEDWSA01LC0102' -and $r.Texto -notmatch '<html')
+    $r = Pedir GET '/?q=%3Cscript%3E' -cab $ses
+    Revisar "lo que se busca se muestra escapado" ($r.Codigo -eq 200 -and $r.Texto -notmatch '<script>[^<]*\u00BB')
+
+    # ================================================================ distribucion de la sala
+    Write-Host "`n== Distribucion de la sala ==" -ForegroundColor Cyan
+    $dist = '{"filas":5,"izq":4,"der":3,"orden":"iv","vacios":["0-3"]}'
+    Revisar "sin indicarla: el mapa va por numero" ((Pedir GET '/sala/101' -cab $ses).Texto -match 'data-guardada="false"')
+    Revisar "guardar sin sesion no se puede" ((Pedir POST '/sala/101/distribucion' $dist).Codigo -in 302, 303, 307)
+    Revisar "guardar con un formulario de otra pagina no se puede -> 415" ((Pedir POST '/sala/101/distribucion' 'filas=5' 'application/x-www-form-urlencoded' -cab $ses).Codigo -eq 415)
+    $r = Pedir POST '/sala/101/distribucion' '{"filas":4,"izq":4,"der":3,"orden":"id"}' -cab $ses
+    Revisar "si no caben los equipos -> 422 y lo explica" ($r.Codigo -eq 422 -and $r.Texto -match 'Faltan 2 puestos para los 30 equipos')
+    Revisar "sala inexistente -> 404" ((Pedir POST '/sala/999/distribucion' $dist -cab $ses).Codigo -eq 404)
+    Revisar "guardar -> 200" ((Pedir POST '/sala/101/distribucion' $dist -cab $ses).Codigo -eq 200)
+    $r = Pedir GET '/fragmento/sala/101' -cab $ses
+    Revisar "queda guardada" ($r.Texto -match 'data-guardada="true"' -and $r.Texto -match '&#34;filas&#34;:5' -and $r.Texto -match '0-3')
 
     # ================================================================ subir registros
     Write-Host "`n== Subir registros ==" -ForegroundColor Cyan

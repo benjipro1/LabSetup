@@ -1,0 +1,95 @@
+{% macro ficha(p, clave) %}
+<div class="ficha" data-clave="{{ clave }}" data-n="{{ p.n }}" hidden>
+{% if let Some(pc) = p.pc %}
+  <div class="fila"><div><h2>{% if p.n > 0 %}Equipo {{ p.num }}{% else if pc.tipo == "profesor" %}PC del profesor{% else %}{{ pc.equipo }}{% endif %}</h2><p class="gris donde"></p></div><span class="tag g-{{ pc.clase }}">{{ pc.etiqueta }}</span></div>
+  <p class="largo">{{ pc.detalle }}</p>
+  {% if !pc.sigue.is_empty() %}<p class="sigue">{{ pc.sigue }}</p>{% endif %}
+  {% if !pc.que_hacer.is_empty() %}
+  <div class="que mas"><p>Causa probable: {{ pc.causa }}</p><ol>{% for x in pc.que_hacer %}<li>{{ x }}</li>{% endfor %}</ol></div>
+  {% endif %}
+  {% if pc.mensajes.len() > 1 %}<details class="mas"><summary>Lo que informó el equipo</summary><ul class="msj">{% for m in pc.mensajes %}<li>{{ m }}</li>{% endfor %}</ul></details>{% endif %}
+  <dl class="mas"><dt>Nombre</dt><dd class="mono">{{ pc.equipo }}</dd><dt>Reporte</dt><dd>{{ pc.cuando }} ({{ pc.hace }})</dd>{% if !pc.tecnico.is_empty() %}<dt>Técnico</dt><dd>{{ pc.tecnico }}</dd>{% endif %}{% if pc.avisos > 0 %}<dt>Avisos</dt><dd>{{ pc.avisos }}</dd>{% endif %}</dl>
+  <div class="mas"><h3>Fases</h3><ol class="fas">{% for f in pc.fases %}<li><span>{{ f.nombre }}</span><b class="t-{{ f.clase }}">{{ f.texto }}</b></li>{% endfor %}</ol></div>
+  <button type="button" class="btn solo" data-hoja aria-expanded="false" data-texto="{% if pc.que_hacer.is_empty() %}Ver detalle{% else %}Qué hacer{% endif %}">{% if pc.que_hacer.is_empty() %}Ver detalle{% else %}Qué hacer{% endif %}</button>
+  <a class="btn pri mas" href="/equipo/{{ pc.equipo }}">Ver ejecuciones y registro</a>
+{% else %}
+  <div class="fila"><div><h2>Equipo {{ p.num }}</h2><p class="gris donde"></p></div><span class="tag g-sin">Sin datos</span></div>
+  <p>Todavía no llega ningún reporte de este equipo.</p>
+  <p class="gris">Si falta configurarlo, abre INICIAR.bat y elige la opción 1. Si ya está listo, sube la carpeta <code>logs</code> del pendrive en <a class="enlace" href="/subir">Subir registros</a>.</p>
+{% endif %}
+</div>
+{% endmacro %}
+<div id="sala" class="pila" data-sala="{{ d.s.url_id }}" data-total="{{ d.s.mapa }}" data-guardada="{{ d.guardada }}" data-distribucion="{{ d.distribucion }}" hx-get="/fragmento/sala/{{ d.s.url_id }}" hx-trigger="every 30s" hx-swap="outerHTML">
+<div class="cab">
+  <div><div class="tit"><h1>{{ d.s.nombre }}</h1><span class="tag g-{{ d.s.situacion_clase }}">{{ d.s.situacion }}</span></div>
+  <p class="gris">{% if !d.s.prefijo.is_empty() %}<span class="mono">{{ d.s.prefijo }}…</span> · {% endif %}{{ d.s.total }} equipos{% if !d.s.tecnicos.is_empty() %} · {{ d.s.tecnicos }}{% endif %} · último reporte {{ d.s.hace }}</p></div>
+  <div class="acc">
+    {% if d.salas.len() > 1 %}<select class="sel" id="cambiar-sala" aria-label="Cambiar de sala">{% for x in d.salas %}<option value="{{ x.0 }}"{% if x.0 == d.s.url_id %} selected{% endif %}>{{ x.1 }}</option>{% endfor %}</select>{% endif %}
+    <a class="btn exp" href="/exportar/labsetup.xlsx?sala={{ d.s.url_id }}">Exportar Excel</a><a class="btn exp" href="/exportar/equipos.csv?sala={{ d.s.url_id }}">CSV</a>
+  </div>
+</div>
+<section class="caja res" aria-label="Resumen de la sala">
+  <div><span><strong class="g">{{ d.s.pct }}%</strong> <span class="gris">{{ d.s.n_verif }} de {{ d.s.total }} verificados</span></span>
+  <ul><li><i class="p-ok"></i><b>{{ d.s.n_verif }}</b>verificados</li><li><i class="p-f2"></i><b>{{ d.s.n_f2 }}</b>fase 2</li><li><i class="p-f1"></i><b>{{ d.s.n_f1 }}</b>fase 1</li><li><i class="p-error"></i><b>{{ d.s.n_error }}</b>con error</li><li><i class="p-sin"></i><b>{{ d.s.n_sin_datos }}</b>sin datos</li></ul></div>
+  <div class="barra" role="img" aria-label="{{ d.s.n_verif }} de {{ d.s.total }} verificados">{% for b in d.s.barras %}<span class="p-{{ b.clase }}" style="width: {{ b.pct }}%" title="{{ b.titulo }}"></span>{% endfor %}</div>
+</section>
+<div class="cab herr" id="herramientas">
+  <div class="acc">
+    <div class="seg" role="group" aria-label="Vista"><button type="button" id="v-mapa" data-vista="mapa" aria-pressed="true">Mapa</button><button type="button" id="v-tabla" data-vista="tabla" aria-pressed="false">Tabla</button></div>
+    {% if d.s.mapa > 0 %}<button type="button" class="btn" id="editar">Editar distribución</button>{% endif %}
+  </div>
+  <div class="fil" role="group" aria-label="Filtrar por estado">
+    <button type="button" id="f-todos" data-f="todos" aria-pressed="true">Todos</button>
+    {% if d.s.n_error > 0 %}<button type="button" id="f-error" data-f="error" aria-pressed="false">Con error ({{ d.s.n_error }})</button>{% endif %}
+    {% if d.s.n_f2 > 0 %}<button type="button" id="f-f2" data-f="f2" aria-pressed="false">Fase 2 ({{ d.s.n_f2 }})</button>{% endif %}
+    {% if d.s.n_f1 > 0 %}<button type="button" id="f-f1" data-f="f1" aria-pressed="false">Fase 1 ({{ d.s.n_f1 }})</button>{% endif %}
+    {% if d.s.n_sin_datos > 0 %}<button type="button" id="f-sin" data-f="sin" aria-pressed="false">Sin datos ({{ d.s.n_sin_datos }})</button>{% endif %}
+    {% if d.s.n_verif > 0 %}<button type="button" id="f-ok" data-f="ok" aria-pressed="false">Verificados ({{ d.s.n_verif }})</button>{% endif %}
+  </div>
+</div>
+<p class="av" id="mensaje" role="status" hidden></p>
+<div class="dos">
+  <div class="plano">
+    <section class="caja mapa" id="mapa" aria-label="Mapa de la sala">
+      <div class="frente">{% if d.s.mapa > 0 %}<div class="piz">Pizarra</div>{% endif %}{% for p in d.otros %}{% if let Some(pc) = p.pc %}{% if pc.tipo == "profesor" %}<button type="button" class="c prof p-{{ p.clase }}" id="c-{{ pc.equipo }}" data-clave="{{ pc.equipo }}" data-k="{{ p.clase }}" aria-pressed="false"><b>Profesor</b><span>{{ p.corto }}</span></button>{% endif %}{% endif %}{% endfor %}</div>
+      <div class="rows" id="puestos">{% for p in d.puestos %}{% if let Some(pc) = p.pc %}<button type="button" class="c p-{{ p.clase }}" id="c-{{ pc.equipo }}" data-n="{{ p.n }}" data-clave="{{ pc.equipo }}" data-k="{{ p.clase }}" aria-pressed="false" aria-label="Equipo {{ p.num }}: {{ pc.etiqueta }}"><b>{{ p.num }}</b><span>{{ p.corto }}</span></button>{% else %}<button type="button" class="c p-sin" id="c-n{{ p.n }}" data-n="{{ p.n }}" data-clave="n{{ p.n }}" data-k="sin" aria-pressed="false" aria-label="Equipo {{ p.num }}: sin datos"><b>{{ p.num }}</b><span>{{ p.corto }}</span></button>{% endif %}{% endfor %}</div>
+      <div class="fuera" id="fuera" hidden><p class="gris">Sin puesto en el mapa: hay más equipos que puestos.</p><div></div></div>
+      {% if d.con_otros() %}<div class="fuera"><p class="gris">Equipos cuyo nombre no calza con los números de la sala</p><div>{% for p in d.otros %}{% if let Some(pc) = p.pc %}{% if pc.tipo != "profesor" %}<button type="button" class="c p-{{ p.clase }}" id="c-{{ pc.equipo }}" data-clave="{{ pc.equipo }}" data-k="{{ p.clase }}" aria-pressed="false"><b>{{ pc.equipo }}</b><span>{{ p.corto }}</span></button>{% endif %}{% endif %}{% endfor %}</div></div>{% endif %}
+      {% if d.s.mapa > 0 && !d.guardada %}<p class="gris nota" id="nota-mapa">Por ahora el mapa va por número. Con «Editar distribución» puedes darle la forma real de la sala.</p>{% endif %}
+    </section>
+    <div class="caja tb" id="tabla" hidden>
+      <table>
+        <thead><tr><th scope="col">Equipo</th>{% if d.guardada %}<th scope="col">Puesto</th>{% endif %}<th scope="col">Estado</th><th scope="col">Detalle</th><th scope="col" class="num">Avisos</th><th scope="col">Técnico</th><th scope="col">Cuándo</th></tr></thead>
+        <tbody>
+        {% for lista in d.listas() %}{% for p in lista %}
+        {% if let Some(pc) = p.pc %}
+          <tr data-clave="{{ pc.equipo }}" data-k="{{ p.clase }}"><th scope="row"><button type="button" class="eq mono" id="t-{{ pc.equipo }}" data-clave="{{ pc.equipo }}">{{ pc.equipo }}</button></th>{% if d.guardada %}<td data-puesto="{{ p.n }}"></td>{% endif %}<td><i class="dot p-{{ p.clase }}"></i>{{ pc.etiqueta }}</td><td class="det-t">{{ pc.detalle }}</td><td class="num">{{ pc.avisos }}</td><td>{{ pc.tecnico }}</td><td title="{{ pc.cuando }}">{{ pc.hace }}</td></tr>
+        {% else %}
+          <tr data-clave="n{{ p.n }}" data-k="sin"><th scope="row"><button type="button" class="eq mono" id="t-n{{ p.n }}" data-clave="n{{ p.n }}">{{ d.s.prefijo }}{{ p.num }}</button></th>{% if d.guardada %}<td data-puesto="{{ p.n }}"></td>{% endif %}<td><i class="dot p-sin"></i>Sin datos</td><td class="det-t">No ha reportado</td><td class="num"></td><td></td><td></td></tr>
+        {% endif %}
+        {% endfor %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if !d.s.faltan.is_empty() %}<p class="gris nota" id="faltan">Equipos sin datos todavía ({{ d.s.n_sin_datos }}): {{ d.s.faltan.join(", ") }}.</p>{% endif %}
+  </div>
+  <aside class="caja det hoja" id="detalle" aria-label="Detalle del equipo" aria-live="polite">
+    {% for lista in d.listas() %}{% for p in lista %}{% if let Some(pc) = p.pc %}{% call ficha(p, pc.equipo) %}{% endcall %}{% else %}{% call ficha(p, d.clave_sin(p.n)) %}{% endcall %}{% endif %}{% endfor %}{% endfor %}
+  </aside>
+  {% if d.s.mapa > 0 %}
+  <aside class="caja det" id="editor" aria-label="Editar distribución" hidden>
+    <div><h2 tabindex="-1" id="editor-titulo">Distribución de la sala</h2><p class="gris">Mirando hacia la pizarra. Toca un puesto del mapa si ahí no hay equipo.</p></div>
+    {% for x in d.contadores() %}
+    <div class="paso"><span id="et-{{ x.0 }}">{{ x.1 }}</span><div>
+      <button type="button" id="{{ x.0 }}-menos" data-campo="{{ x.0 }}" data-suma="-1" aria-label="Quitar: {{ x.1 }}"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <output id="{{ x.0 }}" aria-labelledby="et-{{ x.0 }}"></output>
+      <button type="button" id="{{ x.0 }}-mas" data-campo="{{ x.0 }}" data-suma="1" aria-label="Agregar: {{ x.1 }}"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div></div>
+    {% endfor %}
+    <label class="ord" for="orden">Orden de los números<select class="sel" id="orden"><option value="id">De izquierda a derecha</option><option value="di">De derecha a izquierda</option><option value="iv">Ida y vuelta, fila por medio</option></select></label>
+    <p class="av" id="cabe" role="status"></p>
+    <div class="bot"><button type="button" class="btn" id="cancelar">Cancelar</button><button type="button" class="btn pri" id="guardar">Guardar</button></div>
+  </aside>
+  {% endif %}
+</div>
+</div>

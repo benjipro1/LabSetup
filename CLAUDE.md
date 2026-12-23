@@ -20,7 +20,7 @@ trabajo real.
   - JSON con `DataContractJsonSerializer`.
   - Sus datos van en `LabSetup-datos\`, junto al exe.
   - No usar ps2exe: los antivirus lo marcan.
-- `dashboard/`: Rust (Axum + SQLite + Askama + htmx + Pico.css embebidos), en un contenedor Docker detrás
+- `dashboard/`: Rust (Axum + SQLite + Askama + htmx, con estilos y letra propios embebidos), en un contenedor Docker detrás
   de un túnel de Cloudflare con Access (o en la red interna con usuario y contraseña).
   - En este PC no hay Rust: compilar y probar con Docker (ver "Dashboard" abajo).
 - El formato de todos los JSON está en `docs/formato-datos.md`. Es el contrato entre los tres componentes:
@@ -94,6 +94,13 @@ trabajo real.
   (páginas), `LABSETUP_ACCESO` = `no` | `confiar` | `validar` (+ `LABSETUP_CF_EQUIPO`, `LABSETUP_CF_AUD`).
 - El reporte se guarda en JSON canónico (claves ordenadas): el mismo contenido con otro orden es "ya existe";
   con otro contenido, `409`.
+- Pantallas: `static/app.css` es todo el estilo (sin framework; colores y clases de estado explicados arriba del
+  archivo). `static/sala.js` ubica los equipos en el mapa y edita la distribución; Rust solo la valida y la guarda
+  (`src/distribucion.rs`, tabla `distribuciones`).
+  - Lo que se actualiza solo está en `avance_datos.html` y `sala_datos.html` (htmx, cada 30 s). htmx repone las
+    clases del servidor al terminar el cambio: por eso `sala.js` aplica su estado también en `afterSettle`.
+  - Las tarjetas del inicio van siempre con el porcentaje, la barra y las cinco cifras: es lo que más usan.
+  - `src/ayuda.rs` repite las causas de `Explicar-Error` (`motor/LabSetup.ps1`): si cambia una, cambiar la otra.
 - Las vistas se arman en Rust (`src/vista.rs`) a partir de la última revisión de cada `runId`. El estado de
   un PC es su ejecución más reciente (por `fin`).
 
