@@ -154,6 +154,7 @@ try {
     $ses = @{ Cookie = ($r.Cookie -split ';')[0] }
     $r = Pedir GET '/' -cab $ses
     Revisar "avance: sala 101 en configuracion, con F1, F2 y error" ($r.Codigo -eq 200 -and $r.Texto -match 'Laboratorio 101' -and $r.Texto -match 'En configuraci' -and $r.Texto -match '0 de 30 verificados')
+    Revisar "avance: boton para descargar el configurador" ($r.Texto -match 'href="https://github\.com/benjipro1/LabSetup/releases/latest/download/LabSetup\.exe"[^>]*>.*Descargar configurador')
     $r = Pedir GET '/sala/101' -cab $ses
     Revisar "sala 101: 3 PCs, faltan equipos" ($r.Codigo -eq 200 -and $r.Texto -match 'SEDWSA01LC0102' -and $r.Texto -match 'SEDWSA01LC0103' -and $r.Texto -match 'Equipos sin datos')
     $r = Pedir GET '/equipo/SEDWSA01LC0105' -cab $ses
