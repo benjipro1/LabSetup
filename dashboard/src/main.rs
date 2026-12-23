@@ -1,11 +1,13 @@
 //! Dashboard de LabSetup: recibe los reportes de los PCs de sala (o se suben desde el pendrive) y muestra el
-//! avance por sala. Un solo binario: Axum + SQLite + plantillas Askama + htmx y Pico.css embebidos.
+//! avance por sala. Un solo binario: Axum + SQLite + plantillas Askama + htmx, estilos y letra embebidos.
 //! Configuracion por variables de entorno: ver docs/dashboard.md.
 
 mod api;
 mod auth;
+mod ayuda;
 mod config;
 mod db;
+mod distribucion;
 mod exportar;
 mod ingesta;
 mod reporte;
@@ -68,6 +70,8 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/", get(web::avance))
         .route("/fragmento/avance", get(web::avance_fragmento))
         .route("/sala/{id}", get(web::sala))
+        .route("/fragmento/sala/{id}", get(web::sala_fragmento))
+        .route("/sala/{id}/distribucion", post(web::guardar_distribucion))
         .route("/equipo/{nombre}", get(web::equipo))
         .route("/log/{sha}", get(web::ver_log))
         .route("/log/{sha}/descargar", get(web::descargar_log))

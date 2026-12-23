@@ -1,31 +1,30 @@
 {% extends "base.html" %}
 {% block titulo %}Subir registros{% endblock %}
 {% block contenido %}
-<hgroup>
+<div>
   <h1>Subir registros del pendrive</h1>
-  <p>Para los PCs que no pudieron enviar su reporte (sin red o sin dashboard configurado).</p>
-</hgroup>
-<article>
-  <ol>
+  <p class="gris">Para los PCs que no pudieron enviar su reporte (sin red o sin dashboard configurado).</p>
+</div>
+<section class="caja aire">
+  <ol class="lista">
     <li>Conecta el pendrive y abre la carpeta <code>LabSetup\logs</code>.</li>
     <li>Elige la carpeta <code>logs</code> completa (o los archivos <code>.json</code> de <code>logs\reportes\</code> y los <code>.log</code> de <code>logs\Sala…\</code>).</li>
     <li>Pulsa <strong>Subir</strong>. Lo que ya estaba no se duplica, así que puedes subir la carpeta completa las veces que quieras.</li>
   </ol>
-  <form action="/subir" method="post" enctype="multipart/form-data"
+  <form class="pila" action="/subir" method="post" enctype="multipart/form-data"
         hx-post="/subir" hx-encoding="multipart/form-data" hx-target="#resultado" hx-indicator="#subiendo">
-    <div class="zona-subir">
-      <label>Carpeta <code>logs</code> del pendrive
+    <div class="zona">
+      <label>Carpeta logs del pendrive
         <input type="file" name="archivos" webkitdirectory directory multiple>
       </label>
       <label>…o archivos sueltos (.json y .log)
         <input type="file" name="archivos" multiple accept=".json,.log">
       </label>
     </div>
-    <p></p>
-    <button type="submit">Subir</button>
-    <span id="subiendo" class="htmx-indicator" aria-busy="true">Subiendo y revisando…</span>
+    <div class="acc"><button type="submit" class="btn pri">Subir</button>
+    <span id="subiendo" class="htmx-indicator gris" role="status">Subiendo y revisando…</span></div>
   </form>
-</article>
+</section>
 <div id="resultado">
 {% include "subir_resultado.html" %}
 </div>

@@ -11,11 +11,26 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 
 | Pantalla | Para qué |
 |---|---|
-| **Avance** | Una fila por sala: barra de avance, PCs en fase 1, fase 2, verificados, con error y sin datos (contra la cantidad de equipos de la sala), técnico, última actividad y la marca **En configuración** si hubo reportes en las últimas 2 horas. Se actualiza sola cada 30 segundos. |
-| **Sala** | Cada PC con su estado, la lista de números que todavía no reportan y la exportación de la sala. |
+| **Avance** | Una tarjeta por sala: porcentaje, barra de avance, PCs verificados, en fase 2, en fase 1, con error y sin datos (contra la cantidad de equipos de la sala), técnico, último reporte y la marca **En configuración** si hubo reportes en las últimas 2 horas. Arriba, el resumen de todas las salas: al tocar **Con error** aparece la lista de esos equipos. También tiene la actividad reciente y una búsqueda de salas y equipos. Se actualiza sola cada 30 segundos. |
+| **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
+
+### Distribución de los puestos
+
+Al principio el mapa va por número, en filas de seis. Para que siga la forma real de la sala: **Sala** →
+**Editar distribución**.
+
+1. Indica cuántas **filas** hay y cuántos **puestos a la izquierda y a la derecha** del pasillo, mirando hacia la
+   pizarra. Si no hay pasillo, deja un lado en 0.
+2. Revisa el **orden de los números**. Parte de izquierda a derecha; también puede ir de derecha a izquierda, o de
+   ida y vuelta (una fila hacia un lado y la siguiente hacia el otro).
+3. Si en un puesto no hay equipo, tócalo en el mapa: queda vacío y los números siguen en el próximo.
+4. **Guardar**. Si no caben todos los equipos de la sala, avisa cuántos puestos faltan.
+
+Se guarda en la base de datos del dashboard y la puede cambiar cualquiera que entre a las páginas. Todavía no se
+pueden armar salas con dos pasillos, con mesas en U ni con números que avanzan por columna.
 
 ## Los tres modos
 
@@ -121,7 +136,7 @@ La primera debe decir `TcpTestSucceeded : True` y la segunda `ok`.
 Todo queda en el volumen `labsetup_labsetup-datos` (Portainer le antepone el nombre del stack):
 
 ```
-/datos/labsetup.db        reportes (SQLite)
+/datos/labsetup.db        reportes y distribución de las salas (SQLite)
 /datos/logs/ab/<sha256>.log   registros, guardados por su hash
 ```
 
@@ -167,4 +182,4 @@ Código en `dashboard/`:
 
 - `src/`: Axum, SQLite (`rusqlite`), plantillas Askama.
 - `templates/`: HTML.
-- `static/`: htmx, Pico.css y estilos. Quedan dentro del binario.
+- `static/`: htmx, estilos, la letra Inter y los scripts de las páginas. Quedan dentro del binario.

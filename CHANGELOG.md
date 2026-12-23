@@ -3,6 +3,23 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El configurador y el motor comparten número de versión.
 
+## [Sin publicar]
+
+### Agregado
+- **Dashboard, distribución de los puestos:** cada sala tiene un mapa y se le puede dar la forma real con
+  *Editar distribución*: filas, puestos a cada lado del pasillo, orden de los números y puestos vacíos. Se
+  guarda en el dashboard, así que no hay que tocar los pendrives. Al elegir un equipo dice su fila y su puesto.
+- **Dashboard, errores:** la cifra *Con error* del inicio abre la lista de esos equipos. Cada uno muestra la
+  causa probable y qué hacer, con los mismos textos del motor.
+- **Dashboard, inicio:** resumen de todas las salas, actividad reciente y búsqueda de salas y equipos.
+- **Dashboard:** modo claro y oscuro.
+
+### Cambiado
+- **Dashboard:** diseño nuevo en todas las páginas, también para el celular. Las salas del inicio son tarjetas
+  con su porcentaje, su barra y sus cifras.
+- La página de una sala se actualiza sola cada 30 segundos, igual que el inicio.
+- Ya no usa Pico.css. La letra Inter (licencia OFL) va incluida: no se pide nada a internet.
+
 ## [1.2.0] - 2026-12-13
 
 El dashboard: el avance de cada sala en una página, con los reportes que envían los PCs o que se suben desde

@@ -1,10 +1,12 @@
 //! Base de datos SQLite (`<datos>/labsetup.db`) y logs en disco (`<datos>/logs/ab/<sha256>.log`).
-//! Solo se inserta: nada se sobrescribe. La retencion borra el archivo del log y lo marca como borrado.
+//! Los reportes solo se insertan: nada se sobrescribe. La retencion borra el archivo del log y lo marca como
+//! borrado. Lo unico que se edita es la distribucion de puestos de cada sala.
 
 use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::distribucion::Distribucion;
 use crate::reporte::Reporte;
 
 pub struct Db {
@@ -84,6 +86,12 @@ CREATE TABLE IF NOT EXISTS logs (
     bytes    INTEGER NOT NULL,
     recibido TEXT NOT NULL,
     borrado  TEXT
+);
+CREATE TABLE IF NOT EXISTS distribuciones (
+    sala_id TEXT PRIMARY KEY,
+    datos   TEXT NOT NULL,
+    editado TEXT NOT NULL,
+    por     TEXT NOT NULL
 );
 "#;
 
@@ -244,6 +252,22 @@ impl Db {
         self.con
             .query_row("SELECT log_archivo FROM reportes WHERE log_sha256 = ?1 ORDER BY id DESC LIMIT 1", params![sha], |f| f.get(0))
             .optional()
+    }
+
+    /// Distribucion guardada de una sala. Si lo guardado no se entiende, es como si no hubiera.
+    pub fn distribucion(&self, sala_id: &str) -> rusqlite::Result<Option<Distribucion>> {
+        let datos: Option<String> =
+            self.con.query_row("SELECT datos FROM distribuciones WHERE sala_id = ?1", params![sala_id], |f| f.get(0)).optional()?;
+        Ok(datos.and_then(|d| serde_json::from_str(&d).ok()))
+    }
+
+    pub fn guardar_distribucion(&self, sala_id: &str, d: &Distribucion, por: &str) -> rusqlite::Result<()> {
+        self.con.execute(
+            "INSERT INTO distribuciones (sala_id, datos, editado, por) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (sala_id) DO UPDATE SET datos = excluded.datos, editado = excluded.editado, por = excluded.por",
+            params![sala_id, serde_json::to_string(d).unwrap_or_default(), ahora(), por],
+        )?;
+        Ok(())
     }
 
     /// Borra del disco los logs recibidos antes de `limite` y los marca como borrados. Devuelve cuantos.
