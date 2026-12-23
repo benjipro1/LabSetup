@@ -129,11 +129,13 @@ function Archivar-Log([bool]$conError, [string]$sufijo = '') {
 
 function Anotar-Log([string[]]$lineas, [bool]$aErrores) {
     # Agrega lineas al registro ya archivado (ej. resultado de Deep Freeze), lo pasa a errores\ si corresponde
-    # y genera una nueva revision del reporte con el estado actualizado.
+    # (o lo devuelve a instalacion\ si al reintentar no quedo ningun error) y genera una nueva
+    # revision del reporte con el estado actualizado.
     if (-not $script:LogFinal -or -not (Test-Path $script:LogFinal)) { return }
     Add-Content $script:LogFinal -Value $lineas -ErrorAction SilentlyContinue
-    if ($aErrores -and $script:LogFinal -match '\\instalacion\\') {
-        $nuevo = $script:LogFinal -replace '\\instalacion\\', '\errores\'
+    $nuevo = if ($aErrores) { $script:LogFinal -replace '\\instalacion\\', '\errores\' }
+             elseif (-not $script:Errores) { $script:LogFinal -replace '\\errores\\', '\instalacion\' }
+    if ($nuevo -and $nuevo -ne $script:LogFinal) {
         New-Item -ItemType Directory -Force (Split-Path $nuevo) | Out-Null
         Move-Item $script:LogFinal $nuevo -Force -ErrorAction SilentlyContinue
         if (Test-Path $nuevo) { $script:LogFinal = $nuevo }
@@ -218,38 +220,44 @@ function Escribir-Reporte($rep, [string]$rutaLog) {
 
 function Enviar-Reporte([string]$rutaRep, [string]$rutaLog) {
     # POST {url}/api/v1/reportes con {"reporte": {...}, "log": "<base64>"}. Sin url: queda en el pendrive.
+    # Solo cuenta como enviado si contesta EL DASHBOARD: el inicio de sesion de Cloudflare Access y los filtros web
+    # tambien responden 200, y dar por enviado ese reporte lo perderia.
     $d = $script:Cfg.Dashboard
     if (-not $d.Url) { return 'sin-dashboard' }
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $cuerpo = '{"reporte":' + [IO.File]::ReadAllText($rutaRep) + ',"log":"' + [Convert]::ToBase64String([IO.File]::ReadAllBytes($rutaLog)) + '"}'
-        $h = @{}
-        if ($d.Token) { $h['Authorization'] = "Bearer $($d.Token)" }
-        if ($d.CfId)  { $h['CF-Access-Client-Id'] = $d.CfId; $h['CF-Access-Client-Secret'] = $d.CfSecreto }
-        Invoke-WebRequest -Uri "$($d.Url)/api/v1/reportes" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($cuerpo)) `
-            -ContentType 'application/json; charset=utf-8' -Headers $h -TimeoutSec 15 -UseBasicParsing | Out-Null
+        $bytes = [IO.File]::ReadAllBytes($rutaLog)
+        $log = [Convert]::ToBase64String($bytes)
+        # El registro sigue creciendo despues de la revision 1 (resultado de Deep Freeze): una revision que quedo
+        # pendiente ya no calza con el y seria rechazada. Se envia sin registro; la ultima revision si lo lleva.
+        if ((Get-Sha256 $bytes) -ne (Leer-Json $rutaRep).log.sha256) { $log = '' }
+        $cuerpo = [Text.Encoding]::UTF8.GetBytes('{"reporte":' + [IO.File]::ReadAllText($rutaRep) + ',"log":"' + $log + '"}')
+        $r = Invoke-HttpDashboard "$($d.Url)/api/v1/reportes" 'POST' $cuerpo 15
+    } catch { $r = [pscustomobject]@{ Codigo = 0; Cuerpo = ''; Ubicacion = ''; Error = $_.Exception.Message } }
+    $c = $r.Codigo
+    if ($c -in 200, 201 -and $r.Cuerpo -match '"resultado"\s*:') {
         Mover-Reporte $rutaRep 'enviados'
         Write-Host "  Reporte enviado al dashboard." -ForegroundColor DarkGray
         return 'enviado'
-    } catch {
-        $codigo = 0; $detalle = $_.Exception.Message
-        try {
-            $resp = $_.Exception.Response
-            if ($resp) {
-                $codigo = [int]$resp.StatusCode
-                $detalle = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd()
-            }
-        } catch {}
-        if ($codigo -ge 400 -and $codigo -lt 500 -and $codigo -notin 401, 403, 408, 429) {
-            Mover-Reporte $rutaRep 'rechazados'
-            try { Escribir-Utf8 ((Join-Path (Join-Path $script:DirReportes 'rechazados') ([IO.Path]::GetFileNameWithoutExtension($rutaRep))) + '.motivo.txt') "HTTP $codigo`r`n$detalle" } catch {}
-            Write-Host "  [!] El dashboard rechazo el reporte (HTTP $codigo). Motivo en logs\reportes\rechazados\." -ForegroundColor Yellow
-            return 'rechazado'
-        }
-        $que = if ($codigo -in 401, 403) { "acceso denegado (HTTP $codigo): revisa el token del dashboard en secretos.json" } else { $detalle }
-        Write-Host "  [!] No se pudo enviar el reporte al dashboard ($que). Queda en el pendrive para subirlo despues." -ForegroundColor Yellow
-        return 'pendiente'
     }
+    if ($c -eq 413 -or ($c -in 409, 422 -and $r.Cuerpo -match '"error"\s*:')) {
+        Mover-Reporte $rutaRep 'rechazados'
+        try { Escribir-Utf8 ((Join-Path (Join-Path $script:DirReportes 'rechazados') ([IO.Path]::GetFileNameWithoutExtension($rutaRep))) + '.motivo.txt') "HTTP $c`r`n$($r.Cuerpo)" } catch {}
+        Write-Host "  [!] El dashboard rechazo el reporte (HTTP $c). Motivo en logs\reportes\rechazados\." -ForegroundColor Yellow
+        return 'rechazado'
+    }
+    $que = if ($c -eq 0) { $r.Error }
+           elseif ($r.Ubicacion -match 'cloudflareaccess\.com') { 'Cloudflare Access pide iniciar sesion: revisa el token de servicio en el Kit base' }
+           elseif ($c -ge 300 -and $c -lt 400) { 'la direccion lleva a otra pagina: revisa la direccion del dashboard' }
+           elseif ($c -in 401, 403) { "acceso denegado (HTTP $c): revisa el token del dashboard y el de Cloudflare Access en el Kit base" }
+           elseif ($c -in 200, 201) { 'respondio otra pagina, no el dashboard: filtro web o portal de la red' }
+           else { "HTTP $c" }
+    Write-Host "  [!] No se pudo enviar el reporte al dashboard ($que). Queda en el pendrive para subirlo despues." -ForegroundColor Yellow
+    return 'pendiente'
+}
+
+function Get-Sha256([byte[]]$bytes) {
+    $h = [Security.Cryptography.SHA256]::Create()
+    try { ([BitConverter]::ToString($h.ComputeHash($bytes)) -replace '-', '').ToLower() } finally { $h.Dispose() }
 }
 
 function Mover-Reporte([string]$ruta, [string]$sub) {
@@ -269,18 +277,24 @@ function Enviar-Pendientes {
     }
 }
 
-# ------------------------------------------------------------------ prueba de conexion con el dashboard
-function Invoke-PruebaHttp([string]$url) {
-    # GET sin seguir redirecciones (Cloudflare Access redirige a su pagina de inicio de sesion si falta el
+# ------------------------------------------------------------------ peticiones y prueba de conexion con el dashboard
+function Invoke-HttpDashboard([string]$url, [string]$metodo = 'GET', [byte[]]$cuerpo = $null, [int]$segundos = 10) {
+    # Peticion sin seguir redirecciones (Cloudflare Access redirige a su pagina de inicio de sesion si falta el
     # token de servicio). Devuelve Codigo (0 = sin respuesta), Cuerpo, Ubicacion y Error.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $d = $script:Cfg.Dashboard
     $resp = $null
     try {
         $req = [Net.HttpWebRequest]::Create($url)
-        $req.Method = 'GET'; $req.Timeout = 10000; $req.AllowAutoRedirect = $false; $req.UserAgent = "LabSetup/$script:Version"
+        $req.Method = $metodo; $req.Timeout = $segundos * 1000; $req.ReadWriteTimeout = $segundos * 1000; $req.AllowAutoRedirect = $false; $req.UserAgent = "LabSetup/$script:Version"
         if ($d.Token) { $req.Headers.Add('Authorization', "Bearer $($d.Token)") }
         if ($d.CfId)  { $req.Headers.Add('CF-Access-Client-Id', $d.CfId); $req.Headers.Add('CF-Access-Client-Secret', $d.CfSecreto) }
+        if ($cuerpo) {
+            $req.ContentType = 'application/json; charset=utf-8'; $req.ContentLength = $cuerpo.Length
+            $req.ServicePoint.Expect100Continue = $false
+            $s = $req.GetRequestStream()
+            try { $s.Write($cuerpo, 0, $cuerpo.Length) } finally { $s.Close() }
+        }
         $resp = $req.GetResponse()
     } catch {
         $ex = $_.Exception
@@ -289,9 +303,9 @@ function Invoke-PruebaHttp([string]$url) {
         else { return [pscustomobject]@{ Codigo = 0; Cuerpo = ''; Ubicacion = ''; Error = $_.Exception.Message } }
     }
     try {
-        $cuerpo = ''
-        try { $cuerpo = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch {}
-        return [pscustomobject]@{ Codigo = [int]$resp.StatusCode; Cuerpo = $cuerpo; Ubicacion = [string]$resp.Headers['Location']; Error = '' }
+        $texto = ''
+        try { $texto = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd() } catch {}
+        return [pscustomobject]@{ Codigo = [int]$resp.StatusCode; Cuerpo = $texto; Ubicacion = [string]$resp.Headers['Location']; Error = '' }
     } finally { $resp.Close() }
 }
 
@@ -314,7 +328,7 @@ function Probar-Dashboard([string]$url) {
     if (-not $conecta) { Aviso "Sin conexion con $($u.Host) puerto $($u.Port): servidor apagado, o la red o un firewall lo bloquean"; return $false }
     Info "Puerto $($u.Port) abierto"
 
-    $r = Invoke-PruebaHttp "$url/api/v1/ping"
+    $r = Invoke-HttpDashboard "$url/api/v1/ping"
     $c = $r.Codigo
     if ($c -eq 200 -and $r.Cuerpo -match '"servicio"\s*:\s*"labsetup-dashboard"') {
         $v = if ($r.Cuerpo -match '"version"\s*:\s*"([^"]+)"') { $Matches[1] } else { '?' }
