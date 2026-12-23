@@ -10,6 +10,7 @@
 #   LABSETUP_CF_EQUIPO    dominio del equipo de Zero Trust, ej. miequipo.cloudflareaccess.com
 #   LABSETUP_CF_AUD       "Application Audience (AUD) Tag" de la aplicacion de Access
 #   LABSETUP_ACCESO       validar (por defecto) | confiar | no
+#   LABSETUP_ADMINS       correos de los administradores fijos, separados por coma
 #   LABSETUP_RETENCION_DIAS  dias que se guardan los logs (0 = para siempre, por defecto)
 #   TZ                    zona horaria para mostrar las fechas
 services:
@@ -22,6 +23,7 @@ services:
       LABSETUP_ACCESO: ${LABSETUP_ACCESO:-validar}
       LABSETUP_CF_EQUIPO: ${LABSETUP_CF_EQUIPO:-}
       LABSETUP_CF_AUD: ${LABSETUP_CF_AUD:-}
+      LABSETUP_ADMINS: ${LABSETUP_ADMINS:-}
       LABSETUP_RETENCION_DIAS: ${LABSETUP_RETENCION_DIAS:-0}
       LABSETUP_TITULO: ${LABSETUP_TITULO:-LabSetup}
     volumes:

@@ -18,6 +18,7 @@
     <a href="/"{% if comun.seccion == "avance" %} aria-current="page"{% endif %}>Avance</a>
     <a href="/subir"{% if comun.seccion == "subir" %} aria-current="page"{% endif %}>Subir registros</a>
     <a href="/exportar"{% if comun.seccion == "exportar" %} aria-current="page"{% endif %}>Exportar</a>
+    {% if comun.admin %}<a href="/admin"{% if comun.seccion == "admin" %} aria-current="page"{% endif %}>Administración</a>{% endif %}
     {% if comun.con_salir %}<a href="/salir">Salir</a>{% endif %}
   </nav>
   {% if !comun.identidad.is_empty() %}<span class="gris quien">{{ comun.identidad }}</span>{% endif %}

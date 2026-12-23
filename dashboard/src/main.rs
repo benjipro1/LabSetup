@@ -2,6 +2,7 @@
 //! avance por sala. Un solo binario: Axum + SQLite + plantillas Askama + htmx, estilos y letra embebidos.
 //! Configuracion por variables de entorno: ver docs/dashboard.md.
 
+mod admin;
 mod api;
 mod auth;
 mod ayuda;
@@ -9,8 +10,10 @@ mod config;
 mod db;
 mod distribucion;
 mod exportar;
+mod historial;
 mod ingesta;
 mod reporte;
+mod usuarios;
 mod vista;
 mod web;
 
@@ -66,7 +69,15 @@ fn salud() -> i32 {
 }
 
 pub fn rutas(st: Arc<Estado>) -> Router {
+    let panel = Router::new()
+        .route("/admin", get(admin::inicio))
+        .route("/admin/usuarios", get(admin::usuarios))
+        .route("/admin/usuarios/rol", post(admin::cambiar_rol))
+        .route("/admin/usuarios/bloqueo", post(admin::cambiar_bloqueo))
+        .route("/admin/historial", get(admin::historial))
+        .route_layer(middleware::from_fn(admin::solo_admin));
     Router::new()
+        .merge(panel)
         .route("/", get(web::avance))
         .route("/fragmento/avance", get(web::avance_fragmento))
         .route("/sala/{id}", get(web::sala))
@@ -135,6 +146,10 @@ async fn main() {
     }
     if cfg.acceso == config::Acceso::No && cfg.usuario.is_none() {
         println!("  [!] Sin LABSETUP_USUARIO/LABSETUP_CLAVE ni Cloudflare Access: cualquiera en la red puede ver las páginas.");
+    }
+    match cfg.admins.len() {
+        0 => println!("  [!] Sin LABSETUP_ADMINS: nadie puede abrir el panel de administración hasta que lo pongas."),
+        n => println!("  Administradores fijos: {n}"),
     }
     println!(
         "  Retención : {}",

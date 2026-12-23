@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios{% endblock %}
+{% block contenido %}
+{% let pestana = "usuarios" %}{% include "admin_tabs.html" %}
+<div>
+  <h2 class="grande">Usuarios</h2>
+  <p class="gris">Aparecen aquí la primera vez que entran, como Operador. Quién puede entrar se decide en Cloudflare.</p>
+</div>
+{% include "admin_usuarios_datos.html" %}
+<section class="roles" aria-label="Qué puede hacer cada rol">
+  <div class="caja"><h3>Operador</h3><p class="gris">Ve las salas y los equipos, sube registros, exporta y edita la distribución de las salas.</p></div>
+  <div class="caja"><h3>Administrador</h3><p class="gris">Todo lo del Operador, y además este panel. Siempre tiene que quedar al menos uno.</p></div>
+</section>
+{% endblock %}

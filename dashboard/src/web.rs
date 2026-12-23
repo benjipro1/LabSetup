@@ -14,6 +14,7 @@ use crate::auth::{self, Identidad};
 use crate::db::Fila;
 use crate::distribucion::Distribucion;
 use crate::exportar;
+use crate::historial;
 use crate::ingesta::{self, Ingreso, IngresoLog};
 use crate::reporte;
 use crate::vista::{self, EnLista, Evento, Item, PasoVista, Puesto, Resumen, SalaVista};
@@ -24,6 +25,7 @@ use crate::{con_db, Estado, VERSION};
 pub struct Comun {
     pub titulo: String,
     pub identidad: String,
+    pub admin: bool,
     pub modo: String,
     pub version: &'static str,
     pub seccion: &'static str,
@@ -37,10 +39,11 @@ fn recursos() -> &'static str {
     HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js")).as_bytes())[..10].to_string())
 }
 
-fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
+pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
     Comun {
         titulo: st.cfg.titulo.clone(),
-        identidad: id.as_ref().map(|i| i.0 .0.clone()).unwrap_or_default(),
+        identidad: id.as_ref().map(|i| i.0.quien.clone()).unwrap_or_default(),
+        admin: id.as_ref().is_some_and(|i| i.0.admin),
         modo: st.cfg.modo(),
         version: VERSION,
         seccion,
@@ -50,11 +53,11 @@ fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) 
 }
 
 /// Error que se muestra como pagina.
-pub struct Falla(StatusCode, String);
+pub struct Falla(pub StatusCode, pub String);
 
 impl IntoResponse for Falla {
     fn into_response(self) -> Response {
-        let t = PaginaError { mensaje: self.1, recursos: recursos() };
+        let t = PaginaError { titulo: if self.0 == StatusCode::FORBIDDEN { "Sin acceso" } else { "No se pudo mostrar" }, mensaje: self.1, recursos: recursos() };
         (self.0, Html(t.render().unwrap_or_else(|e| e.to_string()))).into_response()
     }
 }
@@ -75,11 +78,12 @@ fn no_existe(que: &str) -> Falla {
     Falla(StatusCode::NOT_FOUND, format!("No existe {que}."))
 }
 
-type Pagina = Result<Html<String>, Falla>;
+pub type Pagina = Result<Html<String>, Falla>;
 
 #[derive(Template)]
 #[template(path = "error.html")]
 struct PaginaError {
+    titulo: &'static str,
     mensaje: String,
     recursos: &'static str,
 }
@@ -256,9 +260,9 @@ pub async fn guardar_distribucion(State(st): State<Arc<Estado>>, id: Option<Exte
         Ok(n) => n,
         Err(m) => return mal(StatusCode::UNPROCESSABLE_ENTITY, m),
     };
-    let (sala_id, por) = (d.s.id.clone(), id.map(|i| i.0 .0).unwrap_or_default());
+    let (sala_id, sala, por) = (d.s.id.clone(), d.s.nombre.clone(), id.map(|i| i.0.quien).unwrap_or_default());
     println!("[sala] distribución de {sala_id}: {} filas, {} + {} puestos", nueva.filas, nueva.izq, nueva.der);
-    match con_db(&st, move |db| db.guardar_distribucion(&sala_id, &nueva, &por)).await {
+    match con_db(&st, move |db| db.guardar_distribucion(&sala_id, &sala, &nueva, &por)).await {
         Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
         Err(e) => mal(StatusCode::INTERNAL_SERVER_ERROR, format!("Error de la base de datos: {e}")),
     }
@@ -589,6 +593,12 @@ pub async fn subir(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad
         cuenta("error")
     );
     println!("[subir] {resumen}");
+    let nuevos = cuenta("ok");
+    if nuevos > 0 {
+        let quien = id.as_ref().map(|i| i.0.quien.clone()).unwrap_or_default();
+        let que = if nuevos == 1 { "Subió 1 archivo del pendrive".to_string() } else { format!("Subió {nuevos} archivos del pendrive") };
+        con_db(&st, move |db| historial::anotar(&db.con, &quien, historial::ARCHIVOS, &que)).await?;
+    }
     let hay = true;
     if cab.contains_key("hx-request") {
         return Ok(Html(SubirResultado { hay, resultados, resumen, ignorados }.render()?).into_response());

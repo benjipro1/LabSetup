@@ -30,6 +30,8 @@ pub struct Config {
     /// Minutos sin reportes tras los cuales una sala deja de estar "en configuracion".
     pub activa_min: i64,
     pub titulo: String,
+    /// Correos que siempre son administradores (en minusculas).
+    pub admins: Vec<String>,
 }
 
 fn var(nombre: &str) -> Option<String> {
@@ -40,6 +42,11 @@ fn var(nombre: &str) -> Option<String> {
 pub fn normalizar_equipo(e: &str) -> String {
     let e = e.trim().trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/');
     if e.contains('.') { e.to_string() } else { format!("{e}.cloudflareaccess.com") }
+}
+
+/// "Ana@ejemplo.local; beto@ejemplo.local" -> en minusculas, separados por coma, punto y coma o espacio.
+pub fn separar_correos(s: &str) -> Vec<String> {
+    s.split([',', ';', ' ', '\n']).map(crate::usuarios::normalizar).filter(|c| !c.is_empty()).collect()
 }
 
 impl Config {
@@ -98,6 +105,7 @@ impl Config {
             retencion_dias,
             activa_min,
             titulo: var("LABSETUP_TITULO").unwrap_or_else(|| "LabSetup".into()),
+            admins: separar_correos(&var("LABSETUP_ADMINS").unwrap_or_default()),
         })
     }
 
@@ -117,6 +125,11 @@ impl Config {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    #[test]
+    fn correos_de_administradores() {
+        assert_eq!(separar_correos(" Ana@ejemplo.local, beto@ejemplo.local;"), vec!["ana@ejemplo.local", "beto@ejemplo.local"]);
+        assert!(separar_correos("").is_empty());
+    }
     #[test]
     fn equipo_de_cloudflare() {
         assert_eq!(normalizar_equipo("miequipo"), "miequipo.cloudflareaccess.com");

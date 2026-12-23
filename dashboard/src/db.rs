@@ -1,12 +1,13 @@
 //! Base de datos SQLite (`<datos>/labsetup.db`) y logs en disco (`<datos>/logs/ab/<sha256>.log`).
 //! Los reportes solo se insertan: nada se sobrescribe. La retencion borra el archivo del log y lo marca como
-//! borrado. Lo unico que se edita es la distribucion de puestos de cada sala.
+//! borrado. Lo que se edita es la distribucion de puestos de cada sala y los usuarios.
 
 use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::distribucion::Distribucion;
+use crate::historial;
 use crate::reporte::Reporte;
 
 pub struct Db {
@@ -92,6 +93,20 @@ CREATE TABLE IF NOT EXISTS distribuciones (
     datos   TEXT NOT NULL,
     editado TEXT NOT NULL,
     por     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS usuarios (
+    correo    TEXT PRIMARY KEY,
+    admin     INTEGER NOT NULL,
+    bloqueado INTEGER NOT NULL,
+    primero   TEXT NOT NULL,
+    ultimo    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS historial (
+    id      INTEGER PRIMARY KEY,
+    cuando  TEXT NOT NULL,
+    quien   TEXT NOT NULL,
+    seccion TEXT NOT NULL,
+    que     TEXT NOT NULL
 );
 "#;
 
@@ -261,13 +276,15 @@ impl Db {
         Ok(datos.and_then(|d| serde_json::from_str(&d).ok()))
     }
 
-    pub fn guardar_distribucion(&self, sala_id: &str, d: &Distribucion, por: &str) -> rusqlite::Result<()> {
-        self.con.execute(
+    pub fn guardar_distribucion(&self, sala_id: &str, sala: &str, d: &Distribucion, por: &str) -> rusqlite::Result<()> {
+        let t = self.con.unchecked_transaction()?;
+        t.execute(
             "INSERT INTO distribuciones (sala_id, datos, editado, por) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT (sala_id) DO UPDATE SET datos = excluded.datos, editado = excluded.editado, por = excluded.por",
             params![sala_id, serde_json::to_string(d).unwrap_or_default(), ahora(), por],
         )?;
-        Ok(())
+        historial::anotar(&t, por, historial::SALAS, &format!("Editó la distribución de {sala}: {}", d.resumen()))?;
+        t.commit()
     }
 
     /// Borra del disco los logs recibidos antes de `limite` y los marca como borrados. Devuelve cuantos.

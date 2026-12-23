@@ -41,6 +41,16 @@ impl Distribucion {
         Distribucion { filas: (total + ancho - 1) / ancho, izq: ancho - ancho / 2, der: ancho / 2, orden: Orden::IzquierdaDerecha, vacios: vec![] }
     }
 
+    /// "5 filas, 4 y 3 puestos" (o "4 filas de 5 puestos" sin pasillo).
+    pub fn resumen(&self) -> String {
+        let filas = if self.filas == 1 { "1 fila".to_string() } else { format!("{} filas", self.filas) };
+        if self.izq == 0 || self.der == 0 {
+            format!("{filas} de {} puestos", self.izq + self.der)
+        } else {
+            format!("{filas}, {} y {} puestos", self.izq, self.der)
+        }
+    }
+
     /// Revisa los valores y que quepan los `total` equipos. Devuelve la distribucion lista para guardar.
     pub fn validar(mut self, total: i64) -> Result<Distribucion, String> {
         if !(1..=MAX_FILAS).contains(&self.filas) {
@@ -105,6 +115,7 @@ mod pruebas {
 
     #[test]
     fn formato_json() {
+        assert_eq!((d(5, 4, 3, &[]).resumen(), d(1, 5, 0, &[]).resumen()), ("5 filas, 4 y 3 puestos".into(), "1 fila de 5 puestos".into()));
         let j = r#"{"filas":5,"izq":4,"der":3,"orden":"iv","vacios":["0-3"]}"#;
         let x: Distribucion = serde_json::from_str(j).unwrap();
         assert_eq!(x.orden, Orden::IdaVuelta);

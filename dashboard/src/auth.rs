@@ -17,14 +17,22 @@ use subtle::ConstantTimeEq;
 use tokio::sync::Mutex;
 
 use crate::config::Acceso;
-use crate::Estado;
+use crate::usuarios;
+use crate::web::Falla;
+use crate::{con_db, Estado};
 
 pub const COOKIE: &str = "labsetup_sesion";
 const DURACION_SESION: i64 = 12 * 3600;
 
-/// Quien esta mirando (se muestra arriba a la derecha).
+/// Quien esta mirando (se muestra arriba a la derecha) y si es administrador.
 #[derive(Clone, Debug, Default)]
-pub struct Identidad(pub String);
+pub struct Identidad {
+    pub quien: String,
+    pub admin: bool,
+}
+
+/// Como se identifica un token de servicio de Access: no es una persona, no va en la lista de usuarios.
+const TOKEN_DE_SERVICIO: &str = "token de servicio ";
 
 /// Compara en tiempo constante (via sha256, para que el largo no importe).
 pub fn iguales(a: &str, b: &str) -> bool {
@@ -109,7 +117,7 @@ async fn validar_jwt(cache: &Mutex<ClavesAccess>, equipo: &str, aud: &str, jwt: 
     val.set_audience(&[aud]);
     val.set_issuer(&[format!("https://{equipo}")]);
     let d = decode::<Reclamos>(jwt, &clave, &val).map_err(|e| format!("JWT no válido: {e}"))?;
-    Ok(d.claims.email.or(d.claims.common_name.map(|c| format!("token de servicio {c}"))).unwrap_or_default())
+    Ok(d.claims.email.or(d.claims.common_name.map(|c| format!("{TOKEN_DE_SERVICIO}{c}"))).unwrap_or_default())
 }
 
 fn negado(motivo: &str) -> Response {
@@ -165,7 +173,21 @@ pub async fn proteger(State(st): State<Arc<Estado>>, mut req: Request, next: Nex
             }
         }
     }
-    req.extensions_mut().insert(Identidad(identidad));
+    // Rol y bloqueo: solo paginas (la API de los PCs se protege con su token)
+    let mut admin = false;
+    if !ruta.starts_with("/api/") && !identidad.is_empty() && !identidad.starts_with(TOKEN_DE_SERVICIO) {
+        let (st2, quien) = (st.clone(), identidad.clone());
+        match con_db(&st, move |db| usuarios::ingreso(db, &st2.cfg.admins, &quien)).await {
+            Ok(p) if p.bloqueado && ruta != "/salir" && ruta != "/entrar" => {
+                // HX-Refresh: una pagina que ya estaba abierta se recarga y muestra este aviso
+                let f = Falla(StatusCode::FORBIDDEN, "Tu acceso a este dashboard está bloqueado. Habla con un administrador.".into());
+                return ([("HX-Refresh", "true")], f).into_response();
+            }
+            Ok(p) => admin = p.admin,
+            Err(e) => return Falla::from(e).into_response(),
+        }
+    }
+    req.extensions_mut().insert(Identidad { quien: identidad, admin });
     next.run(req).await
 }
 
