@@ -239,7 +239,7 @@ Respuestas que entiende el motor:
 Prueba de conexión (la usan `COMPROBAR.bat` y `PROBAR-CONEXION.bat`, con las mismas cabeceras):
 
 ```
-GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.2.0"}
+GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.3.0"}
                                       401 token incorrecto; 403 API desactivada o Cloudflare Access lo rechazó
 ```
 

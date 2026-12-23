@@ -132,7 +132,7 @@ $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create
 ## Instalar en Portainer
 
 Antes: la imagen la publica la CI de GitHub en `ghcr.io/benjipro1/labsetup-dashboard` (etiquetas `latest`,
-la versión, por ejemplo `1.2.0`, `main` y `develop` para probar lo que viene). La primera vez que se publica, GitHub la deja **privada**: el dueño
+la versión, por ejemplo `1.3.0`, `main` y `develop` para probar lo que viene). La primera vez que se publica, GitHub la deja **privada**: el dueño
 del repositorio entra a GitHub → su perfil → **Packages** → `labsetup-dashboard` → **Package settings** →
 **Change visibility** → **Public**. Así Portainer la descarga sin usuario ni clave.
 
@@ -140,7 +140,7 @@ del repositorio entra a GitHub → su perfil → **Packages** → `labsetup-dash
 2. Nombre: `labsetup`.
 3. **Build method: Repository**.
    - Repository URL: `https://github.com/benjipro1/LabSetup`
-   - Repository reference: `refs/heads/main` (o una versión fija, por ejemplo `refs/tags/v1.2.0`).
+   - Repository reference: `refs/heads/main` (o una versión fija, por ejemplo `refs/tags/v1.3.0`).
    - Compose path: `dashboard/docker-compose.red.yml` (red interna o solo pendrive) o
      `dashboard/docker-compose.yml` (túnel de Cloudflare).
 4. **Environment variables** → *Add an environment variable* por cada una:
@@ -160,7 +160,7 @@ del repositorio entra a GitHub → su perfil → **Packages** → `labsetup-dash
 Cuando haya una versión nueva: **Stacks** → `labsetup` → **Pull and redeploy**, con la opción **Re-pull
 image** activada. Los datos quedan en el volumen y no se pierden.
 
-Si fijaste una versión (`LABSETUP_VERSION`, por ejemplo `1.2.0`), cámbiala antes del *redeploy*. Sin esa
+Si fijaste una versión (`LABSETUP_VERSION`, por ejemplo `1.3.0`), cámbiala antes del *redeploy*. Sin esa
 variable se usa `latest`.
 
 ## Configurar los pendrives

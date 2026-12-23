@@ -32,6 +32,10 @@ trabajo real.
   - `release/X.Y.Z` sale de `develop`. Ahí se sube la versión y el CHANGELOG. Se cierra con merge a `main` (con
     la etiqueta `vX.Y.Z`) y a `develop`.
   - `hotfix/X.Y.Z` sale de `main` y se cierra igual que un release.
+  - **La versión acompaña el avance** (lo pidió el usuario): al terminar un grupo de funciones, proponer el release sin
+    esperar a que lo pida. Sube el segundo número si hay funciones nuevas (1.3.0 → 1.4.0) y el tercero si solo son
+    correcciones (1.3.0 → 1.3.1). Mientras tanto, cada cambio se anota en `[Sin publicar]` del CHANGELOG. El número va
+    en `configurador/LabSetup.csproj`, `motor/LabSetup.ps1`, `dashboard/Cargo.toml` y `dashboard/Cargo.lock`.
   - Antes de hacer push, etiquetar o hacer merge a `main`, pregúntale al usuario.
 - Antes de cada commit corre `tools/verificar-publico.ps1` (hook en `.githooks`; se activa con
   `tools/instalar-hooks.ps1`). No saltarlo con `--no-verify`.
