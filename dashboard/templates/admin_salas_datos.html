@@ -1,0 +1,41 @@
+<div id="salas" class="pila" hx-target="this" hx-swap="outerHTML">
+<div>
+  <h2 class="grande">Salas</h2>
+  <p class="gris">Agrega las que todavía no empiezan para verlas en 0%, o inicia una ronda nueva cuando vuelvas a clonar.</p>
+</div>
+{% if !d.mensaje.is_empty() %}
+<div class="av{% if d.mal %} mal{% endif %}" role="status"><span>{{ d.mensaje }}</span>
+{% if let Some(r) = d.deshacer %}<form hx-post="/admin/salas/deshacer"><input type="hidden" name="ronda" value="{{ r }}"><button type="submit">Deshacer</button></form>{% endif %}
+</div>
+{% endif %}
+<details class="caja agregar"{% if d.abierto %} open{% endif %}>
+  <summary>Agregar sala</summary>
+  <form hx-post="/admin/salas/agregar">
+    <p class="gris">El número y el prefijo deben ser los mismos del configurador: así los reportes llegan a esta sala.</p>
+    <label for="sala-nombre">Nombre<input id="sala-nombre" name="nombre" value="{{ d.nueva.nombre }}" maxlength="60" autocomplete="off" placeholder="Laboratorio 101" required></label>
+    <label for="sala-id">Número de sala<input id="sala-id" name="id" value="{{ d.nueva.id }}" maxlength="40" autocomplete="off" placeholder="101" required></label>
+    <label for="sala-prefijo">Prefijo de los equipos<input id="sala-prefijo" name="prefijo" value="{{ d.nueva.prefijo }}" maxlength="15" autocomplete="off" placeholder="SEDWSA01LC01" required></label>
+    <label for="sala-cantidad">Equipos de alumnos<input id="sala-cantidad" name="cantidad" type="number" min="1" max="400" value="{{ d.nueva.cantidad }}" required></label>
+    <button type="submit" class="btn pri">Agregar</button>
+  </form>
+</details>
+<div class="caja fichas">
+{% if d.salas.is_empty() %}
+<p class="aire gris">Todavía no hay salas. Aparecen con el primer reporte, o puedes agregarlas aquí.</p>
+{% else %}
+<table>
+  <thead><tr><th scope="col">Sala</th><th scope="col">Avance</th><th scope="col">Equipos</th><th scope="col">Distribución</th><th scope="col">Ronda</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
+  <tbody>
+  {% for s in d.salas %}
+    <tr>
+      <th scope="row"><a href="/sala/{{ s.url }}"><b>{{ s.nombre }}</b></a>{% if !s.prefijo.is_empty() %}<br><span class="mono gris">{{ s.prefijo }}…</span>{% endif %}</th>
+      <td data-t="Avance">{{ s.avance }}</td><td data-t="Equipos">{{ s.total }}</td><td data-t="Distribución">{{ s.distribucion }}</td><td data-t="Ronda">{{ s.ronda }}</td>
+      <td class="accion">{% if s.manual %}<form hx-post="/admin/salas/quitar" hx-confirm="¿Quitar {{ s.nombre }}?" data-detalle="Deja de aparecer en el inicio. Todavía no tiene reportes, así que no se pierde nada más que su distribución." data-boton="Quitar"><input type="hidden" name="id" value="{{ s.id }}"><button type="submit" class="btn" aria-label="Quitar {{ s.nombre }}">Quitar</button></form>
+      {% else if !s.id.is_empty() %}<form hx-post="/admin/salas/ronda" hx-confirm="¿Empezar una ronda nueva en {{ s.nombre }}?" data-detalle="La sala vuelve a 0%. {% if s.reportes == 1 %}El equipo que ya reportó queda{% else %}Los {{ s.reportes }} equipos que ya reportaron quedan{% endif %} como «Sin datos» hasta su próximo reporte." data-nota="Nada se borra: los reportes anteriores se siguen viendo en la página de cada equipo." data-boton="Empezar ronda nueva" data-clase="pri"><input type="hidden" name="id" value="{{ s.id }}"><button type="submit" class="btn"{% if s.reportes == 0 %} disabled{% endif %} aria-label="Nueva ronda en {{ s.nombre }}">Nueva ronda</button></form>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+</div>

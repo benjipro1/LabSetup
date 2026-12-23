@@ -5,6 +5,7 @@
 mod admin;
 mod admin_archivos;
 mod admin_equipos;
+mod admin_salas;
 mod api;
 mod archivos;
 mod auth;
@@ -17,6 +18,8 @@ mod exportar;
 mod historial;
 mod ingesta;
 mod reporte;
+mod respaldo;
+mod salas;
 mod usuarios;
 mod vista;
 mod web;
@@ -85,6 +88,12 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin/archivos/zip", get(admin_archivos::zip))
         .route("/admin/archivos/borrar", post(admin_archivos::borrar))
         .route("/admin/archivos/retencion", post(admin_archivos::retencion))
+        .route("/admin/respaldo", get(admin_archivos::respaldo))
+        .route("/admin/salas", get(admin_salas::pagina))
+        .route("/admin/salas/agregar", post(admin_salas::agregar))
+        .route("/admin/salas/quitar", post(admin_salas::quitar))
+        .route("/admin/salas/ronda", post(admin_salas::ronda))
+        .route("/admin/salas/deshacer", post(admin_salas::deshacer))
         .route("/admin/historial", get(admin::historial))
         .route_layer(middleware::from_fn(admin::solo_admin));
     Router::new()
@@ -149,6 +158,7 @@ async fn main() {
             std::process::exit(3);
         }
     };
+    respaldo::limpiar_copias(&cfg.datos);
     println!("LabSetup dashboard {VERSION}");
     println!("  Datos     : {}", cfg.datos.display());
     println!("  {}", cfg.modo());

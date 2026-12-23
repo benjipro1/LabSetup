@@ -17,7 +17,7 @@
     var crear = function (tag, clase, texto) { var x = document.createElement(tag); if (clase) x.className = clase; x.textContent = texto || ''; return x; };
     d.className = 'confirmar';
     d.setAttribute('aria-label', e.detail.question);
-    var botones = crear('div'), no = crear('button', 'btn', 'Cancelar'), si = crear('button', 'btn rojo', de.dataset.boton || 'Aceptar');
+    var botones = crear('div'), no = crear('button', 'btn', 'Cancelar'), si = crear('button', 'btn ' + (de.dataset.clase || 'rojo'), de.dataset.boton || 'Aceptar');
     no.type = si.type = 'button';
     botones.append(no, si);
     d.append(crear('h2', '', e.detail.question), crear('p', '', de.dataset.detalle));

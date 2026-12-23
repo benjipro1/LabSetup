@@ -12,6 +12,10 @@
     <div class="acc"><a class="btn" href="/admin/archivos">Cancelar</a><form hx-post="/admin/archivos/retencion"><input type="hidden" name="dias" value="{{ x.0 }}"><input type="hidden" name="confirmar" value="1"><button type="submit" class="btn rojo">Cambiar y borrar</button></form></div></div>
   {% endif %}
 </section>
+<section class="caja plazo">
+  <div><h3>Respaldo</h3><p class="gris">Reportes, registros, salas y usuarios en un solo archivo. {{ d.respaldo }}</p></div>
+  <a class="btn" href="/admin/respaldo" download>Descargar respaldo</a>
+</section>
 <form id="filtros-archivos" class="filtros" action="/admin/archivos" method="get" hx-get="/admin/archivos" hx-target="#lista-archivos" hx-select="#lista-archivos" hx-trigger="submit, input changed delay:300ms from:#q-archivos, change" hx-push-url="true" hx-sync="this:replace">
   <input type="search" id="q-archivos" name="q" value="{{ d.f.q }}" maxlength="60" autocomplete="off" placeholder="Nombre del equipo o archivo" aria-label="Buscar archivos por equipo o nombre">
   <select class="sel" id="sala-archivos" name="sala" aria-label="Sala"><option value="">Todas las salas</option>{% for s in d.salas %}<option value="{{ s.0 }}"{% if s.0 == d.f.sala %} selected{% endif %}>{{ s.1 }}</option>{% endfor %}</select>

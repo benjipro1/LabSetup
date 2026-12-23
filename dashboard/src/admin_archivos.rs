@@ -11,11 +11,14 @@ use serde::Deserialize;
 
 use crate::archivos::{self, Registro};
 use crate::auth::Identidad;
+use crate::historial;
+use crate::respaldo;
 use crate::vista;
 use crate::web::{comun, Comun, Falla, Pagina};
 use crate::{con_db, Estado};
 
 const PAGINA: usize = 25;
+const RESPALDO: &str = "Descargó un respaldo";
 
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]
@@ -51,6 +54,8 @@ struct Datos {
     plazos: Vec<(u32, String)>,
     /// Plazo pedido que borraria registros ahora mismo: (dias, texto, cuantos). Falta confirmarlo.
     por_confirmar: Option<(u32, String, i64)>,
+    /// Cuando se descargo el ultimo respaldo.
+    respaldo: String,
     mensaje: String,
     mal: bool,
 }
@@ -74,7 +79,8 @@ fn registros(n: usize) -> String {
 
 async fn datos(st: &Arc<Estado>, f: Filtro) -> Result<Datos, Falla> {
     let def = st.cfg.retencion_dias;
-    let (todos, retencion) = con_db(st, move |db| -> rusqlite::Result<_> { Ok((archivos::lista(db)?, archivos::retencion(db, def)?)) }).await?;
+    let (todos, retencion, ultimo) =
+        con_db(st, move |db| -> rusqlite::Result<_> { Ok((archivos::lista(db)?, archivos::retencion(db, def)?, historial::ultimo(db, RESPALDO)?)) }).await?;
     let nombre = |r: &Registro| match (r.sala_id.is_empty(), r.sala.is_empty()) {
         (true, _) => "Sin sala".to_string(),
         (_, true) => format!("Sala {}", r.sala_id),
@@ -124,6 +130,11 @@ async fn datos(st: &Arc<Estado>, f: Filtro) -> Result<Datos, Falla> {
         retencion,
         plazos,
         por_confirmar: None,
+        respaldo: match ultimo {
+            None => "Todavía no se ha descargado ninguno.".into(),
+            Some(a) if a.quien.is_empty() => format!("El último, {}.", vista::hace(&a.cuando)),
+            Some(a) => format!("El último, {}, por {}.", vista::hace(&a.cuando), a.quien),
+        },
         mensaje: String::new(),
         mal: false,
         f,
@@ -218,4 +229,37 @@ pub async fn retencion(State(st): State<Arc<Estado>>, Extension(id): Extension<I
         d.mensaje += &format!(" Se {} {} por antigüedad.", if borrados == 1 { "borró" } else { "borraron" }, registros(borrados));
     }
     Ok(Html(ArchivosDatos { d }.render()?))
+}
+
+/// Uno a la vez: lee toda la base y todos los registros.
+static RESPALDANDO: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+
+/// Descarga un respaldo completo. Se va armando mientras se descarga.
+pub async fn respaldo(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>) -> Result<Response, Falla> {
+    let turno = RESPALDANDO.try_acquire().map_err(|_| Falla(StatusCode::CONFLICT, "Ya se está descargando un respaldo. Espera a que termine.".into()))?;
+    let carpeta = st.cfg.datos.clone();
+    let (base, dir_logs) = con_db(&st, move |db| -> Result<_, String> {
+        let base = respaldo::copiar_base(db, &carpeta)?;
+        historial::anotar(&db.con, &id.quien, historial::ARCHIVOS, RESPALDO).map_err(|e| e.to_string())?;
+        Ok((base, db.dir_logs.clone()))
+    })
+    .await
+    .map_err(|m| Falla(StatusCode::INTERNAL_SERVER_ERROR, m))?;
+    let (canal, cuerpo) = respaldo::canal();
+    tokio::task::spawn_blocking(move || {
+        let _turno = turno;
+        let avisos = canal.avisos();
+        let r = respaldo::escribir(canal, &base, &dir_logs);
+        let _ = std::fs::remove_file(&base);
+        if let Err(e) = r {
+            eprintln!("[respaldo] no se completó: {e}");
+            let _ = avisos.blocking_send(Err(e));
+        }
+    });
+    let nombre = format!("labsetup-respaldo-{}.zip", chrono::Local::now().format("%Y%m%d-%H%M"));
+    Ok((
+        [(header::CONTENT_TYPE, "application/zip".to_string()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{nombre}\""))],
+        axum::body::Body::from_stream(cuerpo),
+    )
+        .into_response())
 }

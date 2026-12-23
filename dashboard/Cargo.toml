@@ -24,6 +24,7 @@ rand = "0.9"
 jsonwebtoken = "9"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 rust_xlsxwriter = "0.105"
+futures-core = "0.3"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [profile.release]

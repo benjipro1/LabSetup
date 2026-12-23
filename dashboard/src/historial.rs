@@ -1,6 +1,6 @@
 //! Historial de cambios: quien hizo que. Solo se agrega; el dashboard no tiene como editarlo ni borrarlo.
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db::{ahora, Db};
 
@@ -30,6 +30,15 @@ pub fn lista(db: &Db, quien: &str, seccion: &str, limite: i64) -> rusqlite::Resu
     )?;
     let v = st.query_map(params![quien, seccion, limite], |f| Ok(Anotacion { cuando: f.get(0)?, quien: f.get(1)?, seccion: f.get(2)?, que: f.get(3)? }))?.collect();
     v
+}
+
+/// La vez mas reciente que se hizo algo.
+pub fn ultimo(db: &Db, que: &str) -> rusqlite::Result<Option<Anotacion>> {
+    db.con
+        .query_row("SELECT cuando, quien, seccion, que FROM historial WHERE que = ?1 ORDER BY id DESC LIMIT 1", params![que], |f| {
+            Ok(Anotacion { cuando: f.get(0)?, quien: f.get(1)?, seccion: f.get(2)?, que: f.get(3)? })
+        })
+        .optional()
 }
 
 pub fn personas(db: &Db) -> rusqlite::Result<Vec<String>> {

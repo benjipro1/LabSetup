@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::ayuda;
 use crate::db::Fila;
+use crate::salas::Conocida;
 
 // ------------------------------------------------------------------ fechas
 
@@ -101,6 +102,8 @@ impl EstadoPc {
 
 #[derive(Clone)]
 pub struct PcVista {
+    /// Su ejecucion mas reciente.
+    pub run_id: String,
     pub equipo: String,
     pub numero: String,
     pub tipo: String,
@@ -159,7 +162,7 @@ pub struct SalaVista {
     pub total: usize,
     /// Verificados, en %. Hacia abajo: 100% solo si estan todos.
     pub pct: usize,
-    /// "En configuración", "Completa" o "Detenida", con su clase.
+    /// "Sin empezar", "En configuración", "Completa" o "Detenida", con su clase.
     pub situacion: &'static str,
     pub situacion_clase: &'static str,
     pub barras: Vec<Barra>,
@@ -199,6 +202,7 @@ pub fn pcs(filas: &[Fila]) -> Vec<PcVista> {
         let e = EstadoPc::de(f);
         let falla = if e == EstadoPc::Error { Some(ayuda::de(f)) } else { None };
         v.push(PcVista {
+            run_id: f.run_id.clone(),
             equipo: f.equipo.clone(),
             numero: String::new(),
             tipo: f.tipo_equipo.clone(),
@@ -280,8 +284,9 @@ fn tiene_modulos(contenido: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Avance de todas las salas (o de una) a partir de las ejecuciones.
-pub fn salas(filas: &[Fila], activa_min: i64) -> Vec<SalaVista> {
+/// Avance de todas las salas a partir de las ejecuciones. `conocidas`: las que se muestran aunque no tengan
+/// reportes vigentes (agregadas a mano o recien empezando otra ronda).
+pub fn salas(filas: &[Fila], conocidas: &[Conocida], activa_min: i64) -> Vec<SalaVista> {
     // Datos de cada sala desde su reporte mas reciente
     let mut info: BTreeMap<String, (String, String, i64)> = BTreeMap::new();
     let mut tecnicos: HashMap<String, Vec<String>> = HashMap::new();
@@ -294,6 +299,10 @@ pub fn salas(filas: &[Fila], activa_min: i64) -> Vec<SalaVista> {
             t.push(f.tecnico.clone());
         }
     }
+    let vacias: HashSet<String> = conocidas.iter().filter(|c| !info.contains_key(&c.id)).map(|c| c.id.clone()).collect();
+    for c in conocidas.iter().filter(|c| vacias.contains(&c.id)) {
+        info.insert(c.id.clone(), (c.nombre.clone(), c.prefijo.clone(), c.cantidad));
+    }
     let mut por_sala: BTreeMap<String, Vec<PcVista>> = BTreeMap::new();
     for pc in pcs(filas) {
         por_sala.entry(pc.sala_id.clone()).or_default().push(pc);
@@ -302,7 +311,7 @@ pub fn salas(filas: &[Fila], activa_min: i64) -> Vec<SalaVista> {
     let mut v = Vec::new();
     for (id, (nombre, prefijo, cantidad)) in info {
         let mut lista = por_sala.remove(&id).unwrap_or_default();
-        if lista.is_empty() {
+        if lista.is_empty() && !vacias.contains(&id) {
             continue;
         }
         for pc in lista.iter_mut() {
@@ -335,7 +344,9 @@ pub fn salas(filas: &[Fila], activa_min: i64) -> Vec<SalaVista> {
         let mapa = con_datos.iter().copied().max().unwrap_or(0).max(cantidad);
         let u = ultima.get(&id).cloned().unwrap_or_default();
         let activa = parse(&u).map(|d| (ahora - d).num_minutes() < activa_min).unwrap_or(false);
-        let (situacion, situacion_clase) = if n_verif == total {
+        let (situacion, situacion_clase) = if lista.is_empty() {
+            ("Sin empezar", "sin")
+        } else if n_verif == total {
             ("Completa", "ok")
         } else if activa {
             ("En configuración", "f2")
@@ -660,7 +671,7 @@ pub mod pruebas {
 
     #[test]
     fn sala_y_mapa() {
-        let s = salas(&filas(), 120).remove(0);
+        let s = salas(&filas(), &[], 120).remove(0);
         // 6 esperados + el 08 (fuera de la cantidad) + profesor + uno con otro nombre; faltan 02, 04, 05 y 06
         assert_eq!((s.total, s.n_verif, s.n_error, s.n_sin_datos, s.mapa), (9, 2, 1, 4, 8));
         assert_eq!((s.pct, s.situacion), (22, "En configuración"));
@@ -674,7 +685,7 @@ pub mod pruebas {
 
     #[test]
     fn errores_y_fases() {
-        let s = salas(&filas(), 120);
+        let s = salas(&filas(), &[], 120);
         let e = con_error(&s);
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].pc.detalle, "Office: No se encuentra el instalador");
@@ -688,7 +699,7 @@ pub mod pruebas {
     #[test]
     fn resumen_del_inicio() {
         let f = filas();
-        let r = resumen(&salas(&f, 120), &f, 120);
+        let r = resumen(&salas(&f, &[], 120), &f, 120);
         assert_eq!((r.salas, r.activas, r.total, r.verificados, r.errores, r.salas_error, r.sin_datos), (1, 1, 9, 2, 1, 1, 4));
         assert_eq!((r.ventana.as_str(), r.ultimo_valor.as_str()), ("en las últimas 2 h", "1 min"));
         assert_eq!(actividad(&f, 2).iter().map(|e| e.texto.clone()).collect::<Vec<_>>(), vec!["falló en la fase 2", "quedó verificado"]);

@@ -790,6 +790,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "chrono",
+ "futures-core",
  "hex",
  "hmac",
  "jsonwebtoken",
