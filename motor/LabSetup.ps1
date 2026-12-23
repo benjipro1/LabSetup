@@ -13,7 +13,7 @@
 #>
 param([switch]$Comprobar, [switch]$ProbarConexion, [string]$Url)
 
-$script:Version = '1.4.0'
+$script:Version = '1.4.1'
 $BASE = Split-Path $PSScriptRoot -Parent
 
 foreach ($m in 'Comun', 'Config', 'Registro', 'Red', 'Instalador', 'NetSupport', 'Office', 'DeepFreeze', 'Fases') {
