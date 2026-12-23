@@ -171,7 +171,8 @@ try {
     # ================================================================ distribucion de la sala
     Write-Host "`n== Distribucion de la sala ==" -ForegroundColor Cyan
     $dist = '{"filas":5,"izq":4,"der":3,"orden":"iv","vacios":["0-3"]}'
-    Revisar "sin indicarla: el mapa va por numero" ((Pedir GET '/sala/101' -cab $ses).Texto -match 'data-guardada="false"')
+    $r = Pedir GET '/sala/101' -cab $ses
+    Revisar "sin indicarla: el mapa va por numero, de izquierda a derecha" ($r.Texto -match 'data-guardada="false"' -and $r.Texto -match '&#34;orden&#34;:&#34;id&#34;')
     Revisar "guardar sin sesion no se puede" ((Pedir POST '/sala/101/distribucion' $dist).Codigo -in 302, 303, 307)
     Revisar "guardar con un formulario de otra pagina no se puede -> 415" ((Pedir POST '/sala/101/distribucion' 'filas=5' 'application/x-www-form-urlencoded' -cab $ses).Codigo -eq 415)
     $r = Pedir POST '/sala/101/distribucion' '{"filas":4,"izq":4,"der":3,"orden":"id"}' -cab $ses

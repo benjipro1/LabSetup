@@ -24,8 +24,8 @@ Al principio el mapa va por número, en filas de seis. Para que siga la forma re
 
 1. Indica cuántas **filas** hay y cuántos **puestos a la izquierda y a la derecha** del pasillo, mirando hacia la
    pizarra. Si no hay pasillo, deja un lado en 0.
-2. Elige el **orden de los números**: de izquierda a derecha, de derecha a izquierda, o ida y vuelta (una fila
-   hacia un lado y la siguiente hacia el otro).
+2. Revisa el **orden de los números**. Parte de izquierda a derecha; también puede ir de derecha a izquierda, o de
+   ida y vuelta (una fila hacia un lado y la siguiente hacia el otro).
 3. Si en un puesto no hay equipo, tócalo en el mapa: queda vacío y los números siguen en el próximo.
 4. **Guardar**. Si no caben todos los equipos de la sala, avisa cuántos puestos faltan.
 
