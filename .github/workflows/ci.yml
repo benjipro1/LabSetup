@@ -51,6 +51,10 @@ jobs:
         shell: powershell
         run: tools/probar-motor.ps1 -Dest "$env:RUNNER_TEMP\labsetup-prueba"
 
+      - name: Motor - simulacion de una sala
+        shell: powershell
+        run: tools/simular-sala.ps1 -Dest "$env:RUNNER_TEMP\labsetup-simulacion"
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x

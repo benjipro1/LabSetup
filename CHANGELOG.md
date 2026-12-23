@@ -3,6 +3,29 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El configurador, el motor y el dashboard comparten número de versión.
 
+## [1.3.1] - 2026-12-23
+
+Correcciones del motor, encontradas al simular una sala completa. **Hay que volver a preparar los pendrives** con este
+`LabSetup.exe`. Si usaste antes un dashboard con Cloudflare Access o detrás de un filtro web, sube una vez la carpeta
+`logs` de cada pendrive en *Subir registros*: ahí están los reportes que pudieron perderse, y lo que ya estaba no se
+duplica.
+
+### Corregido
+- **Motor, envío de reportes:** un reporte solo cuenta como enviado si contesta el dashboard. Antes bastaba cualquier
+  respuesta 200, también el inicio de sesión de Cloudflare Access (por ejemplo, con el token de servicio vencido) o la
+  página de un filtro web, y el PC no aparecía en el dashboard. Ahora queda pendiente y dice qué revisar.
+- **Motor, reportes pendientes:** la primera revisión de una fase 2 hecha sin red ya no se rechaza al enviarla después.
+- **Motor, reportes rechazados:** el archivo `.motivo.txt` ahora trae el motivo; salía vacío.
+- **Motor, Deep Freeze:** si se instala al reintentar, el PC termina bien, con un aviso, y no *Con error*. Si falla
+  siempre, cuenta como un solo error y el reporte dice en qué paso.
+- **Motor, menú:** un PC que ya tiene su nombre pero no está en el dominio sugiere la fase 1, no la 2.
+- **Motor y dashboard, qué hacer:** un error de credenciales ya no se explica como problema de red, y el de "acceso de
+  invitados" se reconoce aunque mencione la red.
+
+### Agregado
+- `tools/simular-sala.ps1`: pasa 13 PCs ficticios por las 3 fases con el motor real y revisa que cada reporte dado por
+  enviado haya llegado. La CI la corre en cada cambio.
+
 ## [1.3.0] - 2026-12-23
 
 El dashboard cambia de cara y suma un panel de administración. El configurador y el motor no cambian: solo llevan el

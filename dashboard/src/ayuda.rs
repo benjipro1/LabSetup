@@ -33,10 +33,10 @@ fn causa(mensaje: &str) -> (&'static str, &'static [&'static str]) {
         ("Faltan permisos o el antivirus bloqueó la acción.", &["Abre INICIAR.bat como administrador."])
     } else if hay(&["no se encuentra", "cannot find", "could not find", "no existe", "does not exist"]) {
         ("Falta un archivo o se retiró el pendrive.", &["Vuelve a conectar el pendrive y revísalo con COMPROBAR.bat."])
-    } else if palabra(&["red", "network", "rpc", "servidor", "server", "dominio", "domain", "timeout"]) || hay(&["tiempo de espera", "timed out", "time out"]) {
-        ("Hay un problema de red o de dominio.", &["Revisa que el equipo esté en la red de la sala."])
     } else if hay(&["invitado", "guest"]) {
         ("El equipo habló con un servidor que no es el controlador de dominio. No es la clave.", &["Reinicia el equipo."])
+    } else if palabra(&["red", "network", "rpc", "servidor", "server", "dominio", "domain", "timeout"]) || hay(&["tiempo de espera", "timed out", "time out"]) {
+        ("Hay un problema de red o de dominio.", &["Revisa que el equipo esté en la red de la sala."])
     } else if hay(&["contrase", "password", "credencial", "credential", "logon", "inicio de sesi"]) {
         ("Usuario o contraseña incorrectos. Si la clave es la de siempre, puede ser la red.", &["Reinicia el equipo."])
     } else if hay(&["en uso", "being used", "in use"]) {
@@ -95,6 +95,9 @@ mod pruebas {
         assert!(causa("Sin respuesta del servidor 192.0.2.10").0.contains("red"));
         assert!(causa("La contraseña no es correcta").0.contains("contraseña"));
         assert!(causa("El archivo está en uso").0.contains("Otro programa"));
+        // El mensaje de Windows sobre invitados tambien menciona la red
+        assert!(causa("Se bloquea el acceso de invitados no autenticado en la red").0.contains("No es la clave"));
+        assert!(causa("Credenciales no validas").0.contains("contraseña"));
         // "red" es una palabra, no un pedazo de otra
         assert!(causa("No se pudo reducir el volumen").0.contains("no previsto"));
     }

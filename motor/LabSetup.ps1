@@ -13,7 +13,7 @@
 #>
 param([switch]$Comprobar, [switch]$ProbarConexion, [string]$Url)
 
-$script:Version = '1.3.0'
+$script:Version = '1.3.1'
 $BASE = Split-Path $PSScriptRoot -Parent
 
 foreach ($m in 'Comun', 'Config', 'Registro', 'Red', 'Instalador', 'NetSupport', 'Office', 'DeepFreeze', 'Fases') {
@@ -75,8 +75,10 @@ function Explicar-Error([string]$msg) {
     switch -Regex ($msg) {
         'denegado|denied|no autorizado|unauthorized' { return "Permisos insuficientes o el antivirus bloqueo la accion. Revisa que la ventana sea de Administrador y ejecuta DIAGNOSTICO.bat." }
         'no se encuentra|cannot find|could not find|no existe|does not exist' { return "Falta un archivo o se retiro el pendrive. Revisa el pendrive con COMPROBAR.bat." }
-        'red|network|RPC|servidor|server|dominio|domain|tiempo de espera|timed? ?out' { return "Problema de red o de dominio. Revisa la red de la sala y vuelve a intentar." }
+        # Antes que la red: el mensaje de Windows sobre "acceso de invitados" tambien menciona la red
         'invitado|guest' { return "El equipo hablo con un servidor que no es el controlador de dominio (DNS con IP equivocada). No es la clave: reinicia y repite." }
+        # Palabras completas: "credenciales" contiene "red"
+        '\b(red|network|RPC|servidor|server|dominio|domain|timeout)\b|tiempo de espera|timed? out' { return "Problema de red o de dominio. Revisa la red de la sala y vuelve a intentar." }
         'contrase|password|credencial|credential|logon|inicio de sesi' { return "Usuario o contrasena incorrectos. Si la clave es la de siempre, puede ser el DNS (IP equivocada del controlador): reinicia y repite." }
         'en uso|being used|in use' { return "Un archivo esta en uso por otro programa. Reinicia el equipo y vuelve a intentar." }
         default { return "Error no previsto. Pasa el registro (carpeta logs del pendrive) a quien mantenga LabSetup." }
@@ -89,9 +91,12 @@ Revisar-Corte
 Clear-Host
 $cs  = Get-CimInstance Win32_ComputerSystem
 $det = Get-SalaDeEquipo $env:COMPUTERNAME
-# Sugerencia: nombre que no es de ninguna sala -> 1; congelado (o profesor con NetSupport) -> 3; si no -> 2
+# Sugerencia: nombre que no es de ninguna sala -> 1; congelado -> 3; falta unirlo al dominio -> 1; profesor con
+# NetSupport -> 3; si no -> 2
 $sug = if (-not $det) { '1' }
-       elseif ((Test-Congelado) -or ((Test-EsProfesor $det.Sala $det.Numero) -and (Test-Path "${env:ProgramFiles(x86)}\NetSupport\NetSupport School"))) { '3' }
+       elseif (Test-Congelado) { '3' }
+       elseif ($det.Sala.Dominio.Unir -and -not $cs.PartOfDomain) { '1' }
+       elseif ((Test-EsProfesor $det.Sala $det.Numero) -and (Test-Path "${env:ProgramFiles(x86)}\NetSupport\NetSupport School")) { '3' }
        else { '2' }
 Write-Host "===============================================" -ForegroundColor Cyan
 Write-Host "  LabSetup $script:Version - configuracion de salas" -ForegroundColor Cyan

@@ -231,15 +231,18 @@ Content-Type: application/json; charset=utf-8
 ```
 
 Respuestas que entiende el motor:
-- `200` o `201`: aceptado; el reporte pasa a `enviados\`.
-- `401`, `403`, `408`, `429`, `5xx` o sin red: queda pendiente.
-- Otro `4xx` (ej. `409`, `413` o `422`): rechazado; pasa a `rechazados\` con el motivo (cuerpo de la respuesta,
-  `{"error": "..."}` en español).
+- `200` o `201` con `{"resultado": "..."}`: aceptado; el reporte pasa a `enviados\`.
+- `409` o `422` con `{"error": "..."}` (en español), o `413`: rechazado; pasa a `rechazados\` con el motivo.
+- Cualquier otra cosa queda pendiente: sin red, `401`, `403`, `5xx`, una redirección (el motor no las sigue) o un
+  `200` de otra página, como el inicio de sesión de Cloudflare Access o un filtro web.
+
+Si el registro cambió desde que se escribió el reporte (una revisión que quedó pendiente antes del resultado de Deep
+Freeze), se envía sin `log`. La última revisión sí lo lleva.
 
 Prueba de conexión (la usan `COMPROBAR.bat` y `PROBAR-CONEXION.bat`, con las mismas cabeceras):
 
 ```
-GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.3.0"}
+GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.3.1"}
                                       401 token incorrecto; 403 API desactivada o Cloudflare Access lo rechazó
 ```
 

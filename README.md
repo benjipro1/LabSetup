@@ -56,7 +56,7 @@ tools/          utilidades de desarrollo (verificación antes de cada commit)
 - **Configurador:** `tools\compilar-configurador.ps1`. Necesita el SDK de .NET y deja `publicar\LabSetup.exe`,
   que funciona en cualquier Windows 10/11 sin instalar nada.
 - **Motor:** no se compila. Son scripts de PowerShell 5.1 que el configurador lleva dentro y copia al pendrive.
-- **Pruebas del motor:** `tools\probar-motor.ps1`.
+- **Pruebas del motor:** `tools\probar-motor.ps1` y `tools\simular-sala.ps1` (una sala ficticia completa).
 - **Dashboard:** `docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .` (no necesita Rust
   instalado) y `tools\probar-dashboard.ps1` para probarlo.
 

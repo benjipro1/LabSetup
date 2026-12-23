@@ -74,7 +74,7 @@ trabajo real.
   base y las opciones avanzadas. Los mensajes dicen qué hacer.
 - **Versión:** `<Version>` del csproj = `$script:Version` del motor (CI lo exige) = etiqueta `vX.Y.Z`.
   Anotar los cambios en `CHANGELOG.md`.
-- **CI** (`.github/workflows/ci.yml`): verificar-publico, sintaxis y ASCII del motor, versión, `probar-motor` y
+- **CI** (`.github/workflows/ci.yml`): verificar-publico, sintaxis y ASCII del motor, versión, `probar-motor`, `simular-sala` y
   compilación. Una etiqueta publica el `.exe` en Releases.
 - La interfaz se arma en código (sin diseñador), con piezas en `src/Ui/Estilo.cs`:
   - `Seccion` es una tarjeta con hijos `Dock=Top` y alto calculado. `AutoSize` en paneles anidados achica el
@@ -124,4 +124,11 @@ trabajo real.
 - `COMPROBAR.bat` (o `LabSetup.ps1 -Comprobar`) valida un pendrive sin tocar nada y sin pedir admin.
 - Prueba en seco: `tools/probar-motor.ps1`. Arma un pendrive con `ejemplos/` + `motor/` y prueba la configuración,
   los comodines, las acciones, los reportes, el envío a un dashboard falso en localhost y la detección de cortes.
-  Sale con 1 si algo falla. Las fases reales (dominio, instaladores) solo se prueban en un PC de sala.
+  Sale con 1 si algo falla.
+- Simulación de una sala: `tools/simular-sala.ps1`. Corre el `LabSetup.ps1` real con 13 PCs ficticios; las órdenes que
+  tocan el equipo están imitadas en `tools/simulador/imitaciones.ps1`. **Si el motor empieza a usar otro comando que
+  cambie el equipo, agregarle su imitación antes de correrla.**
+  - Con `-Dashboard <url> -Token <token>` envía a un dashboard de prueba. Nunca al real: los reportes no se borran.
+- Un reporte es "enviado" solo si la respuesta trae `"resultado"` (`Enviar-Reporte`): Cloudflare Access y los filtros
+  web también responden 200.
+- El dominio, los instaladores, Deep Freeze y el antivirus reales solo se prueban en un PC de sala.
