@@ -50,7 +50,7 @@
       {% if e.log_estado == "ok" %}
         <a href="/log/{{ e.log_sha }}">ver</a> · <a href="/log/{{ e.log_sha }}/descargar">descargar</a>
       {% else if e.log_estado == "borrado" %}
-        <span class="gris">se borró por antigüedad.</span>
+        <span class="gris">se borró. El resto del reporte se conserva.</span>
       {% else %}
         <span class="gris">no ha llegado. Súbelo desde <a class="enlace" href="/subir">Subir registros</a> (está en la carpeta <code>logs</code> del pendrive).</span>
       {% endif %}</p>

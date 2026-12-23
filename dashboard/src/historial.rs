@@ -7,7 +7,8 @@ use crate::db::{ahora, Db};
 pub const USUARIOS: &str = "Usuarios";
 pub const SALAS: &str = "Salas";
 pub const ARCHIVOS: &str = "Archivos";
-pub const SECCIONES: [&str; 3] = [USUARIOS, SALAS, ARCHIVOS];
+pub const EQUIPOS: &str = "Equipos";
+pub const SECCIONES: [&str; 4] = [USUARIOS, EQUIPOS, SALAS, ARCHIVOS];
 
 pub struct Anotacion {
     pub cuando: String,

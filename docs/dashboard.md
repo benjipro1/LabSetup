@@ -15,7 +15,7 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 | **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
-| **Administración** | Solo para administradores: usuarios, roles e historial de cambios. Ver [Roles](#roles). |
+| **Administración** | Solo para administradores: usuarios y roles, equipos, archivos e historial de cambios. Ver [Roles](#roles) y [Equipos y archivos](#equipos-y-archivos). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
 
 ### Distribución de los puestos
@@ -38,7 +38,7 @@ pueden armar salas con dos pasillos, con mesas en U ni con números que avanzan 
 | Rol | Qué puede hacer |
 |---|---|
 | **Operador** | Ver las salas y los equipos, subir registros, exportar y editar la distribución de las salas. |
-| **Administrador** | Todo lo del Operador, más la página **Administración**: ver quién ha entrado, cambiarle el rol o bloquearlo, y revisar el historial de cambios. |
+| **Administrador** | Todo lo del Operador, más la página **Administración**: usuarios, equipos, archivos e historial de cambios. |
 
 Los roles usan el correo con que cada persona entra por Cloudflare Access:
 
@@ -57,6 +57,27 @@ Conviene saber:
 - Sin `LABSETUP_ADMINS`, nadie ve el panel y todos trabajan como Operador.
 - En el modo **red interna** todos entran con la misma cuenta, así que los roles no separan a las personas. Si
   pones ese usuario en `LABSETUP_ADMINS`, todos los que la usan verán el panel.
+
+## Equipos y archivos
+
+Dos secciones de **Administración**:
+
+**Equipos** muestra todos los PCs con reportes, con su serie, su versión de LabSetup y su técnico.
+
+- **Alertas.** Avisa cuando *dos PCs usan el mismo nombre* (uno puede tener el número equivocado) y cuando *un mismo
+  PC aparece con dos nombres* (el más antiguo suele sobrar). Al corregirlo, la alerta desaparece con el siguiente
+  reporte. Si está bien así, **Descartar**: solo vuelve si cambia algo. Se basa en la serie de la BIOS; los PCs que
+  no traen una serie útil no generan alertas.
+- **Ocultar** saca un equipo de las salas y de lo exportado, por ejemplo `PLANTILLA-PC`. Sus reportes se conservan y
+  se puede volver a mostrar. Si tenía un número de la sala, ese número queda como *Sin datos*. Sigue oculto aunque
+  envíe reportes nuevos.
+
+**Archivos** muestra los registros (`.log`) guardados y cuánto ocupan.
+
+- Se pueden elegir varios para **descargarlos** en un `.zip` (una carpeta por sala) o **borrarlos**. Un registro
+  borrado no se puede recuperar ni volver a subir; el reporte y el estado del equipo no cambian.
+- **Guardar los registros** define cuánto duran. Si el plazo nuevo borraría registros en ese momento, dice cuántos y
+  pide confirmar. Lo que se elige aquí manda sobre `LABSETUP_RETENCION_DIAS`.
 
 ## Los tres modos
 
@@ -83,7 +104,7 @@ paso en [cloudflare.md](cloudflare.md).
 | `LABSETUP_CF_EQUIPO` | | Con `validar`: dominio del equipo de Zero Trust, ej. `miequipo.cloudflareaccess.com`. |
 | `LABSETUP_CF_AUD` | | Con `validar`: *Application Audience (AUD) Tag* de la aplicación de Access. |
 | `LABSETUP_ADMINS` | (vacío) | Correos de los administradores fijos, separados por coma. Ver [Roles](#roles). |
-| `LABSETUP_RETENCION_DIAS` | `0` | Días que se guardan los registros (`.log`). `0` = para siempre. Los reportes no se borran; del log queda la marca "borrado por antigüedad". |
+| `LABSETUP_RETENCION_DIAS` | `0` | Días que se guardan los registros (`.log`). `0` = para siempre. Los reportes no se borran. Es el valor inicial: si un administrador elige otro plazo en **Archivos**, manda ese. |
 | `LABSETUP_ACTIVA_MIN` | `120` | Minutos sin reportes para que una sala deje de mostrarse "En configuración". |
 | `LABSETUP_TITULO` | `LabSetup` | Título de las páginas. |
 | `LABSETUP_PUERTO` | `8080` | Puerto dentro del contenedor (no hace falta cambiarlo). |

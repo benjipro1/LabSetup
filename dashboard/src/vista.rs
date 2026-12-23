@@ -127,6 +127,7 @@ pub struct PcVista {
     pub sigue: &'static str,
     pub fases: [FaseVista; 3],
     pub serie: String,
+    pub version: String,
     pub equipo_anterior: String,
     pub sala_id: String,
     /// Ultima ejecucion que trae modulos (normalmente la F2), para exportar.
@@ -223,6 +224,7 @@ pub fn pcs(filas: &[Fila]) -> Vec<PcVista> {
             },
             fases: fases(f),
             serie: f.serie.clone(),
+            version: f.version.clone(),
             equipo_anterior: f.equipo_anterior.clone(),
             sala_id: f.sala_id.clone(),
             contenido_modulos: if tiene_modulos(&f.contenido) { f.contenido.clone() } else { String::new() },
@@ -609,10 +611,10 @@ pub fn pasos_de(v: &Value) -> Vec<PasoVista> {
 }
 
 #[cfg(test)]
-mod pruebas {
+pub mod pruebas {
     use super::*;
 
-    fn fila(equipo: &str, tipo: &str, fase: &str, resultado: &str, minutos: i64) -> Fila {
+    pub fn fila(equipo: &str, tipo: &str, fase: &str, resultado: &str, minutos: i64) -> Fila {
         let momento = (Utc::now() - chrono::Duration::minutes(minutos)).to_rfc3339();
         let pasos = if resultado == "ok" { "[]" } else { r#"[{"paso":"Office","estado":"error","mensajes":["Copiado","No se encuentra el instalador"]}]"# };
         Fila {
