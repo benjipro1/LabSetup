@@ -1,14 +1,26 @@
 //! Dashboard de LabSetup: recibe los reportes de los PCs de sala (o se suben desde el pendrive) y muestra el
-//! avance por sala. Un solo binario: Axum + SQLite + plantillas Askama + htmx y Pico.css embebidos.
+//! avance por sala. Un solo binario: Axum + SQLite + plantillas Askama + htmx, estilos y letra embebidos.
 //! Configuracion por variables de entorno: ver docs/dashboard.md.
 
+mod admin;
+mod admin_archivos;
+mod admin_equipos;
+mod admin_salas;
 mod api;
+mod archivos;
 mod auth;
+mod ayuda;
 mod config;
 mod db;
+mod distribucion;
+mod equipos;
 mod exportar;
+mod historial;
 mod ingesta;
 mod reporte;
+mod respaldo;
+mod salas;
+mod usuarios;
 mod vista;
 mod web;
 
@@ -64,10 +76,33 @@ fn salud() -> i32 {
 }
 
 pub fn rutas(st: Arc<Estado>) -> Router {
+    let panel = Router::new()
+        .route("/admin", get(admin::inicio))
+        .route("/admin/usuarios", get(admin::usuarios))
+        .route("/admin/usuarios/rol", post(admin::cambiar_rol))
+        .route("/admin/usuarios/bloqueo", post(admin::cambiar_bloqueo))
+        .route("/admin/equipos", get(admin_equipos::pagina))
+        .route("/admin/equipos/ocultar", post(admin_equipos::ocultar))
+        .route("/admin/equipos/descartar", post(admin_equipos::descartar))
+        .route("/admin/archivos", get(admin_archivos::pagina))
+        .route("/admin/archivos/zip", get(admin_archivos::zip))
+        .route("/admin/archivos/borrar", post(admin_archivos::borrar))
+        .route("/admin/archivos/retencion", post(admin_archivos::retencion))
+        .route("/admin/respaldo", get(admin_archivos::respaldo))
+        .route("/admin/salas", get(admin_salas::pagina))
+        .route("/admin/salas/agregar", post(admin_salas::agregar))
+        .route("/admin/salas/quitar", post(admin_salas::quitar))
+        .route("/admin/salas/ronda", post(admin_salas::ronda))
+        .route("/admin/salas/deshacer", post(admin_salas::deshacer))
+        .route("/admin/historial", get(admin::historial))
+        .route_layer(middleware::from_fn(admin::solo_admin));
     Router::new()
+        .merge(panel)
         .route("/", get(web::avance))
         .route("/fragmento/avance", get(web::avance_fragmento))
         .route("/sala/{id}", get(web::sala))
+        .route("/fragmento/sala/{id}", get(web::sala_fragmento))
+        .route("/sala/{id}/distribucion", post(web::guardar_distribucion))
         .route("/equipo/{nombre}", get(web::equipo))
         .route("/log/{sha}", get(web::ver_log))
         .route("/log/{sha}/descargar", get(web::descargar_log))
@@ -123,6 +158,7 @@ async fn main() {
             std::process::exit(3);
         }
     };
+    respaldo::limpiar_copias(&cfg.datos);
     println!("LabSetup dashboard {VERSION}");
     println!("  Datos     : {}", cfg.datos.display());
     println!("  {}", cfg.modo());
@@ -132,28 +168,31 @@ async fn main() {
     if cfg.acceso == config::Acceso::No && cfg.usuario.is_none() {
         println!("  [!] Sin LABSETUP_USUARIO/LABSETUP_CLAVE ni Cloudflare Access: cualquiera en la red puede ver las páginas.");
     }
-    println!(
-        "  Retención : {}",
-        if cfg.retencion_dias == 0 { "los logs se guardan para siempre".to_string() } else { format!("los logs se borran a los {} días", cfg.retencion_dias) }
-    );
+    match cfg.admins.len() {
+        0 => println!("  [!] Sin LABSETUP_ADMINS: nadie puede abrir el panel de administración hasta que lo pongas."),
+        n => println!("  Administradores fijos: {n}"),
+    }
+    match archivos::retencion(&db, cfg.retencion_dias) {
+        Ok(0) => println!("  Retención : los logs se guardan para siempre"),
+        Ok(d) => println!("  Retención : los logs se borran a los {d} días"),
+        Err(e) => eprintln!("  Retención : no se pudo leer ({e})"),
+    }
     let puerto = cfg.puerto;
     let retencion = cfg.retencion_dias;
     let st = Arc::new(Estado { cfg, db: std::sync::Mutex::new(db), claves_access: Default::default() });
 
-    if retencion > 0 {
-        let st2 = st.clone();
-        tokio::spawn(async move {
-            loop {
-                let limite = (chrono::Utc::now() - chrono::Duration::days(retencion as i64)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-                match con_db(&st2, move |db| db.aplicar_retencion(&limite)).await {
-                    Ok(0) => {}
-                    Ok(n) => println!("[retención] {n} log(s) borrados por antigüedad"),
-                    Err(e) => eprintln!("[retención] error: {e}"),
-                }
-                tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+    // Siempre corre: el plazo se puede cambiar en el panel sin reiniciar
+    let st2 = st.clone();
+    tokio::spawn(async move {
+        loop {
+            match con_db(&st2, move |db| archivos::limpiar(db, retencion)).await {
+                Ok(0) => {}
+                Ok(n) => println!("[retención] {n} log(s) borrados por antigüedad"),
+                Err(e) => eprintln!("[retención] error: {e}"),
             }
-        });
-    }
+            tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+        }
+    });
 
     let escucha = match tokio::net::TcpListener::bind(("0.0.0.0", puerto)).await {
         Ok(l) => l,

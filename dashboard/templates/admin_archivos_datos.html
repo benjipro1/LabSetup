@@ -1,0 +1,47 @@
+<div id="archivos" class="pila" hx-target="this" hx-swap="outerHTML">
+<div>
+  <h2 class="grande">Archivos</h2>
+  <p class="gris">{{ d.total }} {% if d.total == 1 %}registro{% else %}registros{% endif %}, {{ d.espacio }} en total.</p>
+</div>
+{% if !d.mensaje.is_empty() %}<div class="av{% if d.mal %} mal{% endif %}" role="status"><span>{{ d.mensaje }}</span></div>{% endif %}
+<section class="caja plazo">
+  <div><h3>Guardar los registros</h3><p class="gris">Al vencer se borra el .log. El reporte y el estado del equipo se mantienen.</p></div>
+  <form hx-post="/admin/archivos/retencion" hx-trigger="change"><select class="sel" id="plazo" name="dias" autocomplete="off" aria-label="Cuánto tiempo guardar los registros">{% for p in d.plazos %}<option value="{{ p.0 }}"{% if p.0 == d.retencion %} selected{% endif %}>{{ p.1 }}</option>{% endfor %}</select></form>
+  {% if let Some(x) = d.por_confirmar %}
+  <div class="av mal" role="alert"><span>Con {{ x.1 }} se {% if x.2 == 1 %}borra 1 registro{% else %}borran {{ x.2 }} registros{% endif %} ahora mismo. No se pueden recuperar.</span>
+    <div class="acc"><a class="btn" href="/admin/archivos">Cancelar</a><form hx-post="/admin/archivos/retencion"><input type="hidden" name="dias" value="{{ x.0 }}"><input type="hidden" name="confirmar" value="1"><button type="submit" class="btn rojo">Cambiar y borrar</button></form></div></div>
+  {% endif %}
+</section>
+<section class="caja plazo">
+  <div><h3>Respaldo</h3><p class="gris">Reportes, registros, salas y usuarios en un solo archivo. {{ d.respaldo }}</p></div>
+  <a class="btn" href="/admin/respaldo" download>Descargar respaldo</a>
+</section>
+<form id="filtros-archivos" class="filtros" action="/admin/archivos" method="get" hx-get="/admin/archivos" hx-target="#lista-archivos" hx-select="#lista-archivos" hx-trigger="submit, input changed delay:300ms from:#q-archivos, change" hx-push-url="true" hx-sync="this:replace">
+  <input type="search" id="q-archivos" name="q" value="{{ d.f.q }}" maxlength="60" autocomplete="off" placeholder="Nombre del equipo o archivo" aria-label="Buscar archivos por equipo o nombre">
+  <select class="sel" id="sala-archivos" name="sala" aria-label="Sala"><option value="">Todas las salas</option>{% for s in d.salas %}<option value="{{ s.0 }}"{% if s.0 == d.f.sala %} selected{% endif %}>{{ s.1 }}</option>{% endfor %}</select>
+  <select class="sel" id="fase-archivos" name="fase" aria-label="Fase"><option value="">Todas las fases</option><option value="F1"{% if d.f.fase == "F1" %} selected{% endif %}>Fase 1</option><option value="F2"{% if d.f.fase == "F2" %} selected{% endif %}>Fase 2</option><option value="F3"{% if d.f.fase == "F3" %} selected{% endif %}>Fase 3</option></select>
+</form>
+<div class="caja fichas elegibles" id="lista-archivos">
+{% if d.filas.is_empty() %}
+<p class="aire gris">{% if d.total == 0 %}Todavía no hay registros guardados.{% else %}Ningún archivo coincide con esos filtros.{% endif %}</p>
+{% else %}
+<div class="mas-filas seleccion" id="seleccion" hidden><b id="cuantos" role="status"></b><div class="acc">
+  <button type="button" class="btn" id="quitar">Quitar selección</button><a class="btn" id="bajar" href="#">Descargar</a>
+  <form hx-post="/admin/archivos/borrar" hx-include="#filtros-archivos" id="borrar" hx-confirm="¿Borrar?" data-nota="El estado de los equipos y sus reportes no cambian."><input type="hidden" name="ids" id="ids"><button type="submit" class="btn peli">Borrar</button></form>
+</div></div>
+<table>
+  <thead><tr><th scope="col"><label class="ck"><input type="checkbox" id="todos" autocomplete="off" aria-label="Seleccionar los que se ven"></label></th><th scope="col">Archivo</th><th scope="col">Sala</th><th scope="col">Fase</th><th scope="col">Tamaño</th><th scope="col">Recibido</th><th scope="col">Llegó por</th></tr></thead>
+  <tbody>
+  {% for a in d.filas %}
+    <tr>
+      <td class="cc"><label class="ck"><input type="checkbox" autocomplete="off" data-id="{{ a.r.id() }}" data-bytes="{{ a.r.bytes }}" aria-label="Seleccionar {{ a.r.archivo }}"></label></td>
+      <th scope="row"><a class="mono" href="/log/{{ a.r.sha }}">{{ a.r.archivo }}</a></th>
+      <td data-t="Sala">{{ a.sala }}</td><td data-t="Fase">{{ a.fase }}</td><td data-t="Tamaño">{{ a.tamano }}</td><td data-t="Recibido" class="gris" title="{{ a.recibido }}">{{ a.hace }}</td><td data-t="Llegó por">{{ a.origen }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<div class="mas-filas"><span class="gris">Se muestran {{ d.filas.len() }} de {{ d.calzan }}</span>{% if let Some(n) = d.mas %}<a class="btn" href="/admin/archivos?q={{ d.f.q|urlencode_strict }}&amp;sala={{ d.f.sala|urlencode_strict }}&amp;fase={{ d.f.fase|urlencode_strict }}&amp;ver={{ n }}">Mostrar más</a>{% endif %}</div>
+</div>
+</div>

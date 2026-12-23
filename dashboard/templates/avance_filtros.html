@@ -1,0 +1,5 @@
+<nav class="seg" id="filtros" aria-label="Filtrar salas"{% if d.parcial %} hx-swap-oob="true"{% endif %}>
+  <a href="/"{% if d.f == "" && d.q.is_empty() %} aria-current="true"{% endif %}>Todas</a>
+  <a href="/?f=activas"{% if d.f == "activas" %} aria-current="true"{% endif %}>En configuración</a>
+  <a href="/?f=error"{% if d.f == "error" %} aria-current="true"{% endif %}>Con error</a>
+</nav>

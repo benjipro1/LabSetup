@@ -1,0 +1,66 @@
+<div id="avance" class="pila" hx-get="/fragmento/avance?f={{ d.f }}&amp;q={{ d.q|urlencode_strict }}" hx-trigger="every 30s" hx-swap="outerHTML">
+{% if !d.hay %}
+<section class="caja aire">
+  <h2>Todavía no hay reportes</h2>
+  <p>Llegan solos cuando un PC termina una fase, si el pendrive tiene la dirección de este dashboard (Kit base del
+  configurador). Si no, sube la carpeta <code>logs</code> del pendrive en <a class="enlace" href="/subir">Subir registros</a>.</p>
+</section>
+{% else %}
+<p class="vivo">{% if d.en_vivo %}<i class="p-ok"></i>En vivo{% else %}<i class="p-sin"></i>Registros subidos a mano{% endif %}, {% if d.r.ultimo.is_empty() %}todavía sin reportes{% else %}último reporte {{ d.r.ultimo }}{% endif %}</p>
+<section class="kpis" aria-label="Resumen">
+  <div class="caja kpi"><b>Salas en configuración</b><span class="v"><strong class="t-f2">{{ d.r.activas }}</strong>de {{ d.r.salas }}</span><span class="n">Con reportes {{ d.r.ventana }}</span></div>
+  <div class="caja kpi"><b>PCs verificados</b><span class="v"><strong class="t-ok">{{ d.r.verificados }}</strong>de {{ d.r.total }}</span><span class="n">{{ d.r.pct }}% del total</span></div>
+  {% if d.r.errores > 0 %}
+  <a class="caja kpi er" id="kpi-error" href="{% if d.f == "error" %}/{% else %}/?f=error{% endif %}"{% if d.f == "error" %} aria-current="true"{% endif %}><b>Con error</b><span class="v"><strong class="t-error">{{ d.r.errores }}</strong>en {{ d.r.salas_error }} {% if d.r.salas_error == 1 %}sala{% else %}salas{% endif %}</span><span class="n">{% if d.f == "error" %}Ocultar la lista{% else %}Ver cuáles son{% endif %}</span></a>
+  {% else %}
+  <div class="caja kpi"><b>Con error</b><span class="v"><strong>0</strong></span><span class="n">Ninguno</span></div>
+  {% endif %}
+  <div class="caja kpi"><b>Sin datos</b><span class="v"><strong>{{ d.r.sin_datos }}</strong></span><span class="n">No han reportado</span></div>
+  <div class="caja kpi ult"><b>Último reporte</b><span class="v"><strong>{% if d.r.ultimo_valor.is_empty() %}—{% else %}{{ d.r.ultimo_valor }}{% endif %}</strong></span><span class="n">{{ d.r.ultimo_detalle }}</span></div>
+</section>
+{% if !d.lista.is_empty() %}
+<section class="caja enc">
+  <div class="fila"><h2>{% if d.f == "error" %}{{ d.lista_total }} {% if d.lista_total == 1 %}equipo{% else %}equipos{% endif %} con error{% else %}{{ d.lista_total }} {% if d.lista_total == 1 %}equipo encontrado{% else %}equipos encontrados{% endif %}{% endif %}{% if d.lista_total > d.lista.len() %}, se muestran {{ d.lista.len() }}{% endif %}</h2><a class="enlace" href="/">Cerrar</a></div>
+  <ul>
+  {% for e in d.lista %}
+    <li><a href="/sala/{{ e.sala_url }}?equipo={{ e.pc.equipo }}"><span class="pc p-{{ e.pc.clase }}">{% if e.pc.numero.is_empty() %}PC{% else %}{{ e.pc.numero }}{% endif %}</span><span><b>{{ e.pc.detalle }}</b><span class="gris">{{ e.sala }}, {{ e.pc.equipo }}</span></span><span class="gris">{{ e.pc.hace }}</span></a></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<div class="cuerpo">
+  <section class="izq" aria-label="Salas">
+    <div class="ley"><span><i class="p-ok"></i>Verificado</span><span><i class="p-f2"></i>Fase 2 lista</span><span><i class="p-f1"></i>Fase 1 lista</span><span><i class="p-error"></i>Con error</span><span><i class="p-sin"></i>Sin datos</span></div>
+    {% if d.salas.is_empty() %}
+    <p class="caja aire">{% if !d.q.is_empty() %}Ninguna sala ni equipo coincide con «{{ d.q }}».{% else if d.f == "error" %}Ninguna sala tiene equipos con error.{% else %}Ninguna sala tiene reportes {{ d.r.ventana }}.{% endif %} <a class="enlace" href="/">Ver todas las salas</a></p>
+    {% endif %}
+    <div class="salas">
+    {% for s in d.salas %}
+      <a href="/sala/{{ s.url_id }}" id="s-{{ s.url_id }}" class="caja sala{% if s.n_error > 0 %} er{% endif %}">
+        <div class="fila"><div><h2>{{ s.nombre }}</h2>{% if !s.prefijo.is_empty() %}<span class="mono gris">{{ s.prefijo }}…</span>{% endif %}</div><span class="tag g-{{ s.situacion_clase }}">{{ s.situacion }}</span></div>
+        <div class="pct"><strong>{{ s.pct }}%</strong><span class="gris">{{ s.n_verif }} de {{ s.total }} verificados</span></div>
+        <div class="barra" role="img" aria-label="{{ s.n_verif }} de {{ s.total }} verificados">{% for b in s.barras %}<span class="p-{{ b.clase }}" style="width: {{ b.pct }}%" title="{{ b.titulo }}"></span>{% endfor %}</div>
+        <div class="cif">
+          <div><strong{% if s.n_verif > 0 %} class="t-ok"{% endif %}>{{ s.n_verif }}</strong>Verif.</div>
+          <div><strong{% if s.n_f2 > 0 %} class="t-f2"{% endif %}>{{ s.n_f2 }}</strong>Fase 2</div>
+          <div><strong{% if s.n_f1 > 0 %} class="t-f1"{% endif %}>{{ s.n_f1 }}</strong>Fase 1</div>
+          <div><strong{% if s.n_error > 0 %} class="t-error"{% endif %}>{{ s.n_error }}</strong>Error</div>
+          <div><strong>{{ s.n_sin_datos }}</strong>Sin datos</div>
+        </div>
+        <div class="fila pie"><span>{% if s.tecnicos.is_empty() %}Sin técnico{% else %}{{ s.tecnicos }}{% endif %}</span><span title="{{ s.ultima }}">{% if s.hace.is_empty() %}sin reportes{% else %}{{ s.hace }}{% endif %}</span></div>
+      </a>
+    {% endfor %}
+    </div>
+  </section>
+  <aside class="caja act" aria-label="Actividad reciente">
+    <h2>Actividad reciente</h2>
+    {% if d.eventos.is_empty() %}<p class="aire gris">Todavía no llegan reportes.</p>{% endif %}
+    <ol>
+    {% for e in d.eventos %}
+      <li><span class="g-{{ e.clase }}" aria-hidden="true">{{ e.icono }}</span><div><p><a class="mono" href="/equipo/{{ e.equipo }}">{{ e.equipo }}</a> {{ e.texto }}</p><p>{{ e.sala }}, {{ e.hace }}</p></div></li>
+    {% endfor %}
+    </ol>
+  </aside>
+</div>
+{% endif %}
+</div>

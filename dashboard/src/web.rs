@@ -7,15 +7,18 @@ use axum::body::Bytes;
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Redirect, Response};
-use axum::{Extension, Form};
+use axum::{Extension, Form, Json};
 use serde::Deserialize;
 
 use crate::auth::{self, Identidad};
 use crate::db::Fila;
+use crate::distribucion::Distribucion;
 use crate::exportar;
+use crate::historial;
 use crate::ingesta::{self, Ingreso, IngresoLog};
 use crate::reporte;
-use crate::vista::{self, Item, PasoVista, SalaVista};
+use crate::salas::{self, Conocida};
+use crate::vista::{self, EnLista, Evento, Item, PasoVista, Puesto, Resumen, SalaVista};
 use crate::{con_db, Estado, VERSION};
 
 // ------------------------------------------------------------------ comun
@@ -23,29 +26,39 @@ use crate::{con_db, Estado, VERSION};
 pub struct Comun {
     pub titulo: String,
     pub identidad: String,
+    pub admin: bool,
     pub modo: String,
     pub version: &'static str,
     pub seccion: &'static str,
     pub con_salir: bool,
+    /// Cambia con el contenido de los estilos y scripts: tras actualizar, el navegador no usa los antiguos.
+    pub recursos: &'static str,
 }
 
-fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
+fn recursos() -> &'static str {
+    static HUELLA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js")).as_bytes())[..10].to_string())
+}
+
+pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
     Comun {
         titulo: st.cfg.titulo.clone(),
-        identidad: id.as_ref().map(|i| i.0 .0.clone()).unwrap_or_default(),
+        identidad: id.as_ref().map(|i| i.0.quien.clone()).unwrap_or_default(),
+        admin: id.as_ref().is_some_and(|i| i.0.admin),
         modo: st.cfg.modo(),
         version: VERSION,
         seccion,
         con_salir: st.cfg.usuario.is_some(),
+        recursos: recursos(),
     }
 }
 
 /// Error que se muestra como pagina.
-pub struct Falla(StatusCode, String);
+pub struct Falla(pub StatusCode, pub String);
 
 impl IntoResponse for Falla {
     fn into_response(self) -> Response {
-        let t = PaginaError { mensaje: self.1 };
+        let t = PaginaError { titulo: if self.0 == StatusCode::FORBIDDEN { "Sin acceso" } else { "No se pudo mostrar" }, mensaje: self.1, recursos: recursos() };
         (self.0, Html(t.render().unwrap_or_else(|e| e.to_string()))).into_response()
     }
 }
@@ -66,58 +79,196 @@ fn no_existe(que: &str) -> Falla {
     Falla(StatusCode::NOT_FOUND, format!("No existe {que}."))
 }
 
-type Pagina = Result<Html<String>, Falla>;
+pub type Pagina = Result<Html<String>, Falla>;
 
 #[derive(Template)]
 #[template(path = "error.html")]
 struct PaginaError {
+    titulo: &'static str,
     mensaje: String,
+    recursos: &'static str,
 }
 
-async fn ejecuciones(st: &Arc<Estado>) -> Result<Vec<Fila>, Falla> {
-    Ok(con_db(st, |db| db.ejecuciones()).await?)
+/// Lo que cuenta en las salas, y las salas que se muestran aunque no tengan reportes vigentes.
+async fn vigentes(st: &Arc<Estado>) -> Result<(Vec<Fila>, Vec<Conocida>), Falla> {
+    Ok(con_db(st, |db| -> rusqlite::Result<_> { Ok((db.visibles()?, salas::conocidas(db)?)) }).await?)
 }
 
 // ------------------------------------------------------------------ avance
+
+#[derive(Deserialize, Default)]
+pub struct FiltroAvance {
+    /// "" (todas), "activas" o "error".
+    #[serde(default)]
+    f: String,
+    /// Busqueda de sala o equipo: manda sobre `f`.
+    #[serde(default)]
+    q: String,
+}
+
+/// Lo que se actualiza solo en el inicio (`/fragmento/avance`).
+struct DatosAvance {
+    /// Va como fragmento de htmx: los filtros, que estan fuera, se reemplazan aparte.
+    parcial: bool,
+    f: &'static str,
+    q: String,
+    hay: bool,
+    en_vivo: bool,
+    r: Resumen,
+    salas: Vec<SalaVista>,
+    /// Con error (si se pidio verlos) o los que calzan con la busqueda.
+    lista: Vec<EnLista>,
+    lista_total: usize,
+    eventos: Vec<Evento>,
+}
+
+const MAX_LISTA: usize = 20;
+
+fn datos_avance((filas, conocidas): &(Vec<Fila>, Vec<Conocida>), st: &Estado, p: FiltroAvance) -> DatosAvance {
+    let todas = vista::salas(filas, conocidas, st.cfg.activa_min);
+    let r = vista::resumen(&todas, filas, st.cfg.activa_min);
+    let q = p.q.trim().chars().take(60).collect::<String>();
+    let f = match (q.is_empty(), p.f.as_str()) {
+        (true, "activas") => "activas",
+        (true, "error") => "error",
+        _ => "",
+    };
+    let mut lista = if !q.is_empty() {
+        vista::buscar_equipos(&todas, &q)
+    } else if f == "error" {
+        vista::con_error(&todas)
+    } else {
+        vec![]
+    };
+    let hay = !todas.is_empty();
+    let salas = todas
+        .into_iter()
+        .filter(|s| match f {
+            _ if !q.is_empty() => vista::sala_calza(s, &q) || lista.iter().any(|e| e.sala_url == s.url_id),
+            "activas" => s.activa,
+            "error" => s.n_error > 0,
+            _ => true,
+        })
+        .collect();
+    let lista_total = lista.len();
+    lista.truncate(MAX_LISTA);
+    DatosAvance { parcial: false, f, q, hay, en_vivo: st.cfg.token.is_some(), r, salas, lista, lista_total, eventos: vista::actividad(filas, 8) }
+}
 
 #[derive(Template)]
 #[template(path = "avance.html")]
 struct Avance {
     comun: Comun,
-    salas: Vec<SalaVista>,
+    d: DatosAvance,
 }
 
 #[derive(Template)]
-#[template(path = "avance_tabla.html")]
-struct AvanceTabla {
-    salas: Vec<SalaVista>,
+#[template(path = "avance_fragmento.html")]
+struct AvanceFragmento {
+    d: DatosAvance,
 }
 
-pub async fn avance(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>) -> Pagina {
-    let salas = vista::salas(&ejecuciones(&st).await?, st.cfg.activa_min);
-    Ok(Html(Avance { comun: comun(&st, &id, "avance"), salas }.render()?))
+pub async fn avance(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, Query(p): Query<FiltroAvance>) -> Pagina {
+    let d = datos_avance(&vigentes(&st).await?, &st, p);
+    Ok(Html(Avance { comun: comun(&st, &id, "avance"), d }.render()?))
 }
 
-pub async fn avance_fragmento(State(st): State<Arc<Estado>>) -> Pagina {
-    let salas = vista::salas(&ejecuciones(&st).await?, st.cfg.activa_min);
-    Ok(Html(AvanceTabla { salas }.render()?))
+pub async fn avance_fragmento(State(st): State<Arc<Estado>>, Query(p): Query<FiltroAvance>) -> Pagina {
+    let mut d = datos_avance(&vigentes(&st).await?, &st, p);
+    d.parcial = true;
+    Ok(Html(AvanceFragmento { d }.render()?))
 }
 
 // ------------------------------------------------------------------ sala
+
+/// Lo que se actualiza solo en la pagina de una sala (`/fragmento/sala/{id}`).
+struct DatosSala {
+    s: SalaVista,
+    puestos: Vec<Puesto>,
+    /// PC del profesor y equipos cuyo nombre no calza con la sala.
+    otros: Vec<Puesto>,
+    distribucion: String,
+    guardada: bool,
+    /// (direccion, nombre) de todas las salas, para cambiar de una a otra.
+    salas: Vec<(String, String)>,
+}
+
+impl DatosSala {
+    /// Hay equipos (que no son el del profesor) cuyo nombre no calza con los numeros de la sala.
+    fn con_otros(&self) -> bool {
+        self.otros.iter().any(|p| p.pc.as_ref().is_some_and(|pc| pc.tipo != "profesor"))
+    }
+    /// Todos los equipos, en el orden de la tabla.
+    fn listas(&self) -> [&Vec<Puesto>; 2] {
+        [&self.otros, &self.puestos]
+    }
+    /// Clave en la pagina de un numero sin datos (los que tienen datos usan su nombre).
+    fn clave_sin(&self, n: &i64) -> String {
+        format!("n{n}")
+    }
+    fn contadores(&self) -> [(&'static str, &'static str); 3] {
+        [("filas", "Filas"), ("izq", "Puestos a la izquierda"), ("der", "Puestos a la derecha")]
+    }
+}
 
 #[derive(Template)]
 #[template(path = "sala.html")]
 struct PaginaSala {
     comun: Comun,
-    s: SalaVista,
+    d: DatosSala,
 }
 
-pub async fn sala(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, Path(sala): Path<String>) -> Pagina {
-    let s = vista::salas(&ejecuciones(&st).await?, st.cfg.activa_min)
+#[derive(Template)]
+#[template(path = "sala_datos.html")]
+struct SalaDatos {
+    d: DatosSala,
+}
+
+async fn datos_sala(st: &Arc<Estado>, sala: &str) -> Result<DatosSala, Falla> {
+    let id = if sala == "_" { String::new() } else { sala.to_string() };
+    let (filas, conocidas, dist) = con_db(st, move |db| -> rusqlite::Result<_> { Ok((db.visibles()?, salas::conocidas(db)?, db.distribucion(&id)?)) }).await?;
+    let salas = vista::salas(&filas, &conocidas, st.cfg.activa_min);
+    let nombres: Vec<_> = salas.iter().map(|s| (s.url_id.clone(), s.nombre.clone())).collect();
+    let s = salas
         .into_iter()
         .find(|s| s.url_id == sala)
         .ok_or_else(|| no_existe(&format!("la sala {sala} (todavía no llega ningún reporte de ella)")))?;
-    Ok(Html(PaginaSala { comun: comun(&st, &id, "avance"), s }.render()?))
+    let (puestos, otros) = vista::puestos(&s);
+    let guardada = dist.is_some();
+    let d = dist.unwrap_or_else(|| Distribucion::por_defecto(s.mapa));
+    Ok(DatosSala { s, puestos, otros, distribucion: serde_json::to_string(&d).unwrap_or_default(), guardada, salas: nombres })
+}
+
+pub async fn sala(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, Path(sala): Path<String>) -> Pagina {
+    let d = datos_sala(&st, &sala).await?;
+    Ok(Html(PaginaSala { comun: comun(&st, &id, "avance"), d }.render()?))
+}
+
+pub async fn sala_fragmento(State(st): State<Arc<Estado>>, Path(sala): Path<String>) -> Pagina {
+    let d = datos_sala(&st, &sala).await?;
+    Ok(Html(SalaDatos { d }.render()?))
+}
+
+/// Guarda la distribucion (JSON). Exigir JSON evita que otra pagina la cambie con un formulario.
+pub async fn guardar_distribucion(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, Path(sala): Path<String>, Json(nueva): Json<Distribucion>) -> Response {
+    let mal = |c: StatusCode, m: String| (c, Json(serde_json::json!({ "error": m }))).into_response();
+    let d = match datos_sala(&st, &sala).await {
+        Ok(d) => d,
+        Err(Falla(c, m)) => return mal(c, m),
+    };
+    if d.s.mapa == 0 {
+        return mal(StatusCode::UNPROCESSABLE_ENTITY, "Esta sala no tiene equipos numerados.".into());
+    }
+    let nueva = match nueva.validar(d.s.mapa) {
+        Ok(n) => n,
+        Err(m) => return mal(StatusCode::UNPROCESSABLE_ENTITY, m),
+    };
+    let (sala_id, sala, por) = (d.s.id.clone(), d.s.nombre.clone(), id.map(|i| i.0.quien).unwrap_or_default());
+    println!("[sala] distribución de {sala_id}: {} filas, {} + {} puestos", nueva.filas, nueva.izq, nueva.der);
+    match con_db(&st, move |db| db.guardar_distribucion(&sala_id, &sala, &nueva, &por)).await {
+        Ok(()) => Json(serde_json::json!({ "ok": true })).into_response(),
+        Err(e) => mal(StatusCode::INTERNAL_SERVER_ERROR, format!("Error de la base de datos: {e}")),
+    }
 }
 
 // ------------------------------------------------------------------ equipo
@@ -274,7 +425,7 @@ async fn leer_log(st: &Arc<Estado>, sha: &str) -> Result<(String, String, Vec<u8
     .await?;
     match estado {
         None => Err(no_existe("ese registro: todavía no se ha subido")),
-        Some(Some(fecha)) => Err(Falla(StatusCode::GONE, format!("Ese registro se borró por antigüedad el {} (retención configurada).", vista::fecha(&fecha)))),
+        Some(Some(fecha)) => Err(Falla(StatusCode::GONE, format!("Ese registro se borró el {}. El reporte del equipo se conserva.", vista::fecha(&fecha)))),
         Some(None) => {
             let datos = tokio::fs::read(&ruta).await.map_err(|e| Falla(StatusCode::INTERNAL_SERVER_ERROR, format!("No se pudo leer el registro: {e}")))?;
             Ok((nombre.unwrap_or_else(|| format!("{sha}.log")), equipo.map(|e| e.0).unwrap_or_default(), datos))
@@ -297,7 +448,7 @@ pub async fn ver_log(State(st): State<Arc<Estado>>, id: Option<Extension<Identid
     ))
 }
 
-fn nombre_descarga(n: &str) -> String {
+pub fn nombre_descarga(n: &str) -> String {
     n.chars().map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' }).collect()
 }
 
@@ -397,11 +548,11 @@ fn procesar(db: &crate::db::Db, archivos: Vec<(String, Bytes)>) -> (Vec<Resultad
                 detalle: if equipo.is_empty() { "Registro".into() } else { format!("Registro de {equipo}") },
                 enlace: if equipo.is_empty() { String::new() } else { format!("/equipo/{equipo}") },
             },
-            Ok(IngresoLog::BorradoPorRetencion) => ResultadoArchivo {
+            Ok(IngresoLog::Borrado) => ResultadoArchivo {
                 archivo,
                 estado: "Ya estaba",
                 clase: "igual",
-                detalle: "Se borró por antigüedad (retención); no se vuelve a guardar".into(),
+                detalle: "Ese registro ya se borró antes; no se vuelve a guardar".into(),
                 enlace: String::new(),
             },
             Ok(IngresoLog::SinReporte) => ResultadoArchivo {
@@ -445,6 +596,12 @@ pub async fn subir(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad
         cuenta("error")
     );
     println!("[subir] {resumen}");
+    let nuevos = cuenta("ok");
+    if nuevos > 0 {
+        let quien = id.as_ref().map(|i| i.0.quien.clone()).unwrap_or_default();
+        let que = if nuevos == 1 { "Subió 1 archivo del pendrive".to_string() } else { format!("Subió {nuevos} archivos del pendrive") };
+        con_db(&st, move |db| historial::anotar(&db.con, &quien, historial::ARCHIVOS, &que)).await?;
+    }
     let hay = true;
     if cab.contains_key("hx-request") {
         return Ok(Html(SubirResultado { hay, resultados, resumen, ignorados }.render()?).into_response());
@@ -462,7 +619,8 @@ struct PaginaExportar {
 }
 
 pub async fn exportar_pagina(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>) -> Pagina {
-    let salas = vista::salas(&ejecuciones(&st).await?, st.cfg.activa_min);
+    let (filas, conocidas) = vigentes(&st).await?;
+    let salas = vista::salas(&filas, &conocidas, st.cfg.activa_min);
     Ok(Html(PaginaExportar { comun: comun(&st, &id, "exportar"), salas }.render()?))
 }
 
@@ -472,16 +630,17 @@ pub struct FiltroSala {
 }
 
 pub async fn exportar(State(st): State<Arc<Estado>>, Path(archivo): Path<String>, Query(q): Query<FiltroSala>) -> Result<Response, Falla> {
-    let filas = ejecuciones(&st).await?;
+    // Equipos: como va la ronda actual. Ejecuciones: todo lo que ha corrido, tambien en rondas anteriores.
+    let (filas, todas) = con_db(&st, |db| -> rusqlite::Result<_> { Ok((db.visibles()?, db.sin_ocultos()?)) }).await?;
     let sala = q.sala.filter(|s| !s.is_empty());
     let id_sala = sala.as_deref().map(|s| if s == "_" { "" } else { s });
-    let salas = vista::salas(&filas, st.cfg.activa_min);
+    let salas = vista::salas(&filas, &[], st.cfg.activa_min);
     let pcs: Vec<(String, &vista::PcVista)> = salas
         .iter()
         .filter(|s| id_sala.map(|i| s.id == i).unwrap_or(true))
         .flat_map(|s| s.pcs.iter().map(move |p| (if s.id.is_empty() { "Sin sala".to_string() } else { s.id.clone() }, p)))
         .collect();
-    let ejec: Vec<Fila> = filas.iter().filter(|f| id_sala.map(|i| f.sala_id == i).unwrap_or(true)).cloned().collect();
+    let ejec: Vec<Fila> = todas.iter().filter(|f| id_sala.map(|i| f.sala_id == i).unwrap_or(true)).cloned().collect();
     let base = format!(
         "labsetup-{}-{}",
         match id_sala {
@@ -563,8 +722,12 @@ pub async fn salir() -> Response {
 
 pub async fn estatico(Path(archivo): Path<String>) -> Response {
     let (tipo, datos): (&str, &'static [u8]) = match archivo.as_str() {
-        "pico.min.css" => ("text/css; charset=utf-8", include_bytes!("../static/pico.min.css")),
         "app.css" => ("text/css; charset=utf-8", include_bytes!("../static/app.css")),
+        "app.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/app.js")),
+        "archivos.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/archivos.js")),
+        "sala.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/sala.js")),
+        "inter.woff2" => ("font/woff2", include_bytes!("../static/inter.woff2")),
+        "inter-LICENSE.txt" => ("text/plain; charset=utf-8", include_bytes!("../static/inter-LICENSE.txt")),
         "htmx.min.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/htmx.min.js")),
         "favicon.svg" => ("image/svg+xml", include_bytes!("../static/favicon.svg")),
         _ => return StatusCode::NOT_FOUND.into_response(),

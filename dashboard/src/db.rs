@@ -1,10 +1,13 @@
 //! Base de datos SQLite (`<datos>/labsetup.db`) y logs en disco (`<datos>/logs/ab/<sha256>.log`).
-//! Solo se inserta: nada se sobrescribe. La retencion borra el archivo del log y lo marca como borrado.
+//! Los reportes solo se insertan: nada se sobrescribe. La retencion borra el archivo del log y lo marca como
+//! borrado. Lo que se edita es la distribucion de puestos de cada sala y los usuarios.
 
 use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::distribucion::Distribucion;
+use crate::historial;
 use crate::reporte::Reporte;
 
 pub struct Db {
@@ -85,6 +88,56 @@ CREATE TABLE IF NOT EXISTS logs (
     recibido TEXT NOT NULL,
     borrado  TEXT
 );
+CREATE TABLE IF NOT EXISTS distribuciones (
+    sala_id TEXT PRIMARY KEY,
+    datos   TEXT NOT NULL,
+    editado TEXT NOT NULL,
+    por     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS usuarios (
+    correo    TEXT PRIMARY KEY,
+    admin     INTEGER NOT NULL,
+    bloqueado INTEGER NOT NULL,
+    primero   TEXT NOT NULL,
+    ultimo    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ocultos (
+    equipo TEXT PRIMARY KEY,
+    cuando TEXT NOT NULL,
+    por    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS alertas_descartadas (
+    clave  TEXT PRIMARY KEY,
+    cuando TEXT NOT NULL,
+    por    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ajustes (
+    clave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS salas_manuales (
+    id       TEXT PRIMARY KEY,
+    nombre   TEXT NOT NULL,
+    prefijo  TEXT NOT NULL,
+    cantidad INTEGER NOT NULL,
+    creada   TEXT NOT NULL,
+    por      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rondas (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    sala_id TEXT NOT NULL,
+    desde   TEXT NOT NULL,
+    limite  TEXT NOT NULL,
+    por     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_rondas_sala ON rondas (sala_id);
+CREATE TABLE IF NOT EXISTS historial (
+    id      INTEGER PRIMARY KEY,
+    cuando  TEXT NOT NULL,
+    quien   TEXT NOT NULL,
+    seccion TEXT NOT NULL,
+    que     TEXT NOT NULL
+);
 "#;
 
 /// Ultima revision de cada ejecucion, con el estado de su log y cuantas revisiones tiene.
@@ -99,6 +152,13 @@ FROM reportes r
 LEFT JOIN logs l ON l.sha256 = r.log_sha256
 WHERE r.revision = (SELECT MAX(revision) FROM reportes x WHERE x.run_id = r.run_id)
 "#;
+
+const SIN_OCULTOS: &str = "AND r.equipo NOT IN (SELECT equipo FROM ocultos)";
+
+/// Fuera lo que llego por primera vez antes de la ronda (las revisiones siguen a su ejecucion) y lo que corrio
+/// mucho antes aunque se haya subido despues.
+const RONDA_ACTUAL: &str = "AND NOT EXISTS (SELECT 1 FROM rondas d WHERE d.sala_id = r.sala_id
+    AND (r.momento < d.limite OR (SELECT MIN(x.recibido) FROM reportes x WHERE x.run_id = r.run_id) < d.desde))";
 
 fn fila(f: &rusqlite::Row) -> rusqlite::Result<Fila> {
     let tiene_log: bool = f.get(25)?;
@@ -226,6 +286,20 @@ impl Db {
         v
     }
 
+    /// Las ejecuciones de los equipos que no estan ocultos, de todas las rondas.
+    pub fn sin_ocultos(&self) -> rusqlite::Result<Vec<Fila>> {
+        let mut st = self.con.prepare_cached(&format!("{SELECT_EJECUCIONES} {SIN_OCULTOS} ORDER BY r.momento DESC, r.id DESC"))?;
+        let v = st.query_map([], fila)?.collect();
+        v
+    }
+
+    /// Lo que cuenta en las salas: sin los equipos ocultos y solo de la ronda actual de cada sala.
+    pub fn visibles(&self) -> rusqlite::Result<Vec<Fila>> {
+        let mut st = self.con.prepare_cached(&format!("{SELECT_EJECUCIONES} {SIN_OCULTOS} {RONDA_ACTUAL} ORDER BY r.momento DESC, r.id DESC"))?;
+        let v = st.query_map([], fila)?.collect();
+        v
+    }
+
     pub fn ejecuciones_de_equipo(&self, equipo: &str) -> rusqlite::Result<Vec<Fila>> {
         let mut st = self.con.prepare_cached(&format!("{SELECT_EJECUCIONES} AND r.equipo = ?1 ORDER BY r.momento DESC, r.id DESC"))?;
         let v = st.query_map(params![equipo], fila)?.collect();
@@ -246,6 +320,31 @@ impl Db {
             .optional()
     }
 
+    /// Distribucion guardada de una sala. Si lo guardado no se entiende, es como si no hubiera.
+    pub fn distribucion(&self, sala_id: &str) -> rusqlite::Result<Option<Distribucion>> {
+        let datos: Option<String> =
+            self.con.query_row("SELECT datos FROM distribuciones WHERE sala_id = ?1", params![sala_id], |f| f.get(0)).optional()?;
+        Ok(datos.and_then(|d| serde_json::from_str(&d).ok()))
+    }
+
+    /// Todas las distribuciones guardadas, por sala.
+    pub fn distribuciones(&self) -> rusqlite::Result<std::collections::HashMap<String, Distribucion>> {
+        let mut st = self.con.prepare_cached("SELECT sala_id, datos FROM distribuciones")?;
+        let v = st.query_map([], |f| Ok((f.get::<_, String>(0)?, f.get::<_, String>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(v.into_iter().filter_map(|(s, d)| Some((s, serde_json::from_str(&d).ok()?))).collect())
+    }
+
+    pub fn guardar_distribucion(&self, sala_id: &str, sala: &str, d: &Distribucion, por: &str) -> rusqlite::Result<()> {
+        let t = self.con.unchecked_transaction()?;
+        t.execute(
+            "INSERT INTO distribuciones (sala_id, datos, editado, por) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (sala_id) DO UPDATE SET datos = excluded.datos, editado = excluded.editado, por = excluded.por",
+            params![sala_id, serde_json::to_string(d).unwrap_or_default(), ahora(), por],
+        )?;
+        historial::anotar(&t, por, historial::SALAS, &format!("Editó la distribución de {sala}: {}", d.resumen()))?;
+        t.commit()
+    }
+
     /// Borra del disco los logs recibidos antes de `limite` y los marca como borrados. Devuelve cuantos.
     pub fn aplicar_retencion(&self, limite: &str) -> rusqlite::Result<usize> {
         let viejos: Vec<String> = {
@@ -253,11 +352,24 @@ impl Db {
             let v = st.query_map(params![limite], |f| f.get(0))?.collect::<Result<_, _>>()?;
             v
         };
-        let hoy = ahora();
-        for sha in &viejos {
-            let _ = std::fs::remove_file(self.ruta_log(sha));
-            self.con.execute("UPDATE logs SET borrado = ?1 WHERE sha256 = ?2", params![hoy, sha])?;
-        }
+        self.borrar_logs(&viejos, None)?;
         Ok(viejos.len())
+    }
+
+    /// Marca los logs como borrados y quita sus archivos. `anotar`: quien y que, para el historial.
+    pub fn borrar_logs(&self, shas: &[String], anotar: Option<(&str, &str)>) -> rusqlite::Result<()> {
+        let hoy = ahora();
+        let t = self.con.unchecked_transaction()?;
+        for sha in shas {
+            t.execute("UPDATE logs SET borrado = ?1 WHERE sha256 = ?2", params![hoy, sha])?;
+        }
+        if let Some((quien, que)) = anotar {
+            historial::anotar(&t, quien, historial::ARCHIVOS, que)?;
+        }
+        t.commit()?;
+        for sha in shas {
+            let _ = std::fs::remove_file(self.ruta_log(sha));
+        }
+        Ok(())
     }
 }

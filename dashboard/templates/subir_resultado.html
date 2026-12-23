@@ -1,16 +1,16 @@
 {% if hay %}
-<article>
-  <header><strong>Resultado</strong></header>
+<section class="caja aire">
+  <h2>Resultado</h2>
   <p>{{ resumen }}{% if ignorados > 0 %} Se omitieron {{ ignorados }} archivo(s) que no son .json ni .log.{% endif %}</p>
   {% if !resultados.is_empty() %}
-  <div class="overflow-auto">
-  <table class="striped">
-    <thead><tr><th>Archivo</th><th>Resultado</th><th>Detalle</th></tr></thead>
+  <div class="tb">
+  <table>
+    <thead><tr><th scope="col">Archivo</th><th scope="col">Resultado</th><th scope="col">Detalle</th></tr></thead>
     <tbody>
     {% for r in resultados %}
       <tr>
-        <td><small>{{ r.archivo }}</small></td>
-        <td><span class="insignia {{ r.clase }}">{{ r.estado }}</span></td>
+        <td>{{ r.archivo }}</td>
+        <td><span class="tag g-{{ r.clase }}">{{ r.estado }}</span></td>
         <td>{% if !r.enlace.is_empty() %}<a href="{{ r.enlace }}">{{ r.detalle }}</a>{% else %}{{ r.detalle }}{% endif %}</td>
       </tr>
     {% endfor %}
@@ -18,6 +18,6 @@
   </table>
   </div>
   {% endif %}
-  <footer><a href="/">Ver el avance</a></footer>
-</article>
+  <div><a class="btn" href="/">Ver el avance</a></div>
+</section>
 {% endif %}

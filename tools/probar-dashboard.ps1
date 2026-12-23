@@ -9,8 +9,12 @@
       - API: token, 201 nuevo, 200 ya existe, 409 otro contenido, 422 invalido o log que no coincide, 413 grande;
         revisiones (se muestra la mas alta).
       - Subir registros: .json y .log, duplicados, archivo malo, log sin reporte.
-      - Pantallas, ver y descargar el log, exportar CSV y Excel.
+      - Pantallas, busqueda, ver y descargar el log, exportar CSV y Excel.
+      - Distribucion de los puestos de una sala: guardar, validar y quien puede.
       - Modos: usuario y contrasena, API desactivada, Cloudflare Access (confiar y validar).
+      - Roles: que puede ver y cambiar un operador, un administrador y alguien bloqueado; historial.
+      - Equipos (alertas, ocultar) y archivos (descargar, borrar, plazo).
+      - Salas agregadas a mano, rondas, y un respaldo que se restaura en otro contenedor.
     Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
 #>
 param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$Repo = (Split-Path $PSScriptRoot -Parent))
@@ -160,6 +164,27 @@ try {
     $r = Pedir GET "/log/$sha/descargar" -cab $ses
     Revisar "descargar log identico" ($r.Codigo -eq 200 -and (Sha256 $r.Bytes) -eq $sha)
     Revisar "equipo inexistente -> 404" ((Pedir GET '/equipo/NOEXISTE01' -cab $ses).Codigo -eq 404)
+    $r = Pedir GET '/?f=error' -cab $ses
+    Revisar "avance: lista de equipos con error" ($r.Texto -match '1 equipo con error' -and $r.Texto -match '/sala/101\?equipo=SEDWSA01LC0103')
+    $r = Pedir GET '/fragmento/avance?q=0102' -cab $ses
+    Revisar "buscar un equipo (fragmento htmx)" ($r.Texto -match '1 equipo encontrado' -and $r.Texto -match 'SEDWSA01LC0102' -and $r.Texto -notmatch '<html')
+    $r = Pedir GET '/?q=%3Cscript%3E' -cab $ses
+    Revisar "lo que se busca se muestra escapado" ($r.Codigo -eq 200 -and $r.Texto -notmatch '<script>[^<]*\u00BB')
+
+    # ================================================================ distribucion de la sala
+    Write-Host "`n== Distribucion de la sala ==" -ForegroundColor Cyan
+    $dist = '{"filas":5,"izq":4,"der":3,"orden":"iv","vacios":["0-3"]}'
+    $r = Pedir GET '/sala/101' -cab $ses
+    Revisar "sin indicarla: el mapa va por numero, de izquierda a derecha" ($r.Texto -match 'data-guardada="false"' -and $r.Texto -match '&#34;orden&#34;:&#34;id&#34;')
+    Revisar "guardar sin sesion no se puede" ((Pedir POST '/sala/101/distribucion' $dist).Codigo -in 302, 303, 307)
+    Revisar "guardar con un formulario de otra pagina no se puede -> 415" ((Pedir POST '/sala/101/distribucion' 'filas=5' 'application/x-www-form-urlencoded' -cab $ses).Codigo -eq 415)
+    $r = Pedir POST '/sala/101/distribucion' '{"filas":4,"izq":4,"der":3,"orden":"id"}' -cab $ses
+    Revisar "si no caben los equipos -> 422 y lo explica" ($r.Codigo -eq 422 -and $r.Texto -match 'Faltan 2 puestos para los 30 equipos')
+    Revisar "sala inexistente -> 404" ((Pedir POST '/sala/999/distribucion' $dist -cab $ses).Codigo -eq 404)
+    Revisar "guardar -> 200" ((Pedir POST '/sala/101/distribucion' $dist -cab $ses).Codigo -eq 200)
+    $r = Pedir GET '/fragmento/sala/101' -cab $ses
+    Revisar "sin LABSETUP_ADMINS nadie abre el panel" ((Pedir GET '/admin/usuarios' -cab $ses).Codigo -eq 403)
+    Revisar "queda guardada" ($r.Texto -match 'data-guardada="true"' -and $r.Texto -match '&#34;filas&#34;:5' -and $r.Texto -match '0-3')
 
     # ================================================================ subir registros
     Write-Host "`n== Subir registros ==" -ForegroundColor Cyan
@@ -214,6 +239,132 @@ try {
     Revisar "confiar: API con cabecera y token -> 200" ((Pedir GET '/api/v1/ping' -cab ($cf + $auth)).Codigo -eq 200)
     Revisar "/salud siempre responde" ((Pedir GET '/salud').Codigo -eq 200)
     Detener-Contenedor $c1
+
+    # ================================================================ roles (con Access: cada persona es un correo)
+    Write-Host "`n== Roles y panel de administracion ==" -ForegroundColor Cyan
+    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=confiar', 'LABSETUP_ADMINS=Jefe@ejemplo.local')
+    $como = { param($correo, [switch]$Hx) $h = @{ 'Cf-Access-Jwt-Assertion' = 'x.y.z'; 'Cf-Access-Authenticated-User-Email' = $correo }; if ($Hx) { $h['HX-Request'] = 'true' }; $h }
+    $jefe = & $como 'jefe@ejemplo.local'; $jefeHx = & $como 'jefe@ejemplo.local' -Hx
+    $ana = & $como 'ana@ejemplo.local'; $anaHx = & $como 'ana@ejemplo.local' -Hx
+    $form = 'application/x-www-form-urlencoded'
+    $r = Pedir GET '/' -cab $ana
+    Revisar "operador: ve el dashboard, sin el panel en el menu" ($r.Codigo -eq 200 -and $r.Texto -notmatch 'href="/admin"')
+    $cerradas = foreach ($x in '/admin', '/admin/usuarios', '/admin/historial') { (Pedir GET $x -cab $ana).Codigo }
+    Revisar "operador: el panel responde 403" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    $r = Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=admin' $form -cab $anaHx
+    Revisar "operador: no puede hacerse administrador" ($r.Codigo -eq 403 -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 403)
+    Revisar "un token de servicio no entra al panel" ((Pedir GET '/admin/usuarios' -cab (& $como '')).Codigo -eq 403)
+    $r = Pedir GET '/admin/usuarios' -cab $jefe
+    Revisar "administrador fijo: ve los usuarios" ($r.Codigo -eq 200 -and $r.Texto -match 'ana@ejemplo.local' -and $r.Texto -match 'Fijado en el servidor')
+    Revisar "administrador: tiene el panel en el menu" ((Pedir GET '/' -cab $jefe).Texto -match 'href="/admin"')
+    Revisar "un cambio desde otra pagina web no se acepta" ((Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=admin' $form -cab $jefe).Codigo -eq 403)
+    $r = Pedir POST '/admin/usuarios/bloqueo' 'correo=jefe%40ejemplo.local&bloquear=true' $form -cab $jefeHx
+    Revisar "el administrador fijo no se puede bloquear" ($r.Texto -match 'LABSETUP_ADMINS' -and (Pedir GET '/admin/usuarios' -cab $jefe).Codigo -eq 200)
+    $r = Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=admin' $form -cab $jefeHx
+    Revisar "cambiar el rol: el nuevo administrador entra al panel" ($r.Codigo -eq 200 -and $r.Texto -match 'ahora es Administrador' -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/usuarios/bloqueo' 'correo=ana%40ejemplo.local&bloquear=true' $form -cab $jefeHx
+    $r2 = Pedir GET '/' -cab $ana
+    Revisar "bloqueado: no ve nada y se le explica" ($r.Codigo -eq 200 -and $r2.Codigo -eq 403 -and $r2.Texto -match 'bloqueado' -and (Pedir GET '/exportar/equipos.csv' -cab $ana).Codigo -eq 403)
+    Revisar "bloquear a una persona no corta la API de los PCs" ((Pedir GET '/api/v1/ping' -cab ($ana + $auth)).Codigo -eq 200)
+    [void](Pedir POST '/admin/usuarios/bloqueo' 'correo=ana%40ejemplo.local&bloquear=false' $form -cab $jefeHx)
+    Revisar "desbloqueado: vuelve a entrar" ((Pedir GET '/' -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=operador' $form -cab $anaHx
+    Revisar "quien deja de ser administrador sale del panel" ($r.Codigo -eq 200 -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 403)
+    $r = Pedir GET '/admin/historial?seccion=Usuarios' -cab $jefe
+    Revisar "historial: quien cambio que" ($r.Texto -match 'a Administrador a ana@ejemplo.local' -and $r.Texto -match 'Bloque. a ana@ejemplo.local' -and $r.Texto -match 'por primera vez, como Administrador')
+
+    # ================================================================ equipos y alertas
+    Write-Host "`n== Equipos y alertas ==" -ForegroundColor Cyan
+    $enviar = { param($equipo, $serie, $texto) $l = [Text.Encoding]::UTF8.GetBytes($texto); $x = Nuevo-Reporte $equipo 'F2' 1 $l; $x.serie = $serie; $x.equipoAnterior = 'OTRO-NOMBRE'
+        [void](Pedir POST '/api/v1/reportes' (Cuerpo-Api $x $l) -cab ($jefe + $auth)); $l }
+    $l1 = & $enviar 'SEDWSA01LC0112' 'EJ112X7' 'registro uno'
+    $l2 = & $enviar 'SEDWSA01LC0112' 'EJ731X9' 'registro dos'
+    $l3 = & $enviar 'SEDWSA01LC0118' 'EJ118X7' 'registro tres'
+    $r = Pedir GET '/admin/equipos' -cab $jefe
+    Revisar "equipos: lista y alerta de nombre repetido" ($r.Codigo -eq 200 -and $r.Texto -match 'Dos PCs usan el nombre SEDWSA01LC0112' -and $r.Texto -match 'EJ118X7')
+    Revisar "buscar por serie" ((Pedir GET '/admin/equipos?q=ej118' -cab $jefe).Texto -match 'Se muestran 1 de 1')
+    $abiertas = foreach ($x in '/admin/equipos', '/admin/archivos', '/admin/archivos/zip?ids=0123456789abcdef') { (Pedir GET $x -cab $ana).Codigo }
+    Revisar "operador: no entra a Equipos ni a Archivos" (@($abiertas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    $r = Pedir POST '/admin/equipos/descartar' 'clave=nombre%7CSEDWSA01LC0112%7CEJ112X7%7CEJ731X9' $form -cab $jefeHx
+    Revisar "descartar una alerta" ($r.Codigo -eq 200 -and (Pedir GET '/admin/equipos' -cab $jefe).Texto -notmatch 'Dos PCs usan')
+    $r = Pedir POST '/admin/equipos/ocultar' 'equipo=SEDWSA01LC0118&ocultar=true' $form -cab $jefeHx
+    Revisar "ocultar: no cuenta en la sala ni en lo exportado" ($r.Codigo -eq 200 -and (Pedir GET '/sala/101' -cab $ana).Texto -notmatch 'data-clave="SEDWSA01LC0118"' -and (Pedir GET '/exportar/equipos.csv' -cab $ana).Texto -notmatch 'SEDWSA01LC0118' -and (Pedir GET '/equipo/SEDWSA01LC0118' -cab $ana).Codigo -eq 200)
+    [void](Pedir POST '/admin/equipos/ocultar' 'equipo=SEDWSA01LC0118&ocultar=false' $form -cab $jefeHx)
+    Revisar "volver a mostrar" ((Pedir GET '/sala/101' -cab $ana).Texto -match 'data-clave="SEDWSA01LC0118"')
+
+    # ================================================================ archivos
+    Write-Host "`n== Archivos ==" -ForegroundColor Cyan
+    $i1 = (Sha256 $l1).Substring(0, 16); $i2 = (Sha256 $l2).Substring(0, 16); $i3 = (Sha256 $l3).Substring(0, 16)
+    Revisar "archivos: los 3 registros" ((Pedir GET '/admin/archivos' -cab $jefe).Texto -match '3 registros, ')
+    $r = Pedir GET "/admin/archivos/zip?ids=$i1,$i2" -cab $jefe
+    Add-Type -AssemblyName System.IO.Compression
+    $dentro = @((New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(, $r.Bytes)), [IO.Compression.ZipArchiveMode]::Read)).Entries)
+    Revisar "descargar dos en un .zip" ($r.Codigo -eq 200 -and $dentro.Count -eq 2 -and @($dentro | Where-Object { $_.FullName -like 'Laboratorio 101/*' }).Count -eq 2)
+    Revisar "seleccion no valida -> 422" ((Pedir GET '/admin/archivos/zip?ids=..%2F..%2Fetc' -cab $jefe).Codigo -eq 422)
+    Revisar "operador: no puede borrar" ((Pedir POST '/admin/archivos/borrar' "ids=$i1" $form -cab $anaHx).Codigo -eq 403 -and (Pedir GET "/log/$(Sha256 $l1)" -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/archivos/borrar' "ids=$i1" $form -cab $jefeHx
+    Revisar "borrar uno: se va el registro y queda el reporte" ($r.Texto -match '2 registros, ' -and (Pedir GET "/log/$(Sha256 $l1)" -cab $ana).Codigo -eq 410 -and (Pedir GET "/log/$(Sha256 $l2)" -cab $ana).Codigo -eq 200 -and (Pedir GET '/equipo/SEDWSA01LC0112' -cab $ana).Codigo -eq 200)
+    $r = Pedir POST '/admin/archivos/retencion' 'dias=90' $form -cab $jefeHx
+    Revisar "cambiar el plazo: nada vencido, no borra" ($r.Texto -match 'se guardan 90 d' -and $r.Texto -match '2 registros, ')
+    Revisar "un plazo inventado -> 422" ((Pedir POST '/admin/archivos/retencion' 'dias=1' $form -cab $jefeHx).Codigo -eq 422)
+    $r = Pedir GET '/admin/historial' -cab $jefe
+    Revisar "historial: ocultar, descartar, borrar y plazo" ($r.Texto -match 'Ocult. SEDWSA01LC0118' -and $r.Texto -match 'Descart. la alerta' -and $r.Texto -match 'Borr. el registro' -and $r.Texto -match 'se guardan los registros: 90')
+
+    # ================================================================ salas y rondas
+    Write-Host "`n== Salas y rondas ==" -ForegroundColor Cyan
+    $r = Pedir POST '/admin/salas/agregar' 'nombre=Laboratorio+102&id=102&prefijo=SEDWSA01LC02&cantidad=20' $form -cab $jefeHx
+    Revisar "agregar una sala: aparece en 0% y sin empezar" ($r.Codigo -eq 200 -and (Pedir GET '/' -cab $ana).Texto -match 'Laboratorio 102' -and (Pedir GET '/sala/102' -cab $ana).Texto -match '0 de 20 verificados')
+    Revisar "se puede editar su distribucion antes de empezar" ((Pedir POST '/sala/102/distribucion' '{"filas":4,"izq":5,"der":0,"orden":"id"}' -cab $ana).Codigo -eq 200)
+    Revisar "sala repetida: avisa" ((Pedir POST '/admin/salas/agregar' 'nombre=Otra&id=101&prefijo=XX&cantidad=5' $form -cab $jefeHx).Texto -match 'Ya existe la sala 101')
+    Revisar "prefijo que se confunde: avisa" ((Pedir POST '/admin/salas/agregar' 'nombre=Otra&id=109&prefijo=SEDWSA01LC01&cantidad=5' $form -cab $jefeHx).Texto -match 'se confunde')
+    $cerradas = @((Pedir GET '/admin/salas' -cab $ana).Codigo, (Pedir GET '/admin/respaldo' -cab $ana).Codigo, (Pedir POST '/admin/salas/ronda' 'id=101' $form -cab $anaHx).Codigo)
+    Revisar "operador: no entra a Salas ni descarga el respaldo" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    Start-Sleep -Milliseconds 1200
+    $r = Pedir POST '/admin/salas/ronda' 'id=101' $form -cab $jefeHx
+    $ronda = [regex]::Match($r.Texto, 'name="ronda" value="(\d+)"').Groups[1].Value
+    $s = (Pedir GET '/sala/101' -cab $ana).Texto
+    Revisar "ronda nueva: la sala vuelve a cero" ($ronda -and $s -match 'Sin empezar' -and $s -notmatch 'data-clave="SEDWSA01LC0112"')
+    Revisar "ronda nueva: no se pierde nada" ((Pedir GET '/equipo/SEDWSA01LC0112' -cab $ana).Codigo -eq 200 -and (Pedir GET '/exportar/ejecuciones.csv' -cab $ana).Texto -match 'SEDWSA01LC0112' -and (Pedir GET '/admin/equipos' -cab $jefe).Texto -match 'Ronda anterior')
+    [void](& $enviar 'SEDWSA01LC0118' 'EJ118X7' 'ya en la ronda nueva')
+    $s = (Pedir GET '/sala/101' -cab $ana).Texto
+    Revisar "un reporte nuevo cuenta en la ronda nueva" ($s -match 'data-clave="SEDWSA01LC0118"' -and $s -notmatch 'data-clave="SEDWSA01LC0112"')
+    [void](Pedir POST '/admin/salas/deshacer' "ronda=$ronda" $form -cab $jefeHx)
+    Revisar "deshacer la ronda" ((Pedir GET '/sala/101' -cab $ana).Texto -match 'data-clave="SEDWSA01LC0112"')
+    [void](Pedir POST '/admin/salas/quitar' 'id=102' $form -cab $jefeHx)
+    Revisar "quitar la sala agregada; una con reportes no se quita" ((Pedir GET '/' -cab $ana).Texto -notmatch 'Laboratorio 102' -and (Pedir POST '/admin/salas/quitar' 'id=101' $form -cab $jefeHx).Texto -match 'no se puede quitar')
+
+    # ================================================================ respaldo: descargarlo y restaurarlo en otro contenedor
+    Write-Host "`n== Respaldo ==" -ForegroundColor Cyan
+    $r = Pedir GET '/admin/respaldo' -cab $jefe
+    $zip = New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(, $r.Bytes)), [IO.Compression.ZipArchiveMode]::Read)
+    $dentro = @($zip.Entries | ForEach-Object { $_.FullName })
+    Revisar "respaldo: base, registros e instrucciones" ($r.Codigo -eq 200 -and $dentro -contains 'labsetup.db' -and $dentro -contains 'LEEME.txt' -and @($dentro | Where-Object { $_ -like 'logs/*.log' }).Count -eq 3)
+    Detener-Contenedor $c1
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "labsetup-respaldo-$([guid]::NewGuid().ToString('N'))"
+    $c2 = 'labsetup-prueba-restaurado'
+    try {
+        foreach ($e in $zip.Entries) {
+            $destino = Join-Path $tmp $e.FullName
+            [void](New-Item -ItemType Directory -Force (Split-Path $destino -Parent))
+            $de = $e.Open(); $a = [IO.File]::Create($destino); $de.CopyTo($a); $a.Dispose(); $de.Dispose()
+        }
+        docker rm -f -v $c2 2>$null | Out-Null
+        docker create --name $c2 -p "127.0.0.1:${Puerto}:8080" -e LABSETUP_ACCESO=confiar -e LABSETUP_ADMINS=jefe@ejemplo.local $Imagen | Out-Null
+        docker cp "$tmp/." "${c2}:/datos" | Out-Null
+        docker run --rm --user root --volumes-from $c2 --entrypoint chown $Imagen -R labsetup /datos
+        docker start $c2 | Out-Null
+        for ($i = 0; $i -lt 40; $i++) { try { if ((Pedir GET '/salud').Codigo -eq 200) { break } } catch {}; Start-Sleep -Milliseconds 500 }
+        $s = Pedir GET '/sala/101' -cab $ana
+        $h = Pedir GET '/admin/historial' -cab $jefe
+        Revisar "restaurado en otro contenedor: las salas" ($s.Texto -match 'data-clave="SEDWSA01LC0112"')
+        Revisar "restaurado: los registros" ((Pedir GET "/log/$(Sha256 $l2)" -cab $ana).Codigo -eq 200)
+        Revisar "restaurado: el historial y los usuarios" ($h.Texto -match 'la sala Laboratorio 102' -and (Pedir GET '/admin/usuarios' -cab $jefe).Texto -match 'ana@ejemplo.local')
+    } finally {
+        Detener-Contenedor $c2
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Detener-Contenedor $c1
+
     Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=validar', 'LABSETUP_CF_EQUIPO=equipo-de-prueba.invalid', 'LABSETUP_CF_AUD=aud-de-prueba')
     $r = Pedir GET '/' -cab @{ 'Cf-Access-Jwt-Assertion' = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJhdWQiOiJ4In0.ZmFsc2E' }
     Revisar "validar: JWT falso -> 403" ($r.Codigo -eq 403)

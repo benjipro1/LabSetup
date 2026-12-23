@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LabSetup</title>
-<link rel="stylesheet" href="/static/pico.min.css"><link rel="stylesheet" href="/static/app.css"></head>
-<body><main class="container">
-<article>
-  <h2>No se pudo mostrar</h2>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ recursos }}"><script src="/static/app.js?v={{ recursos }}"></script></head>
+<body><main>
+<section class="caja aire">
+  <h1>{{ titulo }}</h1>
   <p>{{ mensaje }}</p>
-  <a href="/" role="button" class="secondary">Volver al avance</a>
-</article>
+  <div><a href="/" class="btn">Volver al avance</a></div>
+</section>
 </main></body>
 </html>

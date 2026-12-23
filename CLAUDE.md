@@ -20,7 +20,7 @@ trabajo real.
   - JSON con `DataContractJsonSerializer`.
   - Sus datos van en `LabSetup-datos\`, junto al exe.
   - No usar ps2exe: los antivirus lo marcan.
-- `dashboard/`: Rust (Axum + SQLite + Askama + htmx + Pico.css embebidos), en un contenedor Docker detrás
+- `dashboard/`: Rust (Axum + SQLite + Askama + htmx, con estilos y letra propios embebidos), en un contenedor Docker detrás
   de un túnel de Cloudflare con Access (o en la red interna con usuario y contraseña).
   - En este PC no hay Rust: compilar y probar con Docker (ver "Dashboard" abajo).
 - El formato de todos los JSON está en `docs/formato-datos.md`. Es el contrato entre los tres componentes:
@@ -32,6 +32,10 @@ trabajo real.
   - `release/X.Y.Z` sale de `develop`. Ahí se sube la versión y el CHANGELOG. Se cierra con merge a `main` (con
     la etiqueta `vX.Y.Z`) y a `develop`.
   - `hotfix/X.Y.Z` sale de `main` y se cierra igual que un release.
+  - **La versión acompaña el avance** (lo pidió el usuario): al terminar un grupo de funciones, proponer el release sin
+    esperar a que lo pida. Sube el segundo número si hay funciones nuevas (1.3.0 → 1.4.0) y el tercero si solo son
+    correcciones (1.3.0 → 1.3.1). Mientras tanto, cada cambio se anota en `[Sin publicar]` del CHANGELOG. El número va
+    en `configurador/LabSetup.csproj`, `motor/LabSetup.ps1`, `dashboard/Cargo.toml` y `dashboard/Cargo.lock`.
   - Antes de hacer push, etiquetar o hacer merge a `main`, pregúntale al usuario.
 - Antes de cada commit corre `tools/verificar-publico.ps1` (hook en `.githooks`; se activa con
   `tools/instalar-hooks.ps1`). No saltarlo con `--no-verify`.
@@ -94,6 +98,25 @@ trabajo real.
   (páginas), `LABSETUP_ACCESO` = `no` | `confiar` | `validar` (+ `LABSETUP_CF_EQUIPO`, `LABSETUP_CF_AUD`).
 - El reporte se guarda en JSON canónico (claves ordenadas): el mismo contenido con otro orden es "ya existe";
   con otro contenido, `409`.
+- Pantallas: `static/app.css` es todo el estilo (sin framework; colores y clases de estado explicados arriba del
+  archivo). `static/sala.js` ubica los equipos en el mapa y edita la distribución; Rust solo la valida y la guarda
+  (`src/distribucion.rs`, tabla `distribuciones`).
+  - Lo que se actualiza solo está en `avance_datos.html` y `sala_datos.html` (htmx, cada 30 s). htmx repone las
+    clases del servidor al terminar el cambio: por eso `sala.js` aplica su estado también en `afterSettle`.
+  - Las tarjetas del inicio van siempre con el porcentaje, la barra y las cinco cifras: es lo que más usan.
+  - `src/ayuda.rs` repite las causas de `Explicar-Error` (`motor/LabSetup.ps1`): si cambia una, cambiar la otra.
+- Roles (`src/usuarios.rs`, `src/admin.rs`): Operador y Administrador. La identidad es el correo de Access; los de
+  `LABSETUP_ADMINS` son fijos. Toda ruta nueva del panel va dentro de `panel` en `rutas()` (main.rs): ahí
+  `solo_admin` exige el rol y, para los cambios, la cabecera de htmx (contra CSRF). Los cambios se anotan con
+  `historial::anotar` en la misma transacción.
+- Alertas (`src/equipos.rs`): comparan la serie y el nombre del reporte más reciente de cada uno. `Get-Serie` del
+  motor pone el nombre del equipo si la BIOS no trae serie: esas y las de relleno se ignoran. Las salas y lo
+  exportado usan `db.visibles()` (sin los ocultos y solo la ronda actual); `db.sin_ocultos()` suma las rondas
+  anteriores y `db.ejecuciones()` trae todo.
+- Rondas (`src/salas.rs`): una ejecución es de la ronda si su primera revisión llegó después de iniciarla y no corrió
+  más de 12 h antes (margen por los relojes de los PCs). `salas::conocidas` son las que se muestran sin reportes.
+- El respaldo (`src/respaldo.rs`) se arma mientras se descarga; `probar-dashboard.ps1` lo restaura en otro contenedor.
+- Borrar un registro (`src/archivos.rs`) quita el `.log` y deja la marca; los reportes nunca se borran.
 - Las vistas se arman en Rust (`src/vista.rs`) a partir de la última revisión de cada `runId`. El estado de
   un PC es su ejecución más reciente (por `fin`).
 

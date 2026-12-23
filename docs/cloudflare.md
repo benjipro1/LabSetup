@@ -128,6 +128,7 @@ Sigue [dashboard.md → Instalar en Portainer](dashboard.md#instalar-en-portaine
   | `TUNNEL_TOKEN` | el del paso 3 |
   | `LABSETUP_CF_EQUIPO` | `tu-equipo.cloudflareaccess.com` (paso 2) |
   | `LABSETUP_CF_AUD` | el AUD del paso 4 |
+  | `LABSETUP_ADMINS` | tu correo, para ver el panel de administración (ver [Roles](dashboard.md#roles)) |
 
 En este modo el `docker-compose.yml` **no publica ningún puerto**: solo se entra por el túnel. En
 **Networks** → **Tunnels**, el túnel debe pasar a **Healthy**.
@@ -146,7 +147,7 @@ debe aparecer el dashboard (todavía sin salas).
 3. En un PC de la sala, conectado a la red de la sala, abre `PROBAR-CONEXION.bat` desde el pendrive. Lo bueno
    es:
    ```
-   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 1.2.0)
+   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 1.3.0)
    ```
 
 Si sale otra cosa:
@@ -189,4 +190,5 @@ Invoke-WebRequest https://labsetup.tu-dominio/salud -UseBasicParsing -MaximumRed
   - Token de servicio: crea uno nuevo (paso 5), agrégalo a la política `PCs de sala`, cárgalo en el Kit base y
     prepara de nuevo los pendrives. Después borra el viejo.
   - `LABSETUP_TOKEN`: cámbialo en las variables del stack (**Pull and redeploy**) y en el Kit base.
-- **Quién entra:** la lista de correos está en la política `Personas` del paso 4.
+- **Quién entra:** la lista de correos está en la política `Personas` del paso 4. Qué puede hacer cada uno se
+  decide en el dashboard, en **Administración** → **Usuarios**.

@@ -1,18 +1,15 @@
 {% extends "base.html" %}
 {% block titulo %}Avance{% endblock %}
 {% block contenido %}
-<hgroup>
+<div class="cab">
   <h1>Avance por sala</h1>
-  <p>Estado de cada sala según el último reporte de cada PC. Se actualiza solo cada 30 segundos.</p>
-</hgroup>
-<div class="leyenda">
-  <span><i class="ok"></i>Verificado (fase 3)</span>
-  <span><i class="f2"></i>Fase 2 lista</span>
-  <span><i class="f1"></i>Fase 1 lista</span>
-  <span><i class="error"></i>Con error</span>
-  <span><i class="sin"></i>Sin datos</span>
+  <div class="her">
+    <form action="/" method="get" role="search">
+      <input type="search" class="bus" id="bus" name="q" value="{{ d.q }}" maxlength="60" autocomplete="off" aria-label="Buscar sala o equipo" placeholder="Buscar sala o equipo"
+             hx-get="/fragmento/avance" hx-trigger="input changed delay:250ms, search" hx-target="#avance" hx-swap="outerHTML" hx-sync="this:replace">
+    </form>
+    {% if d.hay %}{% include "avance_filtros.html" %}{% endif %}
+  </div>
 </div>
-<div id="tabla-avance" hx-get="/fragmento/avance" hx-trigger="every 30s" hx-swap="innerHTML">
-{% include "avance_tabla.html" %}
-</div>
+{% include "avance_datos.html" %}
 {% endblock %}

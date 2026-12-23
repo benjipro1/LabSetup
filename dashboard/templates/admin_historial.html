@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Historial{% endblock %}
+{% block contenido %}
+{% let pestana = "historial" %}{% include "admin_tabs.html" %}
+<div class="cab">
+  <div><h2 class="grande">Historial de cambios</h2><p class="gris">Quién cambió qué. No se puede editar ni borrar.</p></div>
+  <form class="filtros" action="/admin/historial" method="get">
+    <select class="sel" name="quien" aria-label="Persona" data-enviar><option value="">Todas las personas</option>{% for p in personas %}<option value="{{ p }}"{% if *p == quien %} selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+    <select class="sel" name="seccion" aria-label="Tipo de cambio" data-enviar><option value="">Todos los cambios</option>{% for s in secciones %}<option value="{{ s }}"{% if *s == seccion %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <noscript><button type="submit" class="btn">Filtrar</button></noscript>
+  </form>
+</div>
+<div class="caja fichas">
+{% if anotaciones.is_empty() %}
+<p class="aire gris">{% if quien.is_empty() && seccion.is_empty() %}Todavía no hay cambios.{% else %}No hay cambios con esos filtros.{% endif %}</p>
+{% else %}
+<table>
+  <thead><tr><th scope="col">Qué cambió</th><th scope="col">Sección</th><th scope="col">Quién</th><th scope="col">Cuándo</th></tr></thead>
+  <tbody>
+  {% for a in anotaciones %}
+    <tr><th scope="row">{{ a.que }}</th><td>{{ a.seccion }}</td><td>{% if a.quien.is_empty() %}Sin identificar{% else %}{{ a.quien }}{% endif %}</td><td class="gris">{{ a.cuando }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if let Some(n) = mas %}<div class="mas-filas"><a class="btn" href="/admin/historial?quien={{ quien|urlencode_strict }}&amp;seccion={{ seccion|urlencode_strict }}&amp;ver={{ n }}">Mostrar más</a></div>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

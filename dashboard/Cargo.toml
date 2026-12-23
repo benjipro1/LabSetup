@@ -1,6 +1,6 @@
 [package]
 name = "labsetup-dashboard"
-version = "1.2.0"
+version = "1.3.0"
 edition = "2021"
 description = "Dashboard de LabSetup: recibe los reportes de los PCs de sala y muestra el avance"
 license = "MIT"
@@ -24,6 +24,8 @@ rand = "0.9"
 jsonwebtoken = "9"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 rust_xlsxwriter = "0.105"
+futures-core = "0.3"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [profile.release]
 opt-level = 3

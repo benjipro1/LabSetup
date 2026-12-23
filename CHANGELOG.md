@@ -1,7 +1,39 @@
 # Cambios
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
-[SemVer](https://semver.org/lang/es/). El configurador y el motor comparten número de versión.
+[SemVer](https://semver.org/lang/es/). El configurador, el motor y el dashboard comparten número de versión.
+
+## [1.3.0] - 2026-12-23
+
+El dashboard cambia de cara y suma un panel de administración. El configurador y el motor no cambian: solo llevan el
+mismo número de versión. Los pendrives con la 1.2.0 siguen funcionando con este dashboard.
+
+### Agregado
+- **Dashboard, distribución de los puestos:** cada sala tiene un mapa y se le puede dar la forma real con
+  *Editar distribución*: filas, puestos a cada lado del pasillo, orden de los números y puestos vacíos. Se
+  guarda en el dashboard, así que no hay que tocar los pendrives. Al elegir un equipo dice su fila y su puesto.
+- **Dashboard, errores:** la cifra *Con error* del inicio abre la lista de esos equipos. Cada uno muestra la
+  causa probable y qué hacer, con los mismos textos del motor.
+- **Dashboard, inicio:** resumen de todas las salas, actividad reciente y búsqueda de salas y equipos.
+- **Dashboard:** modo claro y oscuro.
+- **Dashboard, roles:** *Operador* (todo lo que ya se podía hacer) y *Administrador* (además, el panel
+  **Administración**):
+  - **Usuarios:** quién ha entrado y cuándo, cambiarle el rol o bloquearlo.
+  - **Equipos:** todos los PCs con su serie y su versión de LabSetup. Avisa si dos PCs usan el mismo nombre o si
+    un mismo PC aparece con dos, y permite ocultar los que no corresponden.
+  - **Archivos:** buscar los registros, descargar varios en un `.zip`, borrarlos y elegir cuánto se guardan.
+  - **Salas:** agregar las que todavía no empiezan, para verlas en 0%, e iniciar una **ronda nueva** al volver a
+    clonar. La ronda anterior se conserva.
+  - **Respaldo:** descargar la base y los registros en un `.zip`, sin detener el dashboard.
+  - **Historial:** quién cambió qué.
+  - `LABSETUP_ADMINS`: correos que siempre son administradores. Sin ella nadie ve el panel y todo sigue igual.
+
+### Cambiado
+- **Dashboard:** diseño nuevo en todas las páginas, también para el celular. Las salas del inicio son tarjetas
+  con su porcentaje, su barra y sus cifras.
+- La página de una sala se actualiza sola cada 30 segundos, igual que el inicio.
+- Ya no usa Pico.css. La letra Inter (licencia OFL) va incluida: no se pide nada a internet.
+- El plazo para guardar los registros se elige en el panel. `LABSETUP_RETENCION_DIAS` queda como valor inicial.
 
 ## [1.2.0] - 2026-12-13
 

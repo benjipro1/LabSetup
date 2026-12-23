@@ -1,20 +1,22 @@
 {% extends "base.html" %}
 {% block titulo %}Exportar{% endblock %}
 {% block contenido %}
-<hgroup>
+<div>
   <h1>Exportar</h1>
-  <p>El Excel trae dos hojas: <strong>Equipos</strong> (estado actual de cada PC) y <strong>Ejecuciones</strong> (cada fase que corrió, con sus módulos y programas). Los CSV usan «;» para que Excel los abra bien.</p>
-</hgroup>
-<article>
-  <h4>Todas las salas</h4>
-  <a href="/exportar/labsetup.xlsx" role="button">Excel</a>
-  <a href="/exportar/equipos.csv" role="button" class="secondary outline">CSV de equipos</a>
-  <a href="/exportar/ejecuciones.csv" role="button" class="secondary outline">CSV de ejecuciones</a>
-</article>
+  <p class="gris">El Excel trae dos hojas: <strong>Equipos</strong> (estado actual de cada PC) y <strong>Ejecuciones</strong> (cada fase que corrió, con sus módulos y programas). Los CSV usan «;» para que Excel los abra bien.</p>
+</div>
+<section class="caja aire">
+  <h2>Todas las salas</h2>
+  <div class="acc">
+    <a class="btn pri" href="/exportar/labsetup.xlsx">Excel</a>
+    <a class="btn" href="/exportar/equipos.csv">CSV de equipos</a>
+    <a class="btn" href="/exportar/ejecuciones.csv">CSV de ejecuciones</a>
+  </div>
+</section>
 {% if !salas.is_empty() %}
-<div class="overflow-auto">
-<table class="striped">
-  <thead><tr><th>Sala</th><th class="num">Equipos con datos</th><th>Descargar</th></tr></thead>
+<div class="caja tb">
+<table>
+  <thead><tr><th scope="col">Sala</th><th scope="col" class="num">Equipos con datos</th><th scope="col">Descargar</th></tr></thead>
   <tbody>
   {% for s in salas %}
     <tr>

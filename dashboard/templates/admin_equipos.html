@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block titulo %}Equipos{% endblock %}
+{% block contenido %}
+{% let pestana = "equipos" %}{% include "admin_tabs.html" %}
+{% include "admin_equipos_datos.html" %}
+{% endblock %}
