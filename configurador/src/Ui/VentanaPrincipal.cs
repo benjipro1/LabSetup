@@ -143,6 +143,8 @@ namespace LabSetup.Ui
                     bmp.Save(Path.Combine(carpetaCaptura, $"{n++:00}-{nombre}.png"), System.Drawing.Imaging.ImageFormat.Png);
                 }
             }
+            using (var f = new BienvenidaForm(ctx, true)) { f.Show(this); Foto(f, "bienvenida"); f.Close(); }
+            if (ctx.Tecnico != null) using (var f = new PerfilForm(ctx.Tecnico)) { f.Show(this); Foto(f, "perfil"); f.Close(); }
             Mostrar(Inicio); Foto(this, "inicio");
             Mostrar(Salas); Salas.SeleccionarPrimera(); Foto(this, "salas");
             var primera = ctx.At.Salas().FirstOrDefault();

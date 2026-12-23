@@ -18,6 +18,16 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 | **Administración** | Solo para administradores: usuarios y roles, equipos, salas, archivos, respaldo e historial de cambios. Ver [Roles](#roles), [Equipos y archivos](#equipos-y-archivos) y [Salas y rondas](#salas-y-rondas). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
 
+### Iniciar sesión en LabSetup.exe
+
+Al abrir `LabSetup.exe` por primera vez se puede **iniciar sesión** con la cuenta del dashboard: se abre el navegador,
+la persona entra como siempre, confirma su nombre y vuelve al programa con su perfil listo. El dashboard recuerda el
+nombre para la próxima vez, y cada inicio de sesión queda en el **Historial**.
+
+- La dirección se escribe una vez. Si el programa se bajó con **Descargar configurador**, suele aparecer sola.
+- Sin internet o sin cuenta se puede escribir solo el nombre.
+- Al programa llegan el nombre y el correo, nada más: el token y las claves siguen en el Kit base.
+
 ### Distribución de los puestos
 
 Al principio el mapa va por número, en filas de seis. Para que siga la forma real de la sala: **Sala** →

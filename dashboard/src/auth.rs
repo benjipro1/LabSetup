@@ -32,7 +32,7 @@ pub struct Identidad {
 }
 
 /// Como se identifica un token de servicio de Access: no es una persona, no va en la lista de usuarios.
-const TOKEN_DE_SERVICIO: &str = "token de servicio ";
+pub const TOKEN_DE_SERVICIO: &str = "token de servicio ";
 
 /// Compara en tiempo constante (via sha256, para que el largo no importe).
 pub fn iguales(a: &str, b: &str) -> bool {
@@ -166,7 +166,11 @@ pub async fn proteger(State(st): State<Arc<Estado>>, mut req: Request, next: Nex
                 if req.headers().contains_key("hx-request") {
                     return (StatusCode::UNAUTHORIZED, [("HX-Redirect", "/entrar")]).into_response();
                 }
-                return Redirect::to("/entrar").into_response();
+                // LabSetup.exe espera la cuenta: despues de entrar hay que volver a /conectar
+                return match req.uri().query() {
+                    Some(q) if ruta == "/conectar" => Redirect::to(&format!("/entrar?{q}")).into_response(),
+                    _ => Redirect::to("/entrar").into_response(),
+                };
             }
             if identidad.is_empty() {
                 identidad = usuario.clone();

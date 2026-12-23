@@ -34,7 +34,7 @@ Las rutas relativas dentro de los JSON usan `/` y se resuelven así:
 El configurador guarda sus datos en `LabSetup-datos\`, junto a `LabSetup.exe`, con la misma estructura que el
 pendrive (`config\`, `programas\`, `salas\`) más:
 - `perfiles\`: un JSON por técnico.
-- `ajustes.json`: último técnico, último destino y modo técnico.
+- `ajustes.json`: último técnico, último destino, modo técnico y la dirección del dashboard donde se inició sesión.
 - `_papelera\`: salas y programas eliminados.
 
 El **kit base** es la parte técnica que se prepara una vez:
@@ -68,6 +68,19 @@ al pendrive el de su dueño.
 | `nombre` | texto | Nombre del técnico. Sale en los reportes y en el dashboard. |
 | `contacto` | texto | Correo o teléfono (opcional). |
 | `predeterminados` | objeto | Valores con que se rellena una sala nueva: `nomenclatura`, `red`, `dominio` y `autologon`, con el mismo formato que en `sala.json`. Todo es opcional. |
+| `cuenta` | texto | Correo con que inició sesión en el dashboard. No está si el perfil se escribió a mano. |
+
+### Inicio de sesión
+
+`LabSetup.exe` puede tomar el nombre y el correo de la cuenta del dashboard. No recibe contraseñas ni tokens, y se
+puede trabajar sin cuenta: el inicio de sesión solo evita escribir el perfil, no protege los datos.
+
+1. El programa espera en `127.0.0.1:<puerto>` y abre el navegador en
+   `{dashboard}/conectar?puerto=<puerto>&estado=<32 caracteres al azar>`.
+2. El dashboard ya sabe quién es (Cloudflare Access o usuario y contraseña). La persona confirma su nombre.
+3. El navegador vuelve a `http://127.0.0.1:<puerto>/cuenta?estado=…&nombre=…&correo=…`. El programa solo acepta el
+   `estado` que inventó. `correo` va vacío si el dashboard no distingue personas.
+4. El programa guarda el perfil y manda al navegador a `{dashboard}/conectar/listo`.
 
 ## `salas/Sala<id>/sala.json`: una sala
 
@@ -242,7 +255,7 @@ Freeze), se envía sin `log`. La última revisión sí lo lleva.
 Prueba de conexión (la usan `COMPROBAR.bat` y `PROBAR-CONEXION.bat`, con las mismas cabeceras):
 
 ```
-GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.4.1"}
+GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.5.0"}
                                       401 token incorrecto; 403 API desactivada o Cloudflare Access lo rechazó
 ```
 

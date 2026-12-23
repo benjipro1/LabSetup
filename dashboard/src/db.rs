@@ -101,6 +101,10 @@ CREATE TABLE IF NOT EXISTS usuarios (
     primero   TEXT NOT NULL,
     ultimo    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS nombres (
+    correo TEXT PRIMARY KEY,
+    nombre TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ocultos (
     equipo TEXT PRIMARY KEY,
     cuando TEXT NOT NULL,

@@ -3,6 +3,21 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El configurador, el motor y el dashboard comparten número de versión.
 
+## [1.5.0] - 2026-12-23
+
+El motor no cambia: los pendrives preparados con la 1.4.1 siguen al día.
+
+### Agregado
+- **Configurador, iniciar sesión:** la primera vez se puede entrar con la cuenta del dashboard. Se abre el navegador, se
+  entra como siempre (Cloudflare Access o usuario y contraseña) y el perfil queda listo con el nombre y el correo. Si el
+  programa se bajó desde el dashboard, suele proponer su dirección. Necesita un dashboard con esta versión.
+- **Dashboard:** página para confirmar el nombre al iniciar sesión en `LabSetup.exe`. Lo recuerda y lo anota en el
+  Historial.
+
+### Cambiado
+- **Configurador, bienvenida:** ya no pide los datos de las salas al comienzo; se responden al crear cada una. Quien
+  tenga salas parecidas puede guardar valores para las nuevas en *Cambiar de técnico* → *Editar*.
+
 ## [1.4.1] - 2026-12-23
 
 Corrección del motor: hay que volver a preparar los pendrives con este `LabSetup.exe`.
