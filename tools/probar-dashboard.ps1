@@ -106,7 +106,7 @@ $c1 = 'labsetup-prueba-api'
 try {
     # ================================================================ modo red interna (token + usuario)
     Write-Host "`n== API (token) ==" -ForegroundColor Cyan
-    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_USUARIO=operador', 'LABSETUP_CLAVE=clave-de-prueba', 'LABSETUP_SECRETO_SESION=secreto-de-prueba')
+    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_USUARIO=operador', 'LABSETUP_CLAVE=clave-de-prueba', 'LABSETUP_SECRETO_SESION=secreto-de-prueba', 'LABSETUP_PROGRAMA=/tmp/programa.exe')
     Revisar "ping sin token -> 401" ((Pedir GET '/api/v1/ping').Codigo -eq 401)
     $r = Pedir GET '/api/v1/ping' -cab $auth
     Revisar "ping con token -> 200 labsetup-dashboard" ($r.Codigo -eq 200 -and $r.Texto -match 'labsetup-dashboard')
@@ -162,7 +162,14 @@ try {
     $r2 = Pedir POST '/conectar' "$ped&nombre=Ana" 'application/x-www-form-urlencoded' -cab $ses
     Revisar "LabSetup.exe con un usuario compartido: va el nombre, sin correo" ($r2.Lugar -eq "http://127.0.0.1:50123/cuenta?estado=0123456789abcdef0123456789abcdef&nombre=Ana&correo=")
     $r = Pedir GET '/' -cab $ses
-    Revisar "avance: boton para descargar el configurador" ($r.Texto -match 'href="https://github\.com/benjipro1/LabSetup/releases/latest/download/LabSetup\.exe"[^>]*>.*Descargar configurador')
+    Revisar "avance: boton para descargar el configurador" ($r.Texto -match 'href="/descargar/LabSetup\.exe"[^>]*>.*Descargar configurador')
+    $r = Pedir GET '/descargar/LabSetup.exe' -cab $ses
+    Revisar "descargar: si no puede leer el programa, manda a GitHub" ($r.Codigo -eq 303 -and $r.Lugar -match '^https://github\.com/benjipro1/LabSetup/releases/latest/download/LabSetup\.exe$')
+    $falso = Join-Path ([IO.Path]::GetTempPath()) "labsetup-programa-$([guid]::NewGuid().ToString('N')).exe"
+    [IO.File]::WriteAllText($falso, 'MZ programa de prueba'); docker cp $falso "${c1}:/tmp/programa.exe" | Out-Null; Remove-Item $falso
+    $r = Pedir GET '/descargar/LabSetup.exe' -cab ($ses + @{ 'X-Forwarded-Proto' = 'https' })
+    Revisar "descargar: el programa lleva la direccion del dashboard al final" ($r.Codigo -eq 200 -and $r.Texto -eq "MZ programa de prueba`nLABSETUP-DASHBOARD=https://127.0.0.1:$Puerto`n")
+    Revisar "descargar: pide sesion como las demas paginas" ((Pedir GET '/descargar/LabSetup.exe').Lugar -eq '/entrar')
     $r = Pedir GET '/sala/101' -cab $ses
     Revisar "sala 101: 3 PCs, faltan equipos" ($r.Codigo -eq 200 -and $r.Texto -match 'SEDWSA01LC0102' -and $r.Texto -match 'SEDWSA01LC0103' -and $r.Texto -match 'Equipos sin datos')
     $r = Pedir GET '/equipo/SEDWSA01LC0105' -cab $ses

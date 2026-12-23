@@ -30,6 +30,8 @@ pub struct Config {
     /// Minutos sin reportes tras los cuales una sala deja de estar "en configuracion".
     pub activa_min: i64,
     pub titulo: String,
+    /// De donde sale el LabSetup.exe que se descarga: una direccion http(s) o un archivo.
+    pub programa: String,
     /// Correos que siempre son administradores (en minusculas).
     pub admins: Vec<String>,
 }
@@ -105,6 +107,7 @@ impl Config {
             retencion_dias,
             activa_min,
             titulo: var("LABSETUP_TITULO").unwrap_or_else(|| "LabSetup".into()),
+            programa: var("LABSETUP_PROGRAMA").unwrap_or_else(|| crate::programa::PUBLICADO.into()),
             admins: separar_correos(&var("LABSETUP_ADMINS").unwrap_or_default()),
         })
     }

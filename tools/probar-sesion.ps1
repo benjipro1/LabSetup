@@ -31,11 +31,11 @@ function Pedir([string]$url, [string]$formulario) {
     [pscustomobject]@{ Codigo = [int]$r.StatusCode; Lugar = [string]$r.Headers.Location; Texto = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult() }
 }
 
-function Iniciar-Programa([string]$datos) {
+function Iniciar-Programa([string]$datos, [string]$programa = $Exe, [string]$direccion = $base) {
     # Lanza el programa y devuelve la direccion que habria abierto en el navegador
     $archivo = "$datos.url"; Remove-Item $archivo -ErrorAction SilentlyContinue
     $env:LABSETUP_PRUEBA_NAVEGADOR = $archivo
-    $script:Proceso = Start-Process $Exe -ArgumentList "--datos `"$datos`" --iniciar-sesion $base" -PassThru
+    $script:Proceso = Start-Process $programa -ArgumentList "--datos `"$datos`" --iniciar-sesion $direccion" -PassThru
     for ($i = 0; $i -lt 100 -and -not (Test-Path $archivo); $i++) { Start-Sleep -Milliseconds 100 }
     Start-Sleep -Milliseconds 200
     $u = [Uri][IO.File]::ReadAllText($archivo)
@@ -82,6 +82,16 @@ try {
     $perfiles = @(Get-ChildItem "$datos\perfiles" -Filter *.json)
     $t = [IO.File]::ReadAllText($perfiles[0].FullName) | ConvertFrom-Json
     Revisar "es el mismo perfil: conserva sus valores y su contacto" ($perfiles.Count -eq 1 -and $t.nombre -eq 'Ana P. Soto' -and $t.contacto -eq 'anexo 1234' -and $t.predeterminados.nomenclatura.sede -eq 'SE')
+
+    Write-Host "`n== Programa bajado desde el dashboard (trae la direccion) =="
+    $bajado = "$Dest\LabSetup.exe"
+    [IO.File]::WriteAllBytes($bajado, [IO.File]::ReadAllBytes($Exe) + [Text.Encoding]::ASCII.GetBytes("`nLABSETUP-DASHBOARD=$base`n"))
+    $p = Iniciar-Programa "$Dest\datos2" $bajado 'auto'
+    Revisar "sabe donde iniciar sesion sin escribir nada" ($p.Url.StartsWith("$base/conectar?"))
+    [void](Volver-Al-Programa $p $nombre); [void]$script:Proceso.WaitForExit(10000)
+    Revisar "y queda con el perfil listo" (Test-Path "$Dest\datos2\perfiles\ana-perez.json")
+    $script:Proceso = Start-Process $Exe -ArgumentList "--datos `"$Dest\datos3`" --iniciar-sesion auto" -PassThru; [void]$script:Proceso.WaitForExit(10000)
+    Revisar "sin direccion no abre nada" ((Get-Content "$Dest\datos3\sesion.log" -Raw) -match 'Direccion no valida')
 } finally {
     Remove-Item Env:\LABSETUP_PRUEBA_NAVEGADOR -ErrorAction SilentlyContinue
     if ($script:Proceso -and -not $script:Proceso.HasExited) { $script:Proceso.Kill() }

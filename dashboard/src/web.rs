@@ -694,7 +694,7 @@ pub async fn entrar_form(State(st): State<Arc<Estado>>, Query(pedido): Query<Ped
     }
 }
 
-fn es_https(cab: &HeaderMap) -> bool {
+pub fn es_https(cab: &HeaderMap) -> bool {
     let h = |n: &str| cab.get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_lowercase();
     h("x-forwarded-proto") == "https" || h("cf-visitor").contains("https")
 }

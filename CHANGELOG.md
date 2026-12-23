@@ -9,12 +9,15 @@ El motor no cambia: los pendrives preparados con la 1.4.1 siguen al día.
 
 ### Agregado
 - **Configurador, iniciar sesión:** la primera vez se puede entrar con la cuenta del dashboard. Se abre el navegador, se
-  entra como siempre (Cloudflare Access o usuario y contraseña) y el perfil queda listo con el nombre y el correo. Si el
-  programa se bajó desde el dashboard, suele proponer su dirección. Necesita un dashboard con esta versión.
+  entra como siempre (Cloudflare Access o usuario y contraseña) y el perfil queda listo con el nombre y el correo. Es
+  un solo botón: no hay que escribir ninguna dirección si el programa se bajó desde el dashboard. Necesita un dashboard
+  con esta versión.
 - **Dashboard:** página para confirmar el nombre al iniciar sesión en `LabSetup.exe`. Lo recuerda y lo anota en el
   Historial.
 
 ### Cambiado
+- **Dashboard, *Descargar configurador*:** ahora lo entrega el propio dashboard, con su dirección incluida, así que los PCs
+  no necesitan llegar a GitHub. `LABSETUP_PROGRAMA` permite usar otro origen.
 - **Configurador, bienvenida:** ya no pide los datos de las salas al comienzo; se responden al crear cada una. Quien
   tenga salas parecidas puede guardar valores para las nuevas en *Cambiar de técnico* → *Editar*.
 
