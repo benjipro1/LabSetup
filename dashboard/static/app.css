@@ -47,6 +47,9 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .top { background: var(--surface); border-bottom: 1px solid var(--border); }
 .top > div { max-width: 1280px; margin: 0 auto; padding: 8px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
 .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; min-height: 44px; }
+.logo { display: flex; align-items: center; gap: 10px; }
+.credito { display: inline-flex; align-items: center; min-height: 32px; padding-left: 10px; border-left: 1px solid var(--border); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.credito:hover { color: var(--text); }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; }
 .top nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 6px; color: var(--muted); }
 .top nav a[aria-current] { background: var(--nav); color: var(--text); font-weight: 600; }
@@ -257,7 +260,7 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 500; min-
   main { padding: 16px 16px 24px; }
   .pagina { padding: 0 16px 16px; }
   .top > div { padding: 8px 16px; gap: 4px 8px; }
-  .marca { flex: 1; }
+  .logo { flex: 1; }
   .ico.menu { display: grid; }
   .top nav { display: none; order: 9; flex: 1 0 100%; flex-direction: column; }
   .top nav.abierto { display: flex; }
