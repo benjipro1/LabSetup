@@ -19,6 +19,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   - **Equipos:** todos los PCs con su serie y su versión de LabSetup. Avisa si dos PCs usan el mismo nombre o si
     un mismo PC aparece con dos, y permite ocultar los que no corresponden.
   - **Archivos:** buscar los registros, descargar varios en un `.zip`, borrarlos y elegir cuánto se guardan.
+  - **Salas:** agregar las que todavía no empiezan, para verlas en 0%, e iniciar una **ronda nueva** al volver a
+    clonar. La ronda anterior se conserva.
+  - **Respaldo:** descargar la base y los registros en un `.zip`, sin detener el dashboard.
   - **Historial:** quién cambió qué.
   - `LABSETUP_ADMINS`: correos que siempre son administradores. Sin ella nadie ve el panel y todo sigue igual.
 

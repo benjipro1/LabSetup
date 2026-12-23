@@ -17,6 +17,7 @@ use crate::exportar;
 use crate::historial;
 use crate::ingesta::{self, Ingreso, IngresoLog};
 use crate::reporte;
+use crate::salas::{self, Conocida};
 use crate::vista::{self, EnLista, Evento, Item, PasoVista, Puesto, Resumen, SalaVista};
 use crate::{con_db, Estado, VERSION};
 
@@ -88,8 +89,9 @@ struct PaginaError {
     recursos: &'static str,
 }
 
-async fn ejecuciones(st: &Arc<Estado>) -> Result<Vec<Fila>, Falla> {
-    Ok(con_db(st, |db| db.visibles()).await?)
+/// Lo que cuenta en las salas, y las salas que se muestran aunque no tengan reportes vigentes.
+async fn vigentes(st: &Arc<Estado>) -> Result<(Vec<Fila>, Vec<Conocida>), Falla> {
+    Ok(con_db(st, |db| -> rusqlite::Result<_> { Ok((db.visibles()?, salas::conocidas(db)?)) }).await?)
 }
 
 // ------------------------------------------------------------------ avance
@@ -122,8 +124,8 @@ struct DatosAvance {
 
 const MAX_LISTA: usize = 20;
 
-fn datos_avance(filas: &[Fila], st: &Estado, p: FiltroAvance) -> DatosAvance {
-    let todas = vista::salas(filas, st.cfg.activa_min);
+fn datos_avance((filas, conocidas): &(Vec<Fila>, Vec<Conocida>), st: &Estado, p: FiltroAvance) -> DatosAvance {
+    let todas = vista::salas(filas, conocidas, st.cfg.activa_min);
     let r = vista::resumen(&todas, filas, st.cfg.activa_min);
     let q = p.q.trim().chars().take(60).collect::<String>();
     let f = match (q.is_empty(), p.f.as_str()) {
@@ -138,6 +140,7 @@ fn datos_avance(filas: &[Fila], st: &Estado, p: FiltroAvance) -> DatosAvance {
     } else {
         vec![]
     };
+    let hay = !todas.is_empty();
     let salas = todas
         .into_iter()
         .filter(|s| match f {
@@ -149,7 +152,7 @@ fn datos_avance(filas: &[Fila], st: &Estado, p: FiltroAvance) -> DatosAvance {
         .collect();
     let lista_total = lista.len();
     lista.truncate(MAX_LISTA);
-    DatosAvance { parcial: false, f, q, hay: !filas.is_empty(), en_vivo: st.cfg.token.is_some(), r, salas, lista, lista_total, eventos: vista::actividad(filas, 8) }
+    DatosAvance { parcial: false, f, q, hay, en_vivo: st.cfg.token.is_some(), r, salas, lista, lista_total, eventos: vista::actividad(filas, 8) }
 }
 
 #[derive(Template)]
@@ -166,12 +169,12 @@ struct AvanceFragmento {
 }
 
 pub async fn avance(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, Query(p): Query<FiltroAvance>) -> Pagina {
-    let d = datos_avance(&ejecuciones(&st).await?, &st, p);
+    let d = datos_avance(&vigentes(&st).await?, &st, p);
     Ok(Html(Avance { comun: comun(&st, &id, "avance"), d }.render()?))
 }
 
 pub async fn avance_fragmento(State(st): State<Arc<Estado>>, Query(p): Query<FiltroAvance>) -> Pagina {
-    let mut d = datos_avance(&ejecuciones(&st).await?, &st, p);
+    let mut d = datos_avance(&vigentes(&st).await?, &st, p);
     d.parcial = true;
     Ok(Html(AvanceFragmento { d }.render()?))
 }
@@ -223,8 +226,8 @@ struct SalaDatos {
 
 async fn datos_sala(st: &Arc<Estado>, sala: &str) -> Result<DatosSala, Falla> {
     let id = if sala == "_" { String::new() } else { sala.to_string() };
-    let (filas, dist) = con_db(st, move |db| -> rusqlite::Result<_> { Ok((db.visibles()?, db.distribucion(&id)?)) }).await?;
-    let salas = vista::salas(&filas, st.cfg.activa_min);
+    let (filas, conocidas, dist) = con_db(st, move |db| -> rusqlite::Result<_> { Ok((db.visibles()?, salas::conocidas(db)?, db.distribucion(&id)?)) }).await?;
+    let salas = vista::salas(&filas, &conocidas, st.cfg.activa_min);
     let nombres: Vec<_> = salas.iter().map(|s| (s.url_id.clone(), s.nombre.clone())).collect();
     let s = salas
         .into_iter()
@@ -616,7 +619,8 @@ struct PaginaExportar {
 }
 
 pub async fn exportar_pagina(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>) -> Pagina {
-    let salas = vista::salas(&ejecuciones(&st).await?, st.cfg.activa_min);
+    let (filas, conocidas) = vigentes(&st).await?;
+    let salas = vista::salas(&filas, &conocidas, st.cfg.activa_min);
     Ok(Html(PaginaExportar { comun: comun(&st, &id, "exportar"), salas }.render()?))
 }
 
@@ -626,16 +630,17 @@ pub struct FiltroSala {
 }
 
 pub async fn exportar(State(st): State<Arc<Estado>>, Path(archivo): Path<String>, Query(q): Query<FiltroSala>) -> Result<Response, Falla> {
-    let filas = ejecuciones(&st).await?;
+    // Equipos: como va la ronda actual. Ejecuciones: todo lo que ha corrido, tambien en rondas anteriores.
+    let (filas, todas) = con_db(&st, |db| -> rusqlite::Result<_> { Ok((db.visibles()?, db.sin_ocultos()?)) }).await?;
     let sala = q.sala.filter(|s| !s.is_empty());
     let id_sala = sala.as_deref().map(|s| if s == "_" { "" } else { s });
-    let salas = vista::salas(&filas, st.cfg.activa_min);
+    let salas = vista::salas(&filas, &[], st.cfg.activa_min);
     let pcs: Vec<(String, &vista::PcVista)> = salas
         .iter()
         .filter(|s| id_sala.map(|i| s.id == i).unwrap_or(true))
         .flat_map(|s| s.pcs.iter().map(move |p| (if s.id.is_empty() { "Sin sala".to_string() } else { s.id.clone() }, p)))
         .collect();
-    let ejec: Vec<Fila> = filas.iter().filter(|f| id_sala.map(|i| f.sala_id == i).unwrap_or(true)).cloned().collect();
+    let ejec: Vec<Fila> = todas.iter().filter(|f| id_sala.map(|i| f.sala_id == i).unwrap_or(true)).cloned().collect();
     let base = format!(
         "labsetup-{}-{}",
         match id_sala {

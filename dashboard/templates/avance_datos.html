@@ -6,7 +6,7 @@
   configurador). Si no, sube la carpeta <code>logs</code> del pendrive en <a class="enlace" href="/subir">Subir registros</a>.</p>
 </section>
 {% else %}
-<p class="vivo">{% if d.en_vivo %}<i class="p-ok"></i>En vivo{% else %}<i class="p-sin"></i>Registros subidos a mano{% endif %}, último reporte {{ d.r.ultimo }}</p>
+<p class="vivo">{% if d.en_vivo %}<i class="p-ok"></i>En vivo{% else %}<i class="p-sin"></i>Registros subidos a mano{% endif %}, {% if d.r.ultimo.is_empty() %}todavía sin reportes{% else %}último reporte {{ d.r.ultimo }}{% endif %}</p>
 <section class="kpis" aria-label="Resumen">
   <div class="caja kpi"><b>Salas en configuración</b><span class="v"><strong class="t-f2">{{ d.r.activas }}</strong>de {{ d.r.salas }}</span><span class="n">Con reportes {{ d.r.ventana }}</span></div>
   <div class="caja kpi"><b>PCs verificados</b><span class="v"><strong class="t-ok">{{ d.r.verificados }}</strong>de {{ d.r.total }}</span><span class="n">{{ d.r.pct }}% del total</span></div>
@@ -16,7 +16,7 @@
   <div class="caja kpi"><b>Con error</b><span class="v"><strong>0</strong></span><span class="n">Ninguno</span></div>
   {% endif %}
   <div class="caja kpi"><b>Sin datos</b><span class="v"><strong>{{ d.r.sin_datos }}</strong></span><span class="n">No han reportado</span></div>
-  <div class="caja kpi ult"><b>Último reporte</b><span class="v"><strong>{{ d.r.ultimo_valor }}</strong></span><span class="n">{{ d.r.ultimo_detalle }}</span></div>
+  <div class="caja kpi ult"><b>Último reporte</b><span class="v"><strong>{% if d.r.ultimo_valor.is_empty() %}—{% else %}{{ d.r.ultimo_valor }}{% endif %}</strong></span><span class="n">{{ d.r.ultimo_detalle }}</span></div>
 </section>
 {% if !d.lista.is_empty() %}
 <section class="caja enc">
@@ -47,13 +47,14 @@
           <div><strong{% if s.n_error > 0 %} class="t-error"{% endif %}>{{ s.n_error }}</strong>Error</div>
           <div><strong>{{ s.n_sin_datos }}</strong>Sin datos</div>
         </div>
-        <div class="fila pie"><span>{% if s.tecnicos.is_empty() %}Sin técnico{% else %}{{ s.tecnicos }}{% endif %}</span><span title="{{ s.ultima }}">{{ s.hace }}</span></div>
+        <div class="fila pie"><span>{% if s.tecnicos.is_empty() %}Sin técnico{% else %}{{ s.tecnicos }}{% endif %}</span><span title="{{ s.ultima }}">{% if s.hace.is_empty() %}sin reportes{% else %}{{ s.hace }}{% endif %}</span></div>
       </a>
     {% endfor %}
     </div>
   </section>
   <aside class="caja act" aria-label="Actividad reciente">
     <h2>Actividad reciente</h2>
+    {% if d.eventos.is_empty() %}<p class="aire gris">Todavía no llegan reportes.</p>{% endif %}
     <ol>
     {% for e in d.eventos %}
       <li><span class="g-{{ e.clase }}" aria-hidden="true">{{ e.icono }}</span><div><p><a class="mono" href="/equipo/{{ e.equipo }}">{{ e.equipo }}</a> {{ e.texto }}</p><p>{{ e.sala }}, {{ e.hace }}</p></div></li>

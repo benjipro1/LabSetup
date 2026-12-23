@@ -22,7 +22,7 @@
 <div id="sala" class="pila" data-sala="{{ d.s.url_id }}" data-total="{{ d.s.mapa }}" data-guardada="{{ d.guardada }}" data-distribucion="{{ d.distribucion }}" hx-get="/fragmento/sala/{{ d.s.url_id }}" hx-trigger="every 30s" hx-swap="outerHTML">
 <div class="cab">
   <div><div class="tit"><h1>{{ d.s.nombre }}</h1><span class="tag g-{{ d.s.situacion_clase }}">{{ d.s.situacion }}</span></div>
-  <p class="gris">{% if !d.s.prefijo.is_empty() %}<span class="mono">{{ d.s.prefijo }}…</span> · {% endif %}{{ d.s.total }} equipos{% if !d.s.tecnicos.is_empty() %} · {{ d.s.tecnicos }}{% endif %} · último reporte {{ d.s.hace }}</p></div>
+  <p class="gris">{% if !d.s.prefijo.is_empty() %}<span class="mono">{{ d.s.prefijo }}…</span> · {% endif %}{{ d.s.total }} equipos{% if !d.s.tecnicos.is_empty() %} · {{ d.s.tecnicos }}{% endif %}{% if d.s.hace.is_empty() %} · todavía sin reportes{% else %} · último reporte {{ d.s.hace }}{% endif %}</p></div>
   <div class="acc">
     {% if d.salas.len() > 1 %}<select class="sel" id="cambiar-sala" aria-label="Cambiar de sala">{% for x in d.salas %}<option value="{{ x.0 }}"{% if x.0 == d.s.url_id %} selected{% endif %}>{{ x.1 }}</option>{% endfor %}</select>{% endif %}
     <a class="btn exp" href="/exportar/labsetup.xlsx?sala={{ d.s.url_id }}">Exportar Excel</a><a class="btn exp" href="/exportar/equipos.csv?sala={{ d.s.url_id }}">CSV</a>

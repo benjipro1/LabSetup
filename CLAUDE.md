@@ -107,7 +107,11 @@ trabajo real.
   `historial::anotar` en la misma transacción.
 - Alertas (`src/equipos.rs`): comparan la serie y el nombre del reporte más reciente de cada uno. `Get-Serie` del
   motor pone el nombre del equipo si la BIOS no trae serie: esas y las de relleno se ignoran. Las salas y lo
-  exportado usan `db.visibles()` (sin los ocultos); `db.ejecuciones()` trae todo.
+  exportado usan `db.visibles()` (sin los ocultos y solo la ronda actual); `db.sin_ocultos()` suma las rondas
+  anteriores y `db.ejecuciones()` trae todo.
+- Rondas (`src/salas.rs`): una ejecución es de la ronda si su primera revisión llegó después de iniciarla y no corrió
+  más de 12 h antes (margen por los relojes de los PCs). `salas::conocidas` son las que se muestran sin reportes.
+- El respaldo (`src/respaldo.rs`) se arma mientras se descarga; `probar-dashboard.ps1` lo restaura en otro contenedor.
 - Borrar un registro (`src/archivos.rs`) quita el `.log` y deja la marca; los reportes nunca se borran.
 - Las vistas se arman en Rust (`src/vista.rs`) a partir de la última revisión de cada `runId`. El estado de
   un PC es su ejecución más reciente (por `fin`).

@@ -285,6 +285,14 @@ h2.grande { font-size: 18px; font-weight: 700; }
 .plazo .av button { text-decoration: none; }
 .plazo .av .btn { color: var(--text); font-weight: 500; }
 .plazo .av .rojo { border: 1px solid #b42a2a; background: #b42a2a; color: #fff; font-weight: 600; min-height: 44px; }
+.agregar > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; font-weight: 600; cursor: pointer; }
+.agregar > summary::before { content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.agregar[open] > summary::before { transform: rotate(45deg); }
+.agregar form { display: grid; grid-template-columns: 2fr 1fr 1.4fr 1fr auto; gap: 12px; align-items: end; padding: 0 18px 18px; }
+.agregar p { grid-column: 1 / -1; }
+.agregar label { display: grid; gap: 6px; font-weight: 500; }
+.agregar input { width: 100%; font-weight: 400; }
+.btn:disabled:not(.pri) { color: var(--muted); opacity: .6; cursor: not-allowed; }
 .peli { border-color: var(--error); color: var(--errT); font-weight: 600; }
 input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: #2563eb; }
 .ck { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -8px -12px; cursor: pointer; }
@@ -304,6 +312,8 @@ div.av { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; jus
 @media (max-width: 1000px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ult { grid-column: 1 / -1; }
+  .agregar form { grid-template-columns: 1fr 1fr; }
+  .agregar form .btn { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
   main { padding: 16px 16px 24px; }
@@ -367,7 +377,8 @@ div.av { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; jus
   .elegibles tbody tr > * { grid-column: 2 !important; }
   .elegibles tbody tr > .cc { grid-column: 1 !important; grid-row: 1; }
   .filtros input[type="search"], .filtros .der { width: 100%; }
-  .aler .acc, .plazo form, .plazo .sel { width: 100%; }
+  .agregar form { grid-template-columns: minmax(0, 1fr); }
+  .aler .acc, .plazo form, .plazo .sel, .plazo > .btn { width: 100%; }
   .aler .acc form, .aler .acc > .btn { flex: 1 1 auto; }
   .aler .acc form .btn { width: 100%; }
   .confirmar .btn { flex: 1; }

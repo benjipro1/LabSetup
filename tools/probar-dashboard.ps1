@@ -14,6 +14,7 @@
       - Modos: usuario y contrasena, API desactivada, Cloudflare Access (confiar y validar).
       - Roles: que puede ver y cambiar un operador, un administrador y alguien bloqueado; historial.
       - Equipos (alertas, ocultar) y archivos (descargar, borrar, plazo).
+      - Salas agregadas a mano, rondas, y un respaldo que se restaura en otro contenedor.
     Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
 #>
 param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$Repo = (Split-Path $PSScriptRoot -Parent))
@@ -308,6 +309,60 @@ try {
     Revisar "un plazo inventado -> 422" ((Pedir POST '/admin/archivos/retencion' 'dias=1' $form -cab $jefeHx).Codigo -eq 422)
     $r = Pedir GET '/admin/historial' -cab $jefe
     Revisar "historial: ocultar, descartar, borrar y plazo" ($r.Texto -match 'Ocult. SEDWSA01LC0118' -and $r.Texto -match 'Descart. la alerta' -and $r.Texto -match 'Borr. el registro' -and $r.Texto -match 'se guardan los registros: 90')
+
+    # ================================================================ salas y rondas
+    Write-Host "`n== Salas y rondas ==" -ForegroundColor Cyan
+    $r = Pedir POST '/admin/salas/agregar' 'nombre=Laboratorio+102&id=102&prefijo=SEDWSA01LC02&cantidad=20' $form -cab $jefeHx
+    Revisar "agregar una sala: aparece en 0% y sin empezar" ($r.Codigo -eq 200 -and (Pedir GET '/' -cab $ana).Texto -match 'Laboratorio 102' -and (Pedir GET '/sala/102' -cab $ana).Texto -match '0 de 20 verificados')
+    Revisar "se puede editar su distribucion antes de empezar" ((Pedir POST '/sala/102/distribucion' '{"filas":4,"izq":5,"der":0,"orden":"id"}' -cab $ana).Codigo -eq 200)
+    Revisar "sala repetida: avisa" ((Pedir POST '/admin/salas/agregar' 'nombre=Otra&id=101&prefijo=XX&cantidad=5' $form -cab $jefeHx).Texto -match 'Ya existe la sala 101')
+    Revisar "prefijo que se confunde: avisa" ((Pedir POST '/admin/salas/agregar' 'nombre=Otra&id=109&prefijo=SEDWSA01LC01&cantidad=5' $form -cab $jefeHx).Texto -match 'se confunde')
+    $cerradas = @((Pedir GET '/admin/salas' -cab $ana).Codigo, (Pedir GET '/admin/respaldo' -cab $ana).Codigo, (Pedir POST '/admin/salas/ronda' 'id=101' $form -cab $anaHx).Codigo)
+    Revisar "operador: no entra a Salas ni descarga el respaldo" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    Start-Sleep -Milliseconds 1200
+    $r = Pedir POST '/admin/salas/ronda' 'id=101' $form -cab $jefeHx
+    $ronda = [regex]::Match($r.Texto, 'name="ronda" value="(\d+)"').Groups[1].Value
+    $s = (Pedir GET '/sala/101' -cab $ana).Texto
+    Revisar "ronda nueva: la sala vuelve a cero" ($ronda -and $s -match 'Sin empezar' -and $s -notmatch 'data-clave="SEDWSA01LC0112"')
+    Revisar "ronda nueva: no se pierde nada" ((Pedir GET '/equipo/SEDWSA01LC0112' -cab $ana).Codigo -eq 200 -and (Pedir GET '/exportar/ejecuciones.csv' -cab $ana).Texto -match 'SEDWSA01LC0112' -and (Pedir GET '/admin/equipos' -cab $jefe).Texto -match 'Ronda anterior')
+    [void](& $enviar 'SEDWSA01LC0118' 'EJ118X7' 'ya en la ronda nueva')
+    $s = (Pedir GET '/sala/101' -cab $ana).Texto
+    Revisar "un reporte nuevo cuenta en la ronda nueva" ($s -match 'data-clave="SEDWSA01LC0118"' -and $s -notmatch 'data-clave="SEDWSA01LC0112"')
+    [void](Pedir POST '/admin/salas/deshacer' "ronda=$ronda" $form -cab $jefeHx)
+    Revisar "deshacer la ronda" ((Pedir GET '/sala/101' -cab $ana).Texto -match 'data-clave="SEDWSA01LC0112"')
+    [void](Pedir POST '/admin/salas/quitar' 'id=102' $form -cab $jefeHx)
+    Revisar "quitar la sala agregada; una con reportes no se quita" ((Pedir GET '/' -cab $ana).Texto -notmatch 'Laboratorio 102' -and (Pedir POST '/admin/salas/quitar' 'id=101' $form -cab $jefeHx).Texto -match 'no se puede quitar')
+
+    # ================================================================ respaldo: descargarlo y restaurarlo en otro contenedor
+    Write-Host "`n== Respaldo ==" -ForegroundColor Cyan
+    $r = Pedir GET '/admin/respaldo' -cab $jefe
+    $zip = New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(, $r.Bytes)), [IO.Compression.ZipArchiveMode]::Read)
+    $dentro = @($zip.Entries | ForEach-Object { $_.FullName })
+    Revisar "respaldo: base, registros e instrucciones" ($r.Codigo -eq 200 -and $dentro -contains 'labsetup.db' -and $dentro -contains 'LEEME.txt' -and @($dentro | Where-Object { $_ -like 'logs/*.log' }).Count -eq 3)
+    Detener-Contenedor $c1
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "labsetup-respaldo-$([guid]::NewGuid().ToString('N'))"
+    $c2 = 'labsetup-prueba-restaurado'
+    try {
+        foreach ($e in $zip.Entries) {
+            $destino = Join-Path $tmp $e.FullName
+            [void](New-Item -ItemType Directory -Force (Split-Path $destino -Parent))
+            $de = $e.Open(); $a = [IO.File]::Create($destino); $de.CopyTo($a); $a.Dispose(); $de.Dispose()
+        }
+        docker rm -f -v $c2 2>$null | Out-Null
+        docker create --name $c2 -p "127.0.0.1:${Puerto}:8080" -e LABSETUP_ACCESO=confiar -e LABSETUP_ADMINS=jefe@ejemplo.local $Imagen | Out-Null
+        docker cp "$tmp/." "${c2}:/datos" | Out-Null
+        docker run --rm --user root --volumes-from $c2 --entrypoint chown $Imagen -R labsetup /datos
+        docker start $c2 | Out-Null
+        for ($i = 0; $i -lt 40; $i++) { try { if ((Pedir GET '/salud').Codigo -eq 200) { break } } catch {}; Start-Sleep -Milliseconds 500 }
+        $s = Pedir GET '/sala/101' -cab $ana
+        $h = Pedir GET '/admin/historial' -cab $jefe
+        Revisar "restaurado en otro contenedor: las salas" ($s.Texto -match 'data-clave="SEDWSA01LC0112"')
+        Revisar "restaurado: los registros" ((Pedir GET "/log/$(Sha256 $l2)" -cab $ana).Codigo -eq 200)
+        Revisar "restaurado: el historial y los usuarios" ($h.Texto -match 'la sala Laboratorio 102' -and (Pedir GET '/admin/usuarios' -cab $jefe).Texto -match 'ana@ejemplo.local')
+    } finally {
+        Detener-Contenedor $c2
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
     Detener-Contenedor $c1
 
     Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=validar', 'LABSETUP_CF_EQUIPO=equipo-de-prueba.invalid', 'LABSETUP_CF_AUD=aud-de-prueba')

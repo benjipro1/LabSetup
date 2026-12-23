@@ -15,7 +15,7 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 | **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
-| **Administración** | Solo para administradores: usuarios y roles, equipos, archivos e historial de cambios. Ver [Roles](#roles) y [Equipos y archivos](#equipos-y-archivos). |
+| **Administración** | Solo para administradores: usuarios y roles, equipos, salas, archivos, respaldo e historial de cambios. Ver [Roles](#roles), [Equipos y archivos](#equipos-y-archivos) y [Salas y rondas](#salas-y-rondas). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
 
 ### Distribución de los puestos
@@ -38,7 +38,7 @@ pueden armar salas con dos pasillos, con mesas en U ni con números que avanzan 
 | Rol | Qué puede hacer |
 |---|---|
 | **Operador** | Ver las salas y los equipos, subir registros, exportar y editar la distribución de las salas. |
-| **Administrador** | Todo lo del Operador, más la página **Administración**: usuarios, equipos, archivos e historial de cambios. |
+| **Administrador** | Todo lo del Operador, más la página **Administración**: usuarios, equipos, salas, archivos, respaldo e historial de cambios. |
 
 Los roles usan el correo con que cada persona entra por Cloudflare Access:
 
@@ -78,6 +78,18 @@ Dos secciones de **Administración**:
   borrado no se puede recuperar ni volver a subir; el reporte y el estado del equipo no cambian.
 - **Guardar los registros** define cuánto duran. Si el plazo nuevo borraría registros en ese momento, dice cuántos y
   pide confirmar. Lo que se elige aquí manda sobre `LABSETUP_RETENCION_DIAS`.
+
+## Salas y rondas
+
+En **Administración** → **Salas**:
+
+- **Agregar sala** muestra en 0% una sala que todavía no empieza, y permite dejar lista su distribución. El número y
+  el prefijo deben ser los mismos del configurador: con el primer reporte, la sala toma los datos del pendrive. Mientras
+  no tenga reportes se puede **Quitar**.
+- **Nueva ronda** es para cuando se vuelve a clonar: la sala parte otra vez en 0%. No se borra nada. Los reportes
+  anteriores se ven en la página de cada equipo y en la hoja *Ejecuciones* de lo exportado, y en **Equipos** esos PCs
+  aparecen como *Ronda anterior* hasta que vuelven a reportar. Se puede deshacer justo después de iniciarla.
+- Un registro de antes de la ronda que se sube más tarde desde el pendrive cuenta para la ronda anterior.
 
 ## Los tres modos
 
@@ -188,12 +200,21 @@ Todo queda en el volumen `labsetup_labsetup-datos` (Portainer le antepone el nom
 /datos/logs/ab/<sha256>.log   registros, guardados por su hash
 ```
 
-Para respaldar, detén el stack un momento y, en la consola de la VM:
+**Respaldar:** **Administración** → **Archivos** → **Descargar respaldo**. Baja un `.zip` con la base y todos los
+registros, sin detener nada. Trae nombres de equipos, series y correos: guárdalo en un lugar seguro. Conviene hacerlo
+antes de cada actualización.
 
-```sh
-docker run --rm -v labsetup_labsetup-datos:/datos -v "$PWD":/respaldo debian:trixie-slim \
-  tar czf /respaldo/labsetup-$(date +%F).tar.gz -C /datos .
-```
+**Restaurar** reemplaza todo lo que haya en el dashboard:
+
+1. En Portainer, detén el stack (**Stop this stack**).
+2. En la consola de la VM, en una carpeta vacía, descomprime el `.zip` y ejecuta:
+
+   ```sh
+   docker run --rm -v labsetup_labsetup-datos:/datos -v "$PWD":/respaldo debian:trixie-slim sh -c \
+     'rm -rf /datos/labsetup.db* /datos/logs && cp -a /respaldo/labsetup.db /datos/ && cp -a /respaldo/logs /datos/ && chown -R 10001 /datos'
+   ```
+
+3. Vuelve a iniciar el stack.
 
 ## API (para referencia)
 
