@@ -339,6 +339,7 @@ div.av { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; jus
   .cab .acc { width: 100%; }
   .acc .sel { flex: 1 1 100%; }
   .acc .exp { display: none; }
+  .bajar { display: none; } /* es un programa de Windows */
   .herr .seg { flex: 1 1 auto; }
   .herr .seg > * { flex: 1; min-height: 44px; }
   .fil { flex-wrap: nowrap; overflow-x: auto; width: 100vw; margin: 0 -16px; padding: 4px 16px; }
