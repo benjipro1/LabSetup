@@ -78,7 +78,8 @@ trabajo real.
   al crearla, porque cada operador tiene salas distintas: no volver a pedirlo al comienzo.
 - **Inicio de sesión:** `src/Sesion.cs` y `dashboard/src/conectar.rs`; el contrato está en `docs/formato-datos.md`. Al programa
   llegan solo el nombre y el correo: nunca mandar tokens ni claves por ahí.
-  - La dirección no se pide: `dashboard/src/programa.rs` la agrega al final del `.exe` que descarga el operador y
+  - El nombre de cada persona vive en el dashboard (tabla `nombres`, **Usuarios**): Access solo entrega el correo.
+  - La dirección no se pide ni se muestra: `dashboard/src/programa.rs` la agrega al final del `.exe` que descarga el operador y
     `Sesion.DireccionIncluida` la lee. Es para operadores: no volver a mostrar una URL en la bienvenida.
 - **Versión:** `<Version>` del csproj = `$script:Version` del motor (CI lo exige) = etiqueta `vX.Y.Z`.
   Anotar los cambios en `CHANGELOG.md`.

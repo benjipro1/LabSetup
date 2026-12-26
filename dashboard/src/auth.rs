@@ -28,6 +28,8 @@ const DURACION_SESION: i64 = 12 * 3600;
 #[derive(Clone, Debug, Default)]
 pub struct Identidad {
     pub quien: String,
+    /// El que se le puso en Usuarios (vacio si no tiene).
+    pub nombre: String,
     pub admin: bool,
 }
 
@@ -179,19 +181,20 @@ pub async fn proteger(State(st): State<Arc<Estado>>, mut req: Request, next: Nex
     }
     // Rol y bloqueo: solo paginas (la API de los PCs se protege con su token)
     let mut admin = false;
+    let mut nombre = String::new();
     if !ruta.starts_with("/api/") && !identidad.is_empty() && !identidad.starts_with(TOKEN_DE_SERVICIO) {
         let (st2, quien) = (st.clone(), identidad.clone());
-        match con_db(&st, move |db| usuarios::ingreso(db, &st2.cfg.admins, &quien)).await {
-            Ok(p) if p.bloqueado && ruta != "/salir" && ruta != "/entrar" => {
+        match con_db(&st, move |db| -> rusqlite::Result<_> { Ok((usuarios::ingreso(db, &st2.cfg.admins, &quien)?, usuarios::nombre(db, &quien)?)) }).await {
+            Ok((p, _)) if p.bloqueado && ruta != "/salir" && ruta != "/entrar" => {
                 // HX-Refresh: una pagina que ya estaba abierta se recarga y muestra este aviso
                 let f = Falla(StatusCode::FORBIDDEN, "Tu acceso a este dashboard está bloqueado. Habla con un administrador.".into());
                 return ([("HX-Refresh", "true")], f).into_response();
             }
-            Ok(p) => admin = p.admin,
+            Ok((p, n)) => (admin, nombre) = (p.admin, n),
             Err(e) => return Falla::from(e).into_response(),
         }
     }
-    req.extensions_mut().insert(Identidad { quien: identidad, admin });
+    req.extensions_mut().insert(Identidad { quien: identidad, nombre, admin });
     next.run(req).await
 }
 

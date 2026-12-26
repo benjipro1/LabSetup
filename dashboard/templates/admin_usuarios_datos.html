@@ -4,13 +4,22 @@
 {% if let Some(x) = d.deshacer %}<form hx-post="/admin/usuarios/rol"><input type="hidden" name="correo" value="{{ x.0 }}"><input type="hidden" name="rol" value="{{ x.1 }}"><button type="submit">Deshacer</button></form>{% endif %}
 </div>
 {% endif %}
+<details class="caja agregar"{% if d.nueva.is_some() %} open{% endif %}>
+  <summary>Agregar persona</summary>
+  <form class="dos" hx-post="/admin/usuarios/agregar">
+    <p class="gris">Para dejar listo su nombre antes de que entre. Quienes ya entraron están en la lista.</p>
+    <label for="usuario-nombre">Nombre<input id="usuario-nombre" name="nombre" value="{% if let Some(n) = d.nueva %}{{ n.nombre }}{% endif %}" maxlength="60" autocomplete="off" placeholder="Ana Pérez" required></label>
+    <label for="usuario-correo">Correo con que entra<input id="usuario-correo" name="correo" type="email" value="{% if let Some(n) = d.nueva %}{{ n.correo }}{% endif %}" maxlength="200" autocomplete="off" placeholder="ana@ejemplo.cl" required></label>
+    <button type="submit" class="btn pri">Agregar</button>
+  </form>
+</details>
 <div class="caja fichas">
 <table>
-  <thead><tr><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Último ingreso</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
+  <thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Último ingreso</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
   <tbody>
   {% for x in d.usuarios %}
     <tr>
-      <th scope="row">{{ x.u.correo }}{% if x.tu %} <span class="tag">Tú</span>{% endif %}</th>
+      <th scope="row" class="ancho"><form hx-post="/admin/usuarios/nombre" hx-trigger="change, submit"><input type="hidden" name="correo" value="{{ x.u.correo }}"><input class="nom" id="nombre-{{ loop.index }}" name="nombre" value="{{ x.u.nombre }}" maxlength="60" autocomplete="off" placeholder="Escribe su nombre" aria-label="Nombre de {{ x.u.correo }}"></form><span class="gris chico">{{ x.u.correo }}{% if x.tu %} <span class="tag">Tú</span>{% endif %}</span></th>
       <td class="ancho"><form hx-post="/admin/usuarios/rol" hx-trigger="change"><input type="hidden" name="correo" value="{{ x.u.correo }}"><select class="sel" id="rol-{{ loop.index }}" name="rol" autocomplete="off" aria-label="Rol de {{ x.u.correo }}"{% if x.rol_fijo %} disabled{% endif %}><option value="operador"{% if !x.u.admin %} selected{% endif %}>Operador</option><option value="admin"{% if x.u.admin %} selected{% endif %}>Administrador</option></select></form>{% if x.u.fijo %}<span class="gris chico">Fijado en el servidor</span>{% endif %}</td>
       <td class="medio">{% if x.u.bloqueado %}<span class="tag g-error">Bloqueado</span>{% else %}<span class="tag g-ok">Activo</span>{% endif %}</td>
       <td class="medio gris" title="{{ x.ultimo_fecha }}">{{ x.ultimo }}</td>

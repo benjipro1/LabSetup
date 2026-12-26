@@ -34,13 +34,13 @@ namespace LabSetup
             return new Uri(u.GetLeftPart(UriPartial.Authority) + "/");
         }
 
-        /// <summary>La direccion que ya se conoce: la ultima usada, la que puso el dashboard al descargar el programa, la del Kit
-        /// base o la pagina desde donde se bajo.</summary>
+        /// <summary>La direccion que ya se conoce: la que puso el dashboard al descargar el programa (si cambia, basta bajarlo otra
+        /// vez), la ultima usada, la del Kit base o la pagina desde donde se bajo.</summary>
         public static string Sugerida(AreaTrabajo at, Ajustes a)
         {
-            if (!string.IsNullOrWhiteSpace(a.Dashboard)) return a.Dashboard;
             string exe = System.Windows.Forms.Application.ExecutablePath, incluida = DireccionIncluida(exe);
             if (incluida.Length > 0) return incluida;
+            if (!string.IsNullOrWhiteSpace(a.Dashboard)) return a.Dashboard;
             string kit = at.LeerSecretos().Dashboard.Url;
             if (!string.IsNullOrWhiteSpace(kit)) return kit;
             return PaginaDeDescarga(LeerMarcaDeDescarga(exe));

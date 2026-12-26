@@ -27,6 +27,8 @@ use crate::{con_db, Estado, VERSION};
 pub struct Comun {
     pub titulo: String,
     pub identidad: String,
+    /// Como se muestra la persona: su nombre o, si no tiene, su correo.
+    pub nombre: String,
     pub admin: bool,
     pub modo: String,
     pub version: &'static str,
@@ -45,6 +47,7 @@ pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static s
     Comun {
         titulo: st.cfg.titulo.clone(),
         identidad: id.as_ref().map(|i| i.0.quien.clone()).unwrap_or_default(),
+        nombre: id.as_ref().map(|i| if i.0.nombre.is_empty() { i.0.quien.clone() } else { i.0.nombre.clone() }).unwrap_or_default(),
         admin: id.as_ref().is_some_and(|i| i.0.admin),
         modo: st.cfg.modo(),
         version: VERSION,

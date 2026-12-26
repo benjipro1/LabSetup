@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace LabSetup.Ui
 {
     /// <summary>Quien configura. Es para operadores: un solo boton, "Iniciar sesion", con la cuenta del dashboard. La direccion
-    /// viene dentro del programa (Sesion.Sugerida) y solo se pide si no se sabe. Sin cuenta basta el nombre. Lo de cada sala
+    /// viene dentro del programa (Sesion.Sugerida): no se muestra, y solo se pide si no se sabe. Sin cuenta basta el nombre. Lo de cada sala
     /// se pregunta al crearla. Deja el perfil guardado y lo devuelve en Resultado.</summary>
     public class BienvenidaForm : Form
     {
@@ -15,8 +15,8 @@ namespace LabSetup.Ui
         readonly Contexto ctx;
         readonly TextBox direccion, nombre;
         readonly Button entrar, sinCuenta;
-        readonly Label destino = Estilo.Etiqueta("", null, Estilo.TextoSuave, 500), estado = Estilo.Etiqueta("", null, Estilo.TextoSuave, 500);
-        readonly LinkLabel otra = Enlace("Usar otra dirección"), verSinCuenta = Enlace("No tengo cuenta o no hay internet");
+        readonly Label destino = Estilo.Etiqueta("Se abrirá tu navegador para que entres.", null, Estilo.TextoSuave, 500), estado = Estilo.Etiqueta("", null, Estilo.TextoSuave, 500);
+        readonly LinkLabel verSinCuenta = Enlace("No tengo cuenta o no hay internet");
         readonly Control filaDireccion;
         readonly Panel tarjetaSinCuenta;
         CancellationTokenSource espera;
@@ -44,7 +44,7 @@ namespace LabSetup.Ui
             entrar = Estilo.Boton("Iniciar sesión", true, (s, e) => Entrar());
             entrar.Font = Estilo.Subtitulo; entrar.Padding = new Padding(22, 6, 22, 6); entrar.Margin = new Padding(0, 8, 0, 6);
             Estilo.FilaCompleta(g1, entrar);
-            Estilo.FilaCompleta(g1, destino); Estilo.FilaCompleta(g1, estado); Estilo.FilaCompleta(g1, otra);
+            Estilo.FilaCompleta(g1, destino); Estilo.FilaCompleta(g1, estado);
             col.Controls.Add(t1);
             col.Controls.Add(verSinCuenta);
 
@@ -57,10 +57,8 @@ namespace LabSetup.Ui
             col.Controls.Add(t2);
             Controls.Add(col);
 
-            filaDireccion.Visible = !seSabe; destino.Visible = seSabe; estado.Visible = otra.Visible = false;   // "otra" solo si falla
-            if (seSabe) destino.Text = "Se abrirá el navegador en " + Sesion.Direccion(conocida).Authority;
+            filaDireccion.Visible = !seSabe; destino.Visible = seSabe; estado.Visible = false;
             tarjetaSinCuenta.Visible = !seSabe; verSinCuenta.Visible = seSabe;
-            otra.LinkClicked += (s, e) => { filaDireccion.Visible = true; destino.Visible = otra.Visible = false; Ajustar(); direccion.Focus(); direccion.SelectAll(); };
             verSinCuenta.LinkClicked += (s, e) => { tarjetaSinCuenta.Visible = true; verSinCuenta.Visible = false; Ajustar(); nombre.Focus(); };
             // Enter usa el boton del campo donde se esta escribiendo
             direccion.Enter += (s, e) => AcceptButton = entrar; nombre.Enter += (s, e) => AcceptButton = sinCuenta;
@@ -90,7 +88,7 @@ namespace LabSetup.Ui
             Cuenta c = null; string problema = null;
             using (espera = new CancellationTokenSource())
             {
-                entrar.Text = "Cancelar"; direccion.Enabled = sinCuenta.Enabled = nombre.Enabled = verSinCuenta.Enabled = false; destino.Visible = otra.Visible = false;
+                entrar.Text = "Cancelar"; direccion.Enabled = sinCuenta.Enabled = nombre.Enabled = verSinCuenta.Enabled = false; destino.Visible = false;
                 Mostrar("Sigue en el navegador: entra con tu cuenta y pulsa \"Continuar en LabSetup\".", Estilo.Texto);
                 try { c = await Sesion.Iniciar(u, Sesion.AbrirNavegador, espera.Token); }
                 catch (OperationCanceledException) { problema = "No se inició sesión. Puedes intentarlo otra vez."; }
@@ -99,7 +97,7 @@ namespace LabSetup.Ui
             espera = null;
             if (IsDisposed || !Visible) return;
             entrar.Text = "Iniciar sesión"; direccion.Enabled = sinCuenta.Enabled = nombre.Enabled = verSinCuenta.Enabled = true; destino.Visible = conDestino;
-            if (c == null) { otra.Visible = !filaDireccion.Visible; Mostrar(problema, Estilo.Error); return; }
+            if (c == null) { Mostrar(problema, Estilo.Error); return; }
             ctx.Ajustes.Dashboard = u.ToString().TrimEnd('/');
             Terminar(() => Sesion.GuardarPerfil(ctx.At, c));
         }

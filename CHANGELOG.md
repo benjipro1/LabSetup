@@ -12,8 +12,9 @@ El motor no cambia: los pendrives preparados con la 1.4.1 siguen al día.
   entra como siempre (Cloudflare Access o usuario y contraseña) y el perfil queda listo con el nombre y el correo. Es
   un solo botón: no hay que escribir ninguna dirección si el programa se bajó desde el dashboard. Necesita un dashboard
   con esta versión.
-- **Dashboard:** página para confirmar el nombre al iniciar sesión en `LabSetup.exe`. Lo recuerda y lo anota en el
-  Historial.
+- **Dashboard, nombres:** en *Administración* → *Usuarios* se escribe el nombre de cada persona, también antes de que
+  entre. Reemplaza al correo en el dashboard y en el Historial, y es el que recibe `LabSetup.exe`.
+- **Dashboard:** página para confirmar el inicio de sesión de `LabSetup.exe`. Queda anotado en el Historial.
 
 ### Cambiado
 - **Dashboard, *Descargar configurador*:** ahora lo entrega el propio dashboard, con su dirección incluida, así que los PCs

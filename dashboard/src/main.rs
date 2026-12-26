@@ -83,6 +83,8 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin", get(admin::inicio))
         .route("/admin/usuarios", get(admin::usuarios))
         .route("/admin/usuarios/rol", post(admin::cambiar_rol))
+        .route("/admin/usuarios/nombre", post(admin::cambiar_nombre))
+        .route("/admin/usuarios/agregar", post(admin::agregar_usuario))
         .route("/admin/usuarios/bloqueo", post(admin::cambiar_bloqueo))
         .route("/admin/equipos", get(admin_equipos::pagina))
         .route("/admin/equipos/ocultar", post(admin_equipos::ocultar))

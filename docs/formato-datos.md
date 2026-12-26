@@ -82,7 +82,8 @@ usa la última dirección, la del Kit base o la página de descarga que anota Wi
 
 1. El programa espera en `127.0.0.1:<puerto>` y abre el navegador en
    `{dashboard}/conectar?puerto=<puerto>&estado=<32 caracteres al azar>`.
-2. El dashboard ya sabe quién es (Cloudflare Access o usuario y contraseña). La persona confirma su nombre.
+2. El dashboard ya sabe quién es (Cloudflare Access o usuario y contraseña). La persona
+   confirma (y escribe su nombre si el dashboard no lo tiene).
 3. El navegador vuelve a `http://127.0.0.1:<puerto>/cuenta?estado=…&nombre=…&correo=…`. El programa solo acepta el
    `estado` que inventó. `correo` va vacío si el dashboard no distingue personas.
 4. El programa guarda el perfil y manda al navegador a `{dashboard}/conectar/listo`.

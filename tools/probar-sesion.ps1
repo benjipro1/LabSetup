@@ -77,11 +77,13 @@ try {
     $t.contacto = 'anexo 1234'; $t.predeterminados.nomenclatura.sede = 'SE'
     [IO.File]::WriteAllText($archivo, ($t | ConvertTo-Json -Depth 8))
     $p = Iniciar-Programa $datos
-    if ($Dashboard) { Revisar "el dashboard recuerda el nombre" ((Pedir $p.Url).Texto -match "value=`"$nombre`"") }
+    if ($Dashboard) { Revisar "el dashboard recuerda el nombre" ((Pedir $p.Url).Texto -match "Hola, $nombre") }
+    # Con el dashboard manda el nombre que ya tiene: ahi solo lo cambia un administrador
+    $nuevo = if ($Dashboard) { $nombre } else { 'Ana P. Soto' }
     [void](Volver-Al-Programa $p 'Ana P. Soto'); [void]$script:Proceso.WaitForExit(10000)
     $perfiles = @(Get-ChildItem "$datos\perfiles" -Filter *.json)
     $t = [IO.File]::ReadAllText($perfiles[0].FullName) | ConvertFrom-Json
-    Revisar "es el mismo perfil: conserva sus valores y su contacto" ($perfiles.Count -eq 1 -and $t.nombre -eq 'Ana P. Soto' -and $t.contacto -eq 'anexo 1234' -and $t.predeterminados.nomenclatura.sede -eq 'SE')
+    Revisar "es el mismo perfil: conserva sus valores y su contacto" ($perfiles.Count -eq 1 -and $t.nombre -eq $nuevo -and $t.contacto -eq 'anexo 1234' -and $t.predeterminados.nomenclatura.sede -eq 'SE')
 
     Write-Host "`n== Programa bajado desde el dashboard (trae la direccion) =="
     $bajado = "$Dest\LabSetup.exe"

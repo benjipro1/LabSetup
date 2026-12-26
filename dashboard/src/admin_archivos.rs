@@ -133,7 +133,7 @@ async fn datos(st: &Arc<Estado>, f: Filtro) -> Result<Datos, Falla> {
         respaldo: match ultimo {
             None => "Todavía no se ha descargado ninguno.".into(),
             Some(a) if a.quien.is_empty() => format!("El último, {}.", vista::hace(&a.cuando)),
-            Some(a) => format!("El último, {}, por {}.", vista::hace(&a.cuando), a.quien),
+            Some(a) => format!("El último, {}, por {}.", vista::hace(&a.cuando), a.nombre),
         },
         mensaje: String::new(),
         mal: false,

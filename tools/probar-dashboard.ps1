@@ -272,10 +272,18 @@ try {
     $ped = 'puerto=50123&estado=0123456789abcdef0123456789abcdef'
     $r = Pedir POST '/conectar' "$ped&nombre=Ana+Soto" $form -cab $ana
     Revisar "iniciar sesion en LabSetup.exe: vuelve a este PC con nombre y correo" ($r.Codigo -eq 303 -and $r.Lugar -match '^http://127\.0\.0\.1:50123/cuenta\?estado=0123456789abcdef0123456789abcdef&nombre=Ana\+Soto&correo=ana(%40|@)ejemplo\.local$')
-    Revisar "iniciar sesion: recuerda el nombre y queda en el historial" ((Pedir GET "/conectar?$ped" -cab $ana).Texto -match 'value="Ana Soto"' -and (Pedir GET '/admin/historial' -cab $jefe).Texto -match 'LabSetup\.exe como Ana Soto')
+    Revisar "iniciar sesion: recuerda el nombre y queda en el historial" ((Pedir GET "/conectar?$ped" -cab $ana).Texto -match 'Hola, Ana Soto' -and (Pedir GET '/admin/historial' -cab $jefe).Texto -match 'LabSetup\.exe como Ana Soto')
     $malos = @((Pedir GET '/conectar' -cab $ana).Codigo, (Pedir GET '/conectar?puerto=80&estado=0123456789abcdef0123456789abcdef' -cab $ana).Codigo, (Pedir POST '/conectar' "$ped&nombre=Ana" $form -cab ($ana + @{ 'Sec-Fetch-Site' = 'cross-site' })).Codigo)
     Revisar "iniciar sesion: solo si lo pide el programa y desde esta pagina" (@($malos | Where-Object { $_ -ne 400 }).Count -eq 0)
-    Revisar "iniciar sesion: sin nombre no sigue" ((Pedir POST '/conectar' "$ped&nombre=+" $form -cab $ana).Codigo -eq 422)
+    Revisar "iniciar sesion: sin nombre no sigue" ((Pedir POST '/conectar' "$ped&nombre=+" $form -cab (& $como 'cora@ejemplo.local')).Codigo -eq 422)
+    Revisar "el nombre reemplaza al correo arriba a la derecha" ((Pedir GET '/' -cab $ana).Texto -match 'title="ana@ejemplo\.local">Ana Soto<')
+    $r = Pedir POST '/admin/usuarios/nombre' 'correo=ana%40ejemplo.local&nombre=Ana+Rojas' $form -cab $jefeHx
+    $r2 = Pedir POST '/conectar' "$ped&nombre=Otro+Nombre" $form -cab $ana
+    Revisar "nombre: lo pone el administrador y es el que llega a LabSetup.exe" ($r.Texto -match 'aparece como Ana Rojas' -and $r2.Lugar -match 'nombre=Ana\+Rojas&')
+    $r = Pedir POST '/admin/usuarios/agregar' 'correo=Beto%40ejemplo.local&nombre=Beto+Soto' $form -cab $jefeHx
+    Revisar "agregar persona: queda con su nombre antes de entrar" ($r.Texto -match 'value="Beto Soto"' -and (Pedir GET '/' -cab (& $como 'beto@ejemplo.local')).Texto -match '>Beto Soto<')
+    Revisar "agregar persona: repetida o con mal correo no" ((Pedir POST '/admin/usuarios/agregar' 'correo=beto%40ejemplo.local&nombre=X' $form -cab $jefeHx).Texto -match 'ya est' -and (Pedir POST '/admin/usuarios/agregar' 'correo=beto&nombre=X' $form -cab $jefeHx).Texto -match 'correo completo')
+    Revisar "nombres: un operador no los cambia" ((Pedir POST '/admin/usuarios/nombre' 'correo=ana%40ejemplo.local&nombre=X' $form -cab $anaHx).Codigo -eq 403 -and (Pedir POST '/admin/usuarios/agregar' 'correo=x%40ejemplo.local&nombre=X' $form -cab $anaHx).Codigo -eq 403)
     Revisar "un token de servicio no entra al panel" ((Pedir GET '/admin/usuarios' -cab (& $como '')).Codigo -eq 403)
     $r = Pedir GET '/admin/usuarios' -cab $jefe
     Revisar "administrador fijo: ve los usuarios" ($r.Codigo -eq 200 -and $r.Texto -match 'ana@ejemplo.local' -and $r.Texto -match 'Fijado en el servidor')
