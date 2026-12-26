@@ -1,3 +1,4 @@
+{% if let Some(y) = d.yo %}<span class="gris quien" id="yo" title="{{ y.0 }}" hx-swap-oob="true">{{ y.1 }}</span>{% endif %}
 <div id="usuarios" class="pila" hx-target="this" hx-swap="outerHTML">
 {% if !d.mensaje.is_empty() %}
 <div class="av{% if d.mal %} mal{% endif %}" role="status"><span>{{ d.mensaje }}</span>

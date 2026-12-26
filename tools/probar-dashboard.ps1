@@ -281,6 +281,8 @@ try {
     $r2 = Pedir POST '/conectar' "$ped&nombre=Otro+Nombre" $form -cab $ana
     Revisar "nombre: lo pone el administrador y es el que llega a LabSetup.exe" ($r.Texto -match 'aparece como Ana Rojas' -and $r2.Lugar -match 'nombre=Ana\+Rojas&')
     $r = Pedir POST '/admin/usuarios/agregar' 'correo=Beto%40ejemplo.local&nombre=Beto+Soto' $form -cab $jefeHx
+    $r = Pedir POST '/admin/usuarios/nombre' 'correo=jefe%40ejemplo.local&nombre=Jefa+Soto' $form -cab $jefeHx
+    Revisar "nombre propio: tambien cambia arriba a la derecha" ($r.Texto -match 'id="yo"[^>]*hx-swap-oob="true">Jefa Soto<')
     Revisar "agregar persona: queda con su nombre antes de entrar" ($r.Texto -match 'value="Beto Soto"' -and (Pedir GET '/' -cab (& $como 'beto@ejemplo.local')).Texto -match '>Beto Soto<')
     Revisar "agregar persona: repetida o con mal correo no" ((Pedir POST '/admin/usuarios/agregar' 'correo=beto%40ejemplo.local&nombre=X' $form -cab $jefeHx).Texto -match 'ya est' -and (Pedir POST '/admin/usuarios/agregar' 'correo=beto&nombre=X' $form -cab $jefeHx).Texto -match 'correo completo')
     Revisar "nombres: un operador no los cambia" ((Pedir POST '/admin/usuarios/nombre' 'correo=ana%40ejemplo.local&nombre=X' $form -cab $anaHx).Codigo -eq 403 -and (Pedir POST '/admin/usuarios/agregar' 'correo=x%40ejemplo.local&nombre=X' $form -cab $anaHx).Codigo -eq 403)

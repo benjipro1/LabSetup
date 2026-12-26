@@ -54,6 +54,8 @@ struct DatosUsuarios {
     deshacer: Option<(String, &'static str)>,
     /// Lo escrito en "Agregar persona", para no perderlo si hay un error.
     nueva: Option<CambioNombre>,
+    /// Correo y nombre propios si acaba de cambiarlos: actualiza tambien el de arriba a la derecha.
+    yo: Option<(String, String)>,
 }
 
 #[derive(Template)]
@@ -83,7 +85,7 @@ async fn datos_usuarios(st: &Arc<Estado>, quien: &str) -> Result<DatosUsuarios, 
             u: u.clone(),
         })
         .collect();
-    Ok(DatosUsuarios { usuarios: vistas, mensaje: String::new(), mal: false, deshacer: None, nueva: None })
+    Ok(DatosUsuarios { usuarios: vistas, mensaje: String::new(), mal: false, deshacer: None, nueva: None, yo: None })
 }
 
 pub async fn usuarios(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>) -> Pagina {
@@ -107,8 +109,12 @@ pub struct CambioNombre {
 
 pub async fn cambiar_nombre(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Form(f): Form<CambioNombre>) -> Pagina {
     let quien = id.quien.clone();
+    let mio = usuarios::normalizar(&f.correo) == usuarios::normalizar(&quien);
     let r = con_db(&st, move |db| usuarios::nombrar(db, &quien, &f.correo, &f.nombre)).await?;
     let mut d = datos_usuarios(&st, &id.quien).await?;
+    if r.is_ok() && mio {
+        d.yo = d.usuarios.iter().find(|u| u.tu).map(|u| (u.u.correo.clone(), u.u.nombre.clone()));
+    }
     (d.mal, d.mensaje) = (r.is_err(), r.unwrap_or_else(|e| e));
     Ok(Html(UsuariosDatos { d }.render()?))
 }
