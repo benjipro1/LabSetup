@@ -26,6 +26,13 @@
     var enCarpeta = function (c) { return v.filter(function (x) { return x.r.indexOf(c) === 0; }); };
     var peso = function (l) { return S.tamano(l.reduce(function (s, x) { return s + x.f.size; }, 0)); };
     var leer = async function (x, que) { try { return await json(x.f); } catch (e) { throw new Error('No se puede leer ' + que + ': el archivo está dañado.'); } };
+    // Un pendrive escrito directo trae los .ini en un .zip hasta que el motor lo abre: sin ellos faltarian archivos
+    var zip = uno('config/aparte.zip'), puestos = uno('config/aparte.txt');
+    if (zip) {
+      var h = new window.Sha256PorPartes();
+      h.sumar(new Uint8Array(await zip.f.arrayBuffer()));
+      if (!puestos || (await puestos.f.text()).split(/\r?\n/)[0].toLowerCase() !== h.terminar()) throw new Error('A ese pendrive le falta un paso: abre COMPROBAR.bat en él y elige la carpeta de nuevo.');
+    }
     cosas = [];
     var sec = uno('config/secretos.json'), nom = uno('config/nomenclatura.json');
     if (sec) {

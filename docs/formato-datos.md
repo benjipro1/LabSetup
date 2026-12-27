@@ -16,6 +16,9 @@ Ejemplos completos y ficticios en [`ejemplos/LabSetup/`](../ejemplos/LabSetup/).
     tecnico.json               dueño del pendrive (quien lo preparó)
     secretos.json              claves: redes, cuentas, Office, licencia de NetSupport, dashboard
     contenido.json             solo si se escribió directo: qué copió el navegador, para no repetirlo. El motor no lo usa
+    aparte.zip                 solo si se escribió directo: los archivos que el navegador no deja escribir (.ini, .cfg, .dll...),
+                               con su ruta desde LabSetup\. El motor los pone en su lugar al abrirse
+    aparte.txt                 lo escribe el motor: SHA-256 del aparte.zip que ya puso, y sus rutas
   programas\
     autologon\Autologon64.exe  herramienta del módulo Autologon
     netsupport\                módulo NetSupport: Setup.exe, CKSINI.exe, plantilla-client32u.ini, plantilla-client32.ini

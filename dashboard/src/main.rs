@@ -150,6 +150,7 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/configurar/pendrive/calcular", post(preparar::calcular))
         .route("/configurar/pendrive/preparar", post(preparar::preparar))
         .route("/configurar/pendrive/{id}/zip", get(preparar::zip))
+        .route("/configurar/pendrive/{id}/aparte", post(preparar::aparte))
         .route("/configurar/pendrive/{id}/{archivo}", get(preparar::archivo))
         .route_layer(middleware::from_fn(configurar::con_cuenta));
     // Subir archivos del pendrive: el permiso depende de a que carpeta van (ver subidas.rs)

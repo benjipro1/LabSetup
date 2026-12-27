@@ -170,6 +170,32 @@ $l = [IO.File]::ReadAllLines("$nss\plantilla-client32.ini"); $l[0] = '0x12345678
 $script:Errores = 0; $g = Generar-IniNetSupport $s1
 Revisar "client32.ini no calza: sigue solo con client32u.ini" ($g.Count -eq 1 -and $g['client32u.ini'] -and $script:Errores -eq 0)
 
+Write-Host "`n== Archivos que el navegador no puede escribir (config\aparte.zip) =="
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+function Nuevo-Aparte($archivos) {
+    Remove-Item "$p\config\aparte.zip" -Force -ErrorAction SilentlyContinue
+    $z = [IO.Compression.ZipFile]::Open("$p\config\aparte.zip", 'Create')
+    foreach ($k in $archivos.Keys) { $w = New-Object IO.StreamWriter ($z.CreateEntry($k).Open()); $w.Write($archivos[$k]); $w.Dispose() }
+    $z.Dispose()
+}
+$pa = "$p\programas\visor-aparte"
+Nuevo-Aparte ([ordered]@{ 'programas/visor-aparte/uno.ini' = 'uno'; 'programas/visor-aparte/sub/dos.dll' = 'dos' })
+Completar-Pendrive $p
+Revisar "pone cada archivo en su lugar" ([IO.File]::ReadAllText("$pa\uno.ini") -eq 'uno' -and [IO.File]::ReadAllText("$pa\sub\dos.dll") -eq 'dos')
+$hora = (Get-Item "$pa\uno.ini").LastWriteTimeUtc.AddDays(-1); (Get-Item "$pa\uno.ini").LastWriteTimeUtc = $hora
+Remove-Item "$pa\sub" -Recurse -Force
+Completar-Pendrive $p
+Revisar "la segunda vez solo repone lo que falta" ((Get-Item "$pa\uno.ini").LastWriteTimeUtc -eq $hora -and (Test-Path "$pa\sub\dos.dll"))
+Nuevo-Aparte @{ 'programas/visor-aparte/uno.ini' = 'UNO' }
+Completar-Pendrive $p
+Revisar "con otro .zip: actualiza y quita lo que ya no va" ([IO.File]::ReadAllText("$pa\uno.ini") -ceq 'UNO' -and -not (Test-Path "$pa\sub\dos.dll"))
+Nuevo-Aparte @{ '../fuera.ini' = 'x' }
+$err = $null; try { Completar-Pendrive $p } catch { $err = $_.Exception.Message }
+Revisar "no escribe fuera de LabSetup" ($err -match 'no corresponde' -and -not (Test-Path (Join-Path (Split-Path $p -Parent) 'fuera.ini')))
+Remove-Item "$p\config\aparte.*" -Force
+Completar-Pendrive $p
+Revisar "sin aparte.zip no hace nada" (-not (Test-Path "$p\config\aparte.txt"))
+
 Write-Host "`nRESULTADO: $(if ($script:Fallos) { "$script:Fallos prueba(s) FALLARON" } else { 'todas las pruebas pasaron' })" -ForegroundColor $(if ($script:Fallos) { 'Red' } else { 'Green' })
 
 

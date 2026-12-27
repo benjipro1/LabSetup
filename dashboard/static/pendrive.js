@@ -1,9 +1,11 @@
 // Configurar > Pendrive: elegir salas y llevarlas, en un .zip o escribiendo directo en el pendrive (Chrome y Edge).
 // Al escribir directo se copia solo lo que cambio, se vuelve a leer cada archivo para comprobarlo y no se toca logs\.
+// Chrome y Edge no dejan que una pagina escriba algunos tipos (.ini, .cfg, .dll, .lnk...), ni los muestran al listar: esos
+// van juntos en config/aparte.zip y el motor los pone en su lugar al abrir INICIAR.bat (Completar-Pendrive).
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var CARPETA = 'LabSetup', INDICE = 'config/contenido.json';
+  var CARPETA = 'LabSetup', INDICE = 'config/contenido.json', APARTE = 'config/aparte.zip', PUESTOS = 'config/aparte.txt';
   /** Lo unico que se limpia: lo demas del pendrive (y los registros) no se toca. */
   var PROPIAS = ['config', 'motor', 'programas', 'salas'];
   var tamano = window.Subidas.tamano;
@@ -28,6 +30,14 @@
   async function abrir(raiz, ruta) {
     try { return await (await (await carpetaDe(raiz, ruta)).getFileHandle(hoja(ruta))).getFile(); } catch (e) { if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') return null; throw e; }
   }
+  /** El navegador no deja usar ese nombre: lo dice con un TypeError, exista o no el archivo. */
+  async function rechaza(raiz, ruta) {
+    var partes = ruta.split('/');
+    for (var i = 0; i < partes.length; i++) {
+      try { await raiz.getFileHandle(partes[i]); } catch (e) { if (e.name === 'TypeError') return true; }
+    }
+    return false;
+  }
   async function sha(archivo, sigue) {
     var h = new window.Sha256PorPartes(), MB = 1048576;
     for (var i = 0; i < archivo.size; i += MB) { sigue(); h.sumar(new Uint8Array(await archivo.slice(i, i + MB).arrayBuffer())); }
@@ -41,12 +51,14 @@
     }
     return v;
   }
+  /** Borra las carpetas sin nada a la vista. Si queda algo que el navegador no muestra (un .ini), se va con ella: era de
+      LabSetup y, si todavia hace falta, el motor lo pone de nuevo. */
   async function limpiarVacias(d, arriba) {
     var quedan = 0, hijas = [];
     for await (var e of d.values()) { quedan++; if (e.kind === 'directory') hijas.push(e); }
     for (var i = 0; i < hijas.length; i++) {
       if (arriba && PROPIAS.indexOf(hijas[i].name) < 0) continue;
-      if (await limpiarVacias(hijas[i]) && !arriba) { await d.removeEntry(hijas[i].name); quedan--; }
+      if (await limpiarVacias(hijas[i]) && !arriba) { await d.removeEntry(hijas[i].name, { recursive: true }); quedan--; }
     }
     return quedan === 0;
   }
@@ -81,6 +93,9 @@
     var rutas = {};
     plan.archivos.forEach(function (a) { rutas[a.ruta.toLowerCase()] = true; });
     rutas[INDICE] = true;
+    var aparte = [];
+    for (var k = 0; k < plan.archivos.length; k++) if (await rechaza(base, plan.archivos[k].ruta)) aparte.push(k);
+    if (aparte.length) rutas[APARTE] = rutas[PUESTOS] = true;
     var hay = await listar(base, '', []);
     for (var i = 0; i < hay.length; i++) {
       if (rutas[hay[i].toLowerCase()]) continue;
@@ -93,17 +108,40 @@
       await w.write(JSON.stringify(nuevo));
       await w.close();
     };
+    /** Los que el navegador no deja escribir, juntos en un .zip. */
+    var alAparte = async function () {
+      var suyos = aparte.map(function (n) { return plan.archivos[n]; }), pesan = suyos.reduce(function (s, a) { return s + a.bytes; }, 0);
+      var de = suyos.map(function (a) { return a.ruta + ' ' + a.sha256; }).join('\n'), i0 = indice[APARTE];
+      avance(va, plan.bytes, 'Copiando los últimos archivos');
+      try {
+        var x = await abrir(base, APARTE);
+        if (x && i0 && i0.de === de && await sha(x, sigue) === i0.sha256) {
+          r.iguales += suyos.length;
+          nuevo[APARTE] = i0;
+          return;
+        }
+        var suma = await copiar(base, APARTE, '/configurar/pendrive/' + plan.id + '/aparte', null, function (b) { avance(va + Math.min(b, pesan), plan.bytes, 'Copiando los últimos archivos'); }, sigue, aparte);
+        x = await abrir(base, APARTE);
+        if (!x || await sha(x, sigue) !== suma) throw new Error('Quedó distinto después de copiarlo: el pendrive puede estar dañado.');
+        r.copiados += suyos.length;
+        nuevo[APARTE] = { sha256: suma, de: de };
+      } catch (e) {
+        if (e instanceof Cancelado) throw e;
+        throw e.dicho ? e : new Error(explicar(e, APARTE));
+      }
+    };
     try {
       for (var n = 0; n < plan.archivos.length; n++) {
         var a = plan.archivos[n], antes = va;
         sigue();
+        if (aparte.indexOf(n) >= 0) continue;
         avance(va, plan.bytes, 'Revisando ' + hoja(a.ruta));
         try {
           var x = await abrir(base, a.ruta), i0 = indice[a.ruta];
           if (x && x.size === a.bytes && (i0 && i0.sha256 === a.sha256 && i0.fecha === x.lastModified || await sha(x, sigue) === a.sha256)) {
             r.iguales++;
           } else {
-            await copiar(base, plan.id, n, a, function (b) { avance(antes + b, plan.bytes, 'Copiando ' + hoja(a.ruta)); }, sigue);
+            await copiar(base, a.ruta, '/configurar/pendrive/' + plan.id + '/' + n, a.bytes, function (b) { avance(antes + b, plan.bytes, 'Copiando ' + hoja(a.ruta)); }, sigue);
             avance(antes + a.bytes, plan.bytes, 'Comprobando ' + hoja(a.ruta));
             x = await abrir(base, a.ruta);
             if (!x || await sha(x, sigue) !== a.sha256) throw new Error('Quedó distinto después de copiarlo: el pendrive puede estar dañado.');
@@ -116,6 +154,7 @@
         }
         va = antes + a.bytes;
       }
+      if (aparte.length) await alAparte();
     } finally {
       try { await guardarIndice(); } catch (e) { /* solo sirve para ir mas rapido la proxima vez */ }
     }
@@ -124,14 +163,23 @@
   }
   var esperar = function (s) { return new Promise(function (b) { setTimeout(b, s * 1000); }); };
   function dicho(m) { var e = new Error(m); e.dicho = true; return e; }
-  /** Baja un archivo y lo escribe. Si se corta internet, lo intenta de nuevo. */
-  async function copiar(base, id, n, a, van, sigue) {
-    var dir = await carpetaDe(base, a.ruta, true), h = await dir.getFileHandle(hoja(a.ruta), { create: true });
+  /** Segundos sin recibir nada para darla por cortada: a veces la conexion queda muda y no avisa. */
+  var MUDA = 30;
+  /** Baja `url` y lo escribe en `ruta`. Si se corta internet, lo intenta de nuevo. bytes: null = no se sabe cuanto pesa.
+      cuales: si viene, se piden esas piezas juntas. Devuelve el SHA-256 de lo que bajo. */
+  async function copiar(base, ruta, url, bytes, van, sigue, cuales) {
+    var dir = await carpetaDe(base, ruta, true), h = await dir.getFileHandle(hoja(ruta), { create: true });
+    var llego, opciones = cuales && { method: 'POST', headers: { 'HX-Request': 'true', 'Content-Type': 'application/json' }, body: JSON.stringify(cuales) };
     for (var intento = 1; ; intento++) {
-      var w = await h.createWritable(), corte = null;
+      var w = await h.createWritable(), corte = null, suma = new window.Sha256PorPartes(), freno = new AbortController();
+      llego = Date.now();
+      // Tambien suelta la espera si se cancela
+      var vigia = setInterval(function (freno) {
+        try { sigue(); if (Date.now() - llego > MUDA * 1000) freno.abort(); } catch (e) { freno.abort(); }
+      }, 500, freno);
       try {
         var r = null;
-        try { r = await fetch('/configurar/pendrive/' + id + '/' + n); } catch (e) { corte = e; }
+        try { r = await fetch(url, Object.assign({ signal: freno.signal }, opciones)); } catch (e) { corte = e; }
         if (r && r.status === 404) throw dicho('La preparación venció. Prepáralo de nuevo: sigue con lo que falte.');
         if (r && (r.redirected || !r.ok)) corte = r;
         if (r && !corte) {
@@ -141,18 +189,21 @@
             var p;
             try { p = await lector.read(); } catch (e) { corte = e; break; }
             if (p.done) break;
+            llego = Infinity; // un pendrive lento no es una conexion cortada
             await w.write(p.value);
+            llego = Date.now();
+            if (bytes === null) suma.sumar(p.value);
             total += p.value.length;
             van(total);
           }
-          if (!corte && total !== a.bytes) corte = true;
+          if (!corte && bytes !== null && total !== bytes) corte = true;
         }
-        if (!corte) { await w.close(); return; }
+        if (!corte) { await w.close(); return suma.terminar(); }
         await w.abort();
       } catch (e) {
         try { await w.abort(); } catch (x) { /* ya estaba cerrado */ }
         throw e;
-      }
+      } finally { clearInterval(vigia); }
       if (intento === 6) throw dicho('Se cortó la conexión con el dashboard. Prepáralo de nuevo: sigue con lo que falte.');
       sigue();
       await esperar(Math.pow(2, intento));

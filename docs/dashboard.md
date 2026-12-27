@@ -240,7 +240,9 @@ En **Configurar** → **Pendrive** se eligen las salas. Una sala a la que le fal
 
 - **Escribir en el pendrive** (Chrome o Edge, en Windows o Mac, con el dashboard en `https`): se elige la raíz del pendrive
   y el navegador copia solo lo que cambió. Después vuelve a leer cada archivo para comprobarlo. Quita las salas y los
-  programas que ya no van; los registros (`logs`) y lo demás del pendrive no se tocan.
+  programas que ya no van; los registros (`logs`) y lo demás del pendrive no se tocan. Chrome y Edge no dejan que una página
+  escriba algunos tipos de archivo (`.ini`, `.cfg`, `.dll`, accesos directos): esos quedan juntos en `config\aparte.zip` e
+  `INICIAR.bat` o `COMPROBAR.bat` los ponen en su lugar la primera vez, sin que haya que hacer nada.
 - **Descargar .zip** (cualquier equipo): se descomprime en la raíz del pendrive y queda la carpeta `LabSetup`. Baja todo cada
   vez. Desde un celular depende de cada equipo si se puede descomprimir en un pendrive.
 - Lleva el motor de la misma versión del dashboard, y **solo los programas y las claves de esas salas**. La dirección y el

@@ -573,6 +573,12 @@ try {
     $z = & $leerZip $r.Bytes
     $mal = foreach ($a in $p.archivos) { $e = $z.GetEntry("LabSetup/$($a.ruta)"); if (-not $e) { $a.ruta; continue }; $ms = New-Object IO.MemoryStream; $s = $e.Open(); $s.CopyTo($ms); $s.Dispose(); if ((Sha256 $ms.ToArray()) -ne $a.sha256) { $a.ruta } }
     Revisar "el .zip trae cada archivo igual, y nada mas" ($r.Codigo -eq 200 -and -not $mal -and $z.Entries.Count -eq $rutas.Count)
+    # Lo que Chrome no deja escribir directo se pide junto
+    $ns = @(0..($rutas.Count - 1) | Where-Object { $rutas[$_] -like '*.ini' })
+    $r2 = Pedir POST "/configurar/pendrive/$($p.id)/aparte" "[$($ns -join ',')]" -cab $anaHx
+    $z2 = & $leerZip $r2.Bytes
+    Revisar "los .ini, juntos en un .zip y con su ruta" ($r2.Codigo -eq 200 -and $ns.Count -eq 3 -and (@($z2.Entries | ForEach-Object { $_.FullName } | Sort-Object) -join ' ') -eq (@($ns | ForEach-Object { $rutas[$_] } | Sort-Object) -join ' '))
+    Revisar "ese .zip: solo quien lo preparo, y solo archivos que existen" ((Pedir POST "/configurar/pendrive/$($p.id)/aparte" '[0]' -cab $jefeHx).Codigo -eq 404 -and (Pedir POST "/configurar/pendrive/$($p.id)/aparte" '[99999]' -cab $anaHx).Codigo -eq 404 -and (Pedir POST "/configurar/pendrive/$($p.id)/aparte" '[]' -cab $anaHx).Codigo -eq 404)
     if ($GuardarZip) { [IO.File]::WriteAllBytes($GuardarZip, $r.Bytes) }
     $n = [array]::IndexOf($rutas, 'config/secretos.json')
     $claves = (Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto

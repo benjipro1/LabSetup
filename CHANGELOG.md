@@ -7,7 +7,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Agregado
 - **Dashboard, preparar pendrives:** en *Configurar* → *Pendrive* se eligen las salas y se escribe directo en el pendrive desde
-  Chrome o Edge (copia solo lo que cambió y comprueba cada archivo) o se baja un `.zip` desde cualquier equipo. Lleva solo
+  Chrome o Edge (copia solo lo que cambió y comprueba cada archivo; los tipos que el navegador no deja escribir van en un
+  `.zip` pequeño que el motor abre solo) o se baja un `.zip` desde cualquier equipo. Lleva solo
   los programas y las claves de esas salas, y cada preparación queda en el Historial.
 - **Dashboard, importar:** trae las salas, los programas y las claves de un pendrive ya preparado o de `LabSetup-datos`.
 - **Dashboard, salas:** en *Configurar* → *Salas* se crean y editan con un asistente de cinco pasos, también desde el celular,

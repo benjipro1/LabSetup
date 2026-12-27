@@ -100,7 +100,9 @@ trabajo real.
 - Preparar pendrives: `pendrive.rs` (qué lleva y el `.zip`; el motor va dentro del binario con `include_dir`), `preparar.rs`
   (rutas) y `static/pendrive.js` (escritura directa). Lo preparado vive en memoria, con las claves descifradas, y solo lo baja
   quien lo pidió. `importar.rs` + `static/importar.js` traen una carpeta; los datos pasan por las mismas validaciones.
-  - Para probar `pendrive.js` sin un pendrive: `Pendrive.escribir` acepta una carpeta de `navigator.storage.getDirectory()`.
+  - Para probar `pendrive.js` sin un pendrive: `Pendrive.escribir` acepta una carpeta de `navigator.storage.getDirectory()`. Ojo: ahí el
+    navegador no aplica su lista de tipos prohibidos (`.ini`, `.cfg`, `.dll`, `.manifest`, `.scf`, `.lnk`, `.url`), que en un
+    pendrive real rechaza con TypeError y ni siquiera lista. Esos van en `config/aparte.zip` (`Completar-Pendrive` en el motor).
 - Alertas (`src/equipos.rs`): comparan la serie y el nombre del reporte más reciente de cada uno. `Get-Serie` del
   motor pone el nombre del equipo si la BIOS no trae serie: esas y las de relleno se ignoran. Las salas y lo
   exportado usan `db.visibles()` (sin los ocultos y solo la ronda actual); `db.sin_ocultos()` suma las rondas

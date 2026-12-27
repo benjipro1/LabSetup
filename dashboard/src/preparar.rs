@@ -1,5 +1,8 @@
 //! Configurar > Pendrive: elegir las salas, preparar y bajar (.zip, o archivo por archivo para escribirlo directo).
+//! Al escribir directo, los archivos que el navegador no deja escribir a una pagina (.ini, .dll...) van en un .zip
+//! aparte dentro del pendrive, y el motor los pone en su lugar (Completar-Pendrive).
 
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::sync::Arc;
 
@@ -141,7 +144,18 @@ pub async fn zip(State(st): State<Arc<Estado>>, Extension(id): Extension<Identid
     let c = cifrador(&st).map_err(|r| Falla(r.0, r.1))?;
     let nombre = format!("LabSetup-{}.zip", chrono::Local::now().format("%Y%m%d-%H%M"));
     let cab = vec![(header::CONTENT_TYPE, "application/zip".into()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{nombre}\""))];
-    Ok(bajar(cab, "zip", move |canal| pendrive::comprimir(&p.piezas, &c, canal)))
+    Ok(bajar(cab, "zip", move |canal| pendrive::comprimir(&p.piezas, pendrive::CARPETA, &c, canal)))
+}
+
+/// Solo esas piezas, en un .zip sin la carpeta LabSetup.
+pub async fn aparte(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Path(cual): Path<String>, Json(cuales): Json<BTreeSet<usize>>) -> Result<Response, Falla> {
+    let p = preparado(&st, &id, &cual)?;
+    let c = cifrador(&st).map_err(|r| Falla(r.0, r.1))?;
+    if cuales.is_empty() || cuales.iter().any(|n| *n >= p.piezas.len()) {
+        return Err(Falla(StatusCode::NOT_FOUND, "Ese archivo no existe.".into()));
+    }
+    let cab = vec![(header::CONTENT_TYPE, "application/zip".into())];
+    Ok(bajar(cab, "aparte", move |canal| pendrive::comprimir(cuales.iter().map(|n| &p.piezas[*n]), "", &c, canal)))
 }
 
 pub async fn archivo(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Path((cual, n)): Path<(String, usize)>) -> Result<Response, Falla> {

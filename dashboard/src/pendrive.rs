@@ -22,7 +22,7 @@ use crate::reporte::sha256_hex;
 /// El motor que se escribe en los pendrives: el de esta misma version.
 static MOTOR: Dir = include_dir!("$CARGO_MANIFEST_DIR/../motor");
 /// Carpeta del pendrive donde va todo.
-pub const CARPETA: &str = "LabSetup";
+pub const CARPETA: &str = "LabSetup/";
 /// Un pendrive en FAT32 no admite archivos mas grandes.
 pub const MAX_FAT32: i64 = 4 * 1024 * 1024 * 1024 - 1;
 /// Lo preparado se puede bajar durante este tiempo.
@@ -175,12 +175,13 @@ pub fn armar(db: &Db, c: &Cifrador, ids: &[String], para: &Para) -> Result<(Vec<
     Ok((v, salas.iter().map(|s| s.nombre.clone()).collect()))
 }
 
-/// Escribe el .zip. Va comprimido (poco): asi lo entiende cualquier programa aunque se arme sobre la marcha.
-pub fn comprimir(piezas: &[Pieza], c: &Cifrador, salida: impl Write) -> io::Result<()> {
+/// Escribe un .zip con esas piezas dentro de `carpeta` ("" = en la raiz). Va comprimido (poco): asi lo entiende
+/// cualquier programa aunque se arme sobre la marcha.
+pub fn comprimir<'a>(piezas: impl IntoIterator<Item = &'a Pieza>, carpeta: &str, c: &Cifrador, salida: impl Write) -> io::Result<()> {
     let mut z = zip::ZipWriter::new_stream(salida);
     let op = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(1));
     for p in piezas {
-        z.start_file(format!("{CARPETA}/{}", p.ruta), op.large_file(p.bytes > MAX_FAT32 / 2))?;
+        z.start_file(format!("{carpeta}{}", p.ruta), op.large_file(p.bytes > MAX_FAT32 / 2))?;
         p.escribir(c, &mut z)?;
     }
     z.finish()?.into_inner().flush()
@@ -309,7 +310,7 @@ mod pruebas {
         cargar(&db, &c);
         let (v, _) = armar(&db, &c, &["101".into(), "102".into()], &PARA).unwrap();
         let mut datos = Vec::new();
-        comprimir(&v, &c, &mut datos).unwrap();
+        comprimir(&v, CARPETA, &c, &mut datos).unwrap();
         let mut z = zip::ZipArchive::new(io::Cursor::new(datos)).unwrap();
         assert_eq!(z.len(), v.len());
         for p in &v {
