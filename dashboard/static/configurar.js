@@ -37,7 +37,7 @@
         if (li.querySelector('input[type=checkbox]').checked) d.programas.push({ id: li.dataset.programa, aplicaA: li.querySelector('select').value });
       });
       var df = f.querySelector('.archivo-sala[data-carpeta="deepfreeze"]');
-      if (df) d.instalador = archivos.has(df) ? archivos.get(df).archivo.name : df.dataset.listo || '';
+      if (df) d.instalador = archivos.has(df) ? comoSeGuarda(df, archivos.get(df).archivo) : df.dataset.listo || '';
       return d;
     }
 
@@ -54,7 +54,7 @@
         lista(li.querySelectorAll('.mover, .pide')).forEach(function (x) { x.hidden = !si; });
       });
     }
-    var turno = 0, espera;
+    var turno = 0, espera, grupo = '';
     function previa() {
       clearTimeout(espera);
       espera = setTimeout(function () { revisar(-1).catch(function () { /* se avisa al seguir */ }); }, 200);
@@ -73,6 +73,10 @@
       v.textContent = '';
       v.hidden = actual > 1;
       $('room').textContent = r.room || '';
+      grupo = r.grupo || '';
+      lista(f.querySelectorAll('[data-grupo]')).forEach(function (x) { x.textContent = grupo; });
+      lista(f.querySelectorAll('[data-padre]')).forEach(function (x) { x.textContent = f.elements.grupo_padre.value || 'el área de la sala'; });
+      $('solicitud').textContent = r.solicitud || '';
       if (!r.nombres.length) { v.append('Elige la ubicación para ver cómo se llamarán los equipos.'); return; }
       var t = document.createElement('p');
       t.append('Sala ' + r.id + '. Sus equipos se llamarán:');
@@ -143,11 +147,16 @@
     f.addEventListener('submit', function (e) { e.preventDefault(); if (actual === 4) guardar(); else avanzar(actual + 1); });
 
     // --------------------------------------------------- archivos de la sala
+    /** El instalador de Deep Freeze baja con el mismo nombre para todas las salas: se guarda con el numero de la suya. */
+    function comoSeGuarda(caja, x) {
+      if (caja.dataset.nombre) return caja.dataset.nombre;
+      return 'DeepFreeze_Sala-' + sala + (/\.msi$/i.test(x.name) ? '.msi' : '.exe');
+    }
     /** Sube cada archivo elegido a la carpeta de la sala. Si cambio el numero de sala, va a la nueva. */
     function ubicar(id) {
       sala = id;
       archivos.forEach(function (a, caja) {
-        var ruta = 'salas/Sala' + id + '/archivos/' + caja.dataset.carpeta + '/' + (caja.dataset.nombre || a.archivo.name);
+        var ruta = 'salas/Sala' + id + '/archivos/' + caja.dataset.carpeta + '/' + comoSeGuarda(caja, a.archivo);
         if (a.ruta === ruta) return;
         if (a.ruta) S.cancelar(a.ruta, true);
         a.ruta = ruta;
@@ -177,6 +186,14 @@
         var x = e.target.files[0];
         e.target.value = '';
         if (!x) return;
+        if (caja.dataset.carpeta !== 'deepfreeze') return elegir(x);
+        window.confirmar({
+          pregunta: '¿Es el instalador de la sala ' + sala + '?',
+          detalle: 'Tiene que estar hecho con el grupo ' + grupo + '. Si es el de otra sala, los PCs quedan en el grupo equivocado de Deep Freeze.',
+          nota: 'El archivo no dice de qué sala es: si tienes dudas, pregúntale a quien te lo envió.', boton: 'Sí, es de esta sala', clase: 'pri'
+        }, function () { elegir(x); });
+      });
+      function elegir(x) {
         var antes = archivos.get(caja);
         if (antes && antes.ruta) S.cancelar(antes.ruta, true);
         archivos.set(caja, { archivo: x, ruta: '' });
@@ -184,7 +201,8 @@
         caja.querySelector('.elige').firstChild.textContent = 'Cambiar';
         ubicar(sala);
         esperar();
-      });
+        cambiado = true;
+      }
       caja.querySelector('.sube button').addEventListener('click', function () {
         var a = archivos.get(caja);
         archivos.delete(caja);
@@ -194,6 +212,13 @@
         esperar();
       });
     });
+
+    function copiar() {
+      var pre = $('solicitud'), dicho = function (t) { $('copiado').textContent = t; };
+      var marcar = function () { getSelection().selectAllChildren(pre); dicho('Quedó marcado: cópialo con Ctrl+C.'); };
+      if (!navigator.clipboard) return marcar(); // sin https el navegador no deja copiar solo
+      navigator.clipboard.writeText(pre.textContent).then(function () { dicho('Copiado.'); setTimeout(function () { dicho(''); }, 4000); }, marcar);
+    }
 
     // --------------------------------------------------- eventos
     var cambiado = false;
@@ -208,6 +233,7 @@
       var b = e.target.closest('button');
       if (!b) return;
       if (b.id === 'atras') ir(actual - 1, true);
+      else if (b.id === 'copiar-solicitud') copiar();
       else if (b.dataset.ir) { var n = Number(b.dataset.ir); if (n < actual) ir(n, true); else if (n > actual) avanzar(n); }
       else if ('subirP' in b.dataset) { var li = b.closest('li'), a = li.previousElementSibling; if (a) { a.before(li); b.focus(); cambiado = true; } }
     });

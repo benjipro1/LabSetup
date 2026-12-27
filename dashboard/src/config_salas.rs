@@ -144,6 +144,12 @@ pub struct DeepFreeze {
     #[serde(skip_serializing_if = "vacio")]
     pub instalador: String,
     pub en_profesor: bool,
+    /// Grupo de la sala en Deep Freeze Cloud, si no es el que le toca por su numero (ver deepfreeze.rs).
+    #[serde(skip_serializing_if = "vacio")]
+    pub grupo: String,
+    /// De que grupo depende.
+    #[serde(skip_serializing_if = "vacio")]
+    pub grupo_padre: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -227,6 +233,8 @@ pub struct Escrito {
     /// Nombre del archivo elegido.
     pub instalador: String,
     pub deepfreeze_profesor: bool,
+    pub grupo: String,
+    pub grupo_padre: String,
     pub programas: Vec<ProgramaSala>,
 }
 
@@ -268,13 +276,15 @@ impl Escrito {
             deepfreeze: m.deepfreeze.activo,
             instalador: s.archivo_deepfreeze().into(),
             deepfreeze_profesor: m.deepfreeze.en_profesor,
+            grupo: m.deepfreeze.grupo.clone(),
+            grupo_padre: m.deepfreeze.grupo_padre.clone(),
             programas: s.programas.clone(),
         }
     }
 
     /// Para una sala nueva parecida a otra: lo propio de esa sala va en blanco.
     pub fn parecida(s: &Sala) -> Escrito {
-        Escrito { original: String::new(), codigo: String::new(), nombre: String::new(), id: String::new(), prefijo: String::new(), room: String::new(), instalador: String::new(), ..Escrito::de(s) }
+        Escrito { original: String::new(), codigo: String::new(), nombre: String::new(), id: String::new(), prefijo: String::new(), room: String::new(), instalador: String::new(), grupo: String::new(), ..Escrito::de(s) }
     }
 
     pub fn en_blanco() -> Escrito {
@@ -307,6 +317,7 @@ impl Escrito {
         let unir = self.dominio == "si";
         let si = |x: bool, t: String| if x { t } else { String::new() };
         let instalador = t(&self.instalador);
+        let junto = |x: &str| x.split_whitespace().collect::<Vec<_>>().join(" ");
         Sala {
             version: 1,
             nombre: if nombre.is_empty() { format!("Sala {id}") } else { nombre },
@@ -328,6 +339,8 @@ impl Escrito {
                     activo: self.deepfreeze,
                     instalador: if self.deepfreeze && !instalador.is_empty() { format!("archivos/deepfreeze/{instalador}") } else { String::new() },
                     en_profesor: self.deepfreeze_profesor,
+                    grupo: si(self.deepfreeze, junto(&self.grupo)),
+                    grupo_padre: si(self.deepfreeze, junto(&self.grupo_padre)),
                 },
             },
             programas: self.programas.clone(),
@@ -426,6 +439,9 @@ pub fn validar(s: &Sala, original: &str, otras: &[Sala], paso: usize) -> Result<
         }
         if !m.deepfreeze.instalador.is_empty() {
             almacen::ruta_valida(&format!("{}{}", s.carpeta(), m.deepfreeze.instalador)).map_err(|m| Corregir(3, m))?;
+        }
+        if [&m.deepfreeze.grupo, &m.deepfreeze.grupo_padre].iter().any(|g| g.chars().count() > 80 || g.chars().any(char::is_control)) {
+            return mal(3, "El grupo de Deep Freeze puede tener hasta 80 letras.");
         }
         if s.programas.iter().any(|p| !["todos", "alumnos", "profesor"].contains(&p.aplica_a.as_str())) {
             return mal(3, "Elige en qué PCs se instala cada programa.");
@@ -561,7 +577,15 @@ pub fn faltas(t: &Todo, s: &Sala) -> Vec<Falta> {
     }
     let df = &s.modulos.deepfreeze;
     if df.activo && (df.instalador.is_empty() || !t.esta(&format!("{}{}", s.carpeta(), df.instalador))) {
-        anotar(true, "Falta el instalador de Deep Freeze de esta sala.".into());
+        anotar(true, "Falta el instalador de Deep Freeze de esta sala. Se le pide a un administrador de Deep Freeze Cloud.".into());
+    }
+    // El archivo no dice de que grupo es, y todos bajan con el mismo nombre: que sea el de otra sala es lo unico que se nota
+    if df.activo {
+        let suyo = |s: &Sala| t.archivos.iter().find(|a| a.presente && !s.modulos.deepfreeze.instalador.is_empty() && a.ruta == format!("{}{}", s.carpeta(), s.modulos.deepfreeze.instalador)).map(|a| a.sha256.as_str());
+        let iguales: Vec<&str> = t.salas.iter().filter(|o| !o.id.eq_ignore_ascii_case(&s.id) && o.modulos.deepfreeze.activo && suyo(s).is_some() && suyo(o) == suyo(s)).map(|o| o.id.as_str()).collect();
+        if !iguales.is_empty() {
+            anotar(false, format!("Su instalador de Deep Freeze es el mismo de la sala {}: revisa que esté hecho con el grupo de esta sala.", iguales.join(", ")));
+        }
     }
     for ps in &s.programas {
         let Some(p) = t.programas.iter().find(|p| p.id == ps.id) else {
@@ -674,6 +698,24 @@ pub mod pruebas {
         assert!(guardar(&db, "ana", "Ana", &Escrito { original: "999".into(), ..escrito("02") }).unwrap().is_err());
         assert_eq!(eliminar(&db, "ana", "101").unwrap().as_deref(), Some("Laboratorio 101"));
         assert!(lista(&db).unwrap().is_empty() && almacen::lista(&db, "").unwrap().is_empty());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn avisa_si_dos_salas_tienen_el_mismo_instalador() {
+        let (dir, db, c) = base("mismo-df");
+        for (codigo, datos) in [("01", b"MZ uno"), ("02", b"MZ uno"), ("03", b"MZ dos")] {
+            let e = Escrito { deepfreeze: true, instalador: format!("DeepFreeze_Sala-1{codigo}.exe"), grupo_padre: " INFORMATICA ".into(), ..escrito(codigo) };
+            guardar(&db, "ana", "Ana", &e).unwrap().unwrap();
+            subir(&db, &c, &format!("salas/Sala1{codigo}/archivos/deepfreeze/DeepFreeze_Sala-1{codigo}.exe"), datos).unwrap();
+        }
+        let t = Todo::leer(&db).unwrap();
+        let mismo = |id: &str| faltas(&t, t.salas.iter().find(|s| s.id == id).unwrap()).into_iter().find(|f| f.texto.contains("es el mismo de la sala"));
+        assert!(mismo("101").is_some_and(|f| !f.grave && f.texto.contains("sala 102:")) && mismo("102").is_some() && mismo("103").is_none());
+        // El area se repite al duplicar; el nombre del grupo no
+        let s = Sala { modulos: Modulos { deepfreeze: DeepFreeze { grupo: "101".into(), ..t.salas[0].modulos.deepfreeze.clone() }, ..t.salas[0].modulos.clone() }, ..t.salas[0].clone() };
+        let p = Escrito::parecida(&s);
+        assert_eq!((p.grupo_padre.as_str(), p.grupo.as_str(), p.instalador.as_str()), ("INFORMATICA", "", ""));
         std::fs::remove_dir_all(dir).ok();
     }
 

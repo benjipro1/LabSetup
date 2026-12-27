@@ -97,6 +97,8 @@ trabajo real.
 - Configurar (`src/configurar.rs`, operadores): `config_salas.rs` (sala.json, `Escrito` = lo del asistente, `validar` por paso y
   `faltas`), `programas.rs` (programa.json) y `detector.rs`. Todo se revisa y calcula en Rust; `static/configurar.js` solo
   muestra. Exige una persona con cuenta (`Identidad::es_persona`): el token de servicio va en los pendrives.
+- Deep Freeze Cloud: `deepfreeze.rs` (datos de la consola y el mensaje para pedir el instalador). No todos los operadores tienen
+  acceso a esa consola: la interfaz dice que se le pide a un administrador de ella. El grupo no se puede leer del `.exe`.
 - Preparar pendrives: `pendrive.rs` (qué lleva y el `.zip`; el motor va dentro del binario con `include_dir`), `preparar.rs`
   (rutas) y `static/pendrive.js` (escritura directa). Lo preparado vive en memoria, con las claves descifradas, y solo lo baja
   quien lo pidió. `importar.rs` + `static/importar.js` traen una carpeta; los datos pasan por las mismas validaciones.
