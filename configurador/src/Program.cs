@@ -33,7 +33,8 @@ namespace LabSetup
         /// <summary>
         /// LabSetup.exe [--datos carpeta] [--captura carpeta]
         ///   --datos    usar otra area de trabajo (por defecto LabSetup-datos\ junto al exe)
-        ///   --iniciar-sesion direccion  inicia sesion con la cuenta del dashboard (sin ventana; sesion.log)
+        ///   --iniciar-sesion direccion  inicia sesion con la cuenta del dashboard (sin ventana; sesion.log).
+        ///              Con "auto" usa la direccion que ya sabe el programa
         ///   --captura  abre cada pantalla, guarda una imagen PNG por pantalla en la carpeta y se cierra
         ///   --importar carpeta  importa una carpeta del formato anterior (sin ventana; resultado en importar.log)
         ///   --detectar "a.exe|b.msi"  muestra como se instalaria cada archivo (sin ventana; detectar.log)
@@ -61,7 +62,7 @@ namespace LabSetup
             {
                 try
                 {
-                    var u = Sesion.Direccion(dir) ?? throw new ArgumentException("Direccion no valida: " + dir);
+                    var u = Sesion.Direccion(dir == "auto" ? Sesion.Sugerida(at, ctx.Ajustes) : dir) ?? throw new ArgumentException("Direccion no valida: " + dir);
                     var c = System.Threading.Tasks.Task.Run(() => Sesion.Iniciar(u, Sesion.AbrirNavegador, System.Threading.CancellationToken.None)).GetAwaiter().GetResult();
                     var t = Sesion.GuardarPerfil(at, c);
                     ctx.Ajustes.Perfil = t.Nombre; ctx.Ajustes.Dashboard = u.ToString().TrimEnd('/'); at.GuardarAjustes(ctx.Ajustes);

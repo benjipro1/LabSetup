@@ -34,13 +34,36 @@ namespace LabSetup
             return new Uri(u.GetLeftPart(UriPartial.Authority) + "/");
         }
 
-        /// <summary>La direccion que ya se conoce: la ultima usada, la del Kit base o la pagina desde donde se bajo el programa.</summary>
+        /// <summary>La direccion que ya se conoce: la que puso el dashboard al descargar el programa (si cambia, basta bajarlo otra
+        /// vez), la ultima usada, la del Kit base o la pagina desde donde se bajo.</summary>
         public static string Sugerida(AreaTrabajo at, Ajustes a)
         {
+            string exe = System.Windows.Forms.Application.ExecutablePath, incluida = DireccionIncluida(exe);
+            if (incluida.Length > 0) return incluida;
             if (!string.IsNullOrWhiteSpace(a.Dashboard)) return a.Dashboard;
             string kit = at.LeerSecretos().Dashboard.Url;
             if (!string.IsNullOrWhiteSpace(kit)) return kit;
-            return PaginaDeDescarga(LeerMarcaDeDescarga(System.Windows.Forms.Application.ExecutablePath));
+            return PaginaDeDescarga(LeerMarcaDeDescarga(exe));
+        }
+
+        /// <summary>El dashboard agrega "\nLABSETUP-DASHBOARD=direccion\n" al final del .exe que entrega (dashboard/src/programa.rs).</summary>
+        public static string DireccionIncluida(string exe)
+        {
+            const string marca = "\nLABSETUP-DASHBOARD=";
+            try
+            {
+                using (var f = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    var b = new byte[Math.Min(400, f.Length)];
+                    f.Seek(-b.Length, SeekOrigin.End);
+                    int n = 0, leidos; while (n < b.Length && (leidos = f.Read(b, n, b.Length - n)) > 0) n += leidos;
+                    string fin = Encoding.ASCII.GetString(b, 0, n);
+                    int i = fin.LastIndexOf(marca, StringComparison.Ordinal);
+                    if (i < 0 || !fin.EndsWith("\n", StringComparison.Ordinal)) return "";
+                    return Direccion(fin.Substring(i + marca.Length))?.ToString().TrimEnd('/') ?? "";
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return ""; }
         }
 
         /// <summary>De la marca que pone Windows a lo descargado (Zone.Identifier) saca la pagina de origen, si no es GitHub.</summary>

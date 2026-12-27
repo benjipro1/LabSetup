@@ -6,68 +6,97 @@ using System.Windows.Forms;
 
 namespace LabSetup.Ui
 {
-    /// <summary>Quien configura: iniciar sesion con la cuenta del dashboard, o solo escribir el nombre. Lo de cada sala se
-    /// pregunta al crearla. Deja el perfil guardado y lo devuelve en Resultado.</summary>
+    /// <summary>Quien configura. Es para operadores: un solo boton, "Iniciar sesion", con la cuenta del dashboard. La direccion
+    /// viene dentro del programa (Sesion.Sugerida): no se muestra, y solo se pide si no se sabe. Sin cuenta basta el nombre. Lo de cada sala
+    /// se pregunta al crearla. Deja el perfil guardado y lo devuelve en Resultado.</summary>
     public class BienvenidaForm : Form
     {
         public Tecnico Resultado;
         readonly Contexto ctx;
         readonly TextBox direccion, nombre;
         readonly Button entrar, sinCuenta;
-        readonly Label estado = Estilo.Etiqueta("", null, Estilo.TextoSuave, 560);
+        readonly Label destino = Estilo.Etiqueta("Se abrirá tu navegador para que entres.", null, Estilo.TextoSuave, 500), estado = Estilo.Etiqueta("", null, Estilo.TextoSuave, 500);
+        readonly LinkLabel verSinCuenta = Enlace("No tengo cuenta o no hay internet");
+        readonly Control filaDireccion;
+        readonly Panel tarjetaSinCuenta;
         CancellationTokenSource espera;
 
-        public BienvenidaForm(Contexto ctx, bool primeraVez)
+        static LinkLabel Enlace(string t) => new LinkLabel { Text = t, AutoSize = true, LinkColor = Estilo.Acento, ActiveLinkColor = Estilo.Texto, LinkBehavior = LinkBehavior.HoverUnderline, Margin = new Padding(0, 4, 0, 4) };
+
+        /// <param name="conocida">Direccion del dashboard; null = la que sepa el programa.</param>
+        public BienvenidaForm(Contexto ctx, bool primeraVez, string conocida = null)
         {
             this.ctx = ctx;
+            conocida ??= Sesion.Sugerida(ctx.At, ctx.Ajustes);
+            bool seSabe = Sesion.Direccion(conocida) != null;
             AutoScaleDimensions = new SizeF(96F, 96F); AutoScaleMode = AutoScaleMode.Dpi;
             Text = primeraVez ? "LabSetup - Bienvenido" : "Agregar técnico";
             Icon = Estilo.Icono(); Font = Estilo.Fuente; BackColor = Estilo.Fondo;
-            Size = new Size(660, 500); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
+            Size = new Size(600, 330); FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
             StartPosition = primeraVez ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent;
 
-            var col = Estilo.Columna(); col.Padding = new Padding(24, 20, 24, 12);
+            var col = Estilo.Columna(); col.Padding = new Padding(24, 20, 24, 8); col.AutoScroll = false;
             var (t1, g1) = Estilo.Seccion(primeraVez ? "Bienvenido a LabSetup" : "Iniciar sesión",
-                "Inicia sesión con tu cuenta del dashboard. Se abre el navegador, entras como siempre y vuelves aquí con tu nombre y tu correo listos.");
-            Estilo.Fila(g1, "Dirección del dashboard", direccion = Estilo.Texto_(Sesion.Sugerida(ctx.At, ctx.Ajustes)), "la misma que abres en el navegador, ej. https://labsetup.ejemplo.cl");
+                seSabe ? "Entra con la misma cuenta que usas en el dashboard." : "Para entrar con tu cuenta, abre el dashboard y descarga LabSetup desde ahí. Si sabes su dirección, también puedes escribirla.");
+            var lbl = Estilo.Etiqueta("Dirección del dashboard", null, Estilo.TextoSuave); lbl.Margin = new Padding(0, 7, 8, 3);
+            filaDireccion = Estilo.Linea(lbl, direccion = Estilo.Texto_(conocida, 320));
+            Estilo.FilaCompleta(g1, filaDireccion);
             entrar = Estilo.Boton("Iniciar sesión", true, (s, e) => Entrar());
-            Estilo.Fila(g1, "", entrar);
-            Estilo.FilaCompleta(g1, estado); estado.Visible = false;
+            entrar.Font = Estilo.Subtitulo; entrar.Padding = new Padding(22, 6, 22, 6); entrar.Margin = new Padding(0, 8, 0, 6);
+            Estilo.FilaCompleta(g1, entrar);
+            Estilo.FilaCompleta(g1, destino); Estilo.FilaCompleta(g1, estado);
             col.Controls.Add(t1);
+            col.Controls.Add(verSinCuenta);
 
-            var (t2, g2) = Estilo.Seccion("Sin cuenta o sin internet", "Escribe tu nombre: aparece en las salas que configures y en los reportes.");
+            Panel t2; TableLayoutPanel g2;
+            (t2, g2) = Estilo.Seccion("Sin cuenta", "Escribe tu nombre: aparece en las salas que configures y en los reportes.");
+            tarjetaSinCuenta = t2;
             Estilo.Fila(g2, "Nombre", nombre = Estilo.Texto_());
             sinCuenta = Estilo.Boton("Continuar sin cuenta", false, (s, e) => SinCuenta());
             Estilo.Fila(g2, "", sinCuenta);
             col.Controls.Add(t2);
             Controls.Add(col);
 
+            filaDireccion.Visible = !seSabe; destino.Visible = seSabe; estado.Visible = false;
+            tarjetaSinCuenta.Visible = !seSabe; verSinCuenta.Visible = seSabe;
+            verSinCuenta.LinkClicked += (s, e) => { tarjetaSinCuenta.Visible = true; verSinCuenta.Visible = false; Ajustar(); nombre.Focus(); };
             // Enter usa el boton del campo donde se esta escribiendo
             direccion.Enter += (s, e) => AcceptButton = entrar; nombre.Enter += (s, e) => AcceptButton = sinCuenta;
             AcceptButton = entrar;
-            Shown += (s, e) => { if (direccion.TextLength > 0) entrar.Focus(); else direccion.Focus(); };
+            t1.SizeChanged += (s, e) => Ajustar(); t2.SizeChanged += (s, e) => Ajustar();
+            Load += (s, e) => Ajustar();
+            Shown += (s, e) => { Ajustar(); if (seSabe) entrar.Focus(); else direccion.Focus(); };
             FormClosing += (s, e) => espera?.Cancel();
         }
 
-        void Mostrar(string texto, Color color) { estado.Text = texto; estado.ForeColor = color; estado.Visible = texto.Length > 0; }
+        /// <summary>La ventana mide lo que se esta mostrando.</summary>
+        void Ajustar()
+        {
+            var col = Controls[0]; int alto = col.Padding.Vertical;
+            foreach (Control c in col.Controls) if (c.Visible) alto += c.Height + c.Margin.Vertical;
+            if (alto > col.Padding.Vertical && ClientSize.Height != alto) ClientSize = new Size(ClientSize.Width, alto);
+        }
+
+        void Mostrar(string texto, Color color) { estado.Text = texto; estado.ForeColor = color; estado.Visible = texto.Length > 0; Ajustar(); }
 
         async void Entrar()
         {
             if (espera != null) { espera.Cancel(); return; }
             var u = Sesion.Direccion(direccion.Text);
             if (u == null) { Mostrar("Escribe la dirección del dashboard, por ejemplo https://labsetup.ejemplo.cl", Estilo.Error); direccion.Focus(); return; }
+            bool conDestino = destino.Visible;
             Cuenta c = null; string problema = null;
             using (espera = new CancellationTokenSource())
             {
-                entrar.Text = "Cancelar"; direccion.Enabled = sinCuenta.Enabled = nombre.Enabled = false;
-                Mostrar("Se abrió el navegador. Entra con tu cuenta y pulsa \"Continuar en LabSetup\".", Estilo.TextoSuave);
+                entrar.Text = "Cancelar"; direccion.Enabled = sinCuenta.Enabled = nombre.Enabled = verSinCuenta.Enabled = false; destino.Visible = false;
+                Mostrar("Sigue en el navegador: entra con tu cuenta y pulsa \"Continuar en LabSetup\".", Estilo.Texto);
                 try { c = await Sesion.Iniciar(u, Sesion.AbrirNavegador, espera.Token); }
-                catch (OperationCanceledException) { problema = "No se inició sesión. Puedes intentarlo otra vez o continuar sin cuenta."; }
+                catch (OperationCanceledException) { problema = "No se inició sesión. Puedes intentarlo otra vez."; }
                 catch (Exception e) { problema = "No se pudo iniciar sesión: " + e.Message; }
             }
             espera = null;
             if (IsDisposed || !Visible) return;
-            entrar.Text = "Iniciar sesión"; direccion.Enabled = sinCuenta.Enabled = nombre.Enabled = true;
+            entrar.Text = "Iniciar sesión"; direccion.Enabled = sinCuenta.Enabled = nombre.Enabled = verSinCuenta.Enabled = true; destino.Visible = conDestino;
             if (c == null) { Mostrar(problema, Estilo.Error); return; }
             ctx.Ajustes.Dashboard = u.ToString().TrimEnd('/');
             Terminar(() => Sesion.GuardarPerfil(ctx.At, c));

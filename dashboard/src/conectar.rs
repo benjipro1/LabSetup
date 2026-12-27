@@ -18,8 +18,6 @@ use crate::auth::{Identidad, TOKEN_DE_SERVICIO};
 use crate::web::{comun, Comun, Falla, Pagina};
 use crate::{con_db, historial, usuarios, Estado};
 
-const MAX_NOMBRE: usize = 60;
-
 /// Lo que manda el programa.
 #[derive(Clone, Deserialize, Default)]
 pub struct Pedido {
@@ -57,6 +55,8 @@ struct PaginaConectar {
     comun: Comun,
     pedido: Pedido,
     nombre: String,
+    /// Ya tiene nombre: solo confirma (lo cambia un administrador en Usuarios).
+    conocido: bool,
     error: &'static str,
     listo: bool,
 }
@@ -84,24 +84,13 @@ fn misma_pagina(cab: &HeaderMap) -> bool {
     }
 }
 
-fn limpiar(nombre: &str) -> Result<String, &'static str> {
-    let n = nombre.split_whitespace().collect::<Vec<_>>().join(" ");
-    if n.is_empty() {
-        Err("Escribe tu nombre.")
-    } else if n.chars().count() > MAX_NOMBRE || n.chars().any(char::is_control) {
-        Err("El nombre puede tener hasta 60 caracteres.")
-    } else {
-        Ok(n)
-    }
-}
-
 pub async fn pagina(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, Query(pedido): Query<Pedido>) -> Pagina {
     if !pedido.valido() {
         return Err(sin_pedido());
     }
     let c = correo(&id)?;
     let nombre = con_db(&st, move |db| usuarios::nombre(db, &c)).await?;
-    Ok(Html(PaginaConectar { comun: comun(&st, &id, "conectar"), pedido, nombre, error: "", listo: false }.render()?))
+    Ok(Html(PaginaConectar { comun: comun(&st, &id, "conectar"), pedido, conocido: !nombre.is_empty(), nombre, error: "", listo: false }.render()?))
 }
 
 pub async fn confirmar(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, cab: HeaderMap, Form(f): Form<Confirmacion>) -> Result<Response, Falla> {
@@ -109,10 +98,12 @@ pub async fn confirmar(State(st): State<Arc<Estado>>, id: Option<Extension<Ident
         return Err(sin_pedido());
     }
     let c = correo(&id)?;
-    let nombre = match limpiar(&f.nombre) {
+    let c2 = c.clone();
+    let guardado = con_db(&st, move |db| usuarios::nombre(db, &c2)).await?;
+    let nombre = match usuarios::limpiar_nombre(if guardado.is_empty() { &f.nombre } else { &guardado }) {
         Ok(n) => n,
         Err(error) => {
-            let p = PaginaConectar { comun: comun(&st, &id, "conectar"), pedido: f.pedido, nombre: f.nombre, error, listo: false };
+            let p = PaginaConectar { comun: comun(&st, &id, "conectar"), pedido: f.pedido, nombre: f.nombre, conocido: false, error, listo: false };
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, Html(p.render()?)).into_response());
         }
     };
@@ -132,7 +123,7 @@ pub async fn confirmar(State(st): State<Arc<Estado>>, id: Option<Extension<Ident
 
 /// A donde manda el programa al navegador cuando ya recibio la cuenta.
 pub async fn listo(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>) -> Pagina {
-    Ok(Html(PaginaConectar { comun: comun(&st, &id, "conectar"), pedido: Pedido::default(), nombre: String::new(), error: "", listo: true }.render()?))
+    Ok(Html(PaginaConectar { comun: comun(&st, &id, "conectar"), pedido: Pedido::default(), nombre: String::new(), conocido: false, error: "", listo: true }.render()?))
 }
 
 #[cfg(test)]
@@ -156,13 +147,6 @@ mod pruebas {
     fn vuelve_a_este_pc_con_la_cuenta() {
         let u = pedido("50123", "0123456789abcdef").respuesta("Ana Pérez & Cía", "ana@ejemplo.local").unwrap();
         assert!(u.starts_with("http://127.0.0.1:50123/cuenta?estado=0123456789abcdef&nombre=Ana+P%C3%A9rez+%26+C%C3%ADa&correo=ana%40ejemplo.local"), "{u}");
-    }
-
-    #[test]
-    fn nombres() {
-        assert_eq!(limpiar("  Ana   Pérez ").unwrap(), "Ana Pérez");
-        assert!(limpiar("   ").is_err());
-        assert!(limpiar(&"a".repeat(61)).is_err());
     }
 
     #[test]

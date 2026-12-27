@@ -23,6 +23,7 @@ pub struct Permiso {
 #[derive(Clone, Debug)]
 pub struct Usuario {
     pub correo: String,
+    pub nombre: String,
     pub admin: bool,
     pub bloqueado: bool,
     /// Esta en LABSETUP_ADMINS.
@@ -60,13 +61,19 @@ pub fn ingreso(db: &Db, fijos: &[String], quien: &str) -> rusqlite::Result<Permi
     };
     let permiso = Permiso { admin: fijo || admin, bloqueado: bloqueado && !fijo };
     let limite = (chrono::Utc::now() - chrono::Duration::minutes(MINUTOS_INGRESO)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    if !permiso.bloqueado && ultimo < limite {
+    if !permiso.bloqueado && ultimo.is_empty() {
+        // La agregaron antes de que entrara
+        let t = db.con.unchecked_transaction()?;
+        t.execute("UPDATE usuarios SET primero = ?1, ultimo = ?1 WHERE correo = ?2", params![hoy, quien])?;
+        historial::anotar(&t, &quien, historial::USUARIOS, &format!("Entró por primera vez, como {}", rol(permiso.admin)))?;
+        t.commit()?;
+    } else if !permiso.bloqueado && ultimo < limite {
         db.con.execute("UPDATE usuarios SET ultimo = ?1 WHERE correo = ?2", params![hoy, quien])?;
     }
     Ok(permiso)
 }
 
-/// Nombre con que la persona inicia sesion en LabSetup.exe (vacio si todavia no lo hace).
+/// Nombre de la persona: lo pone un administrador en Usuarios o ella al iniciar sesion en LabSetup.exe. Vacio si no tiene.
 pub fn nombre(db: &Db, correo: &str) -> rusqlite::Result<String> {
     Ok(db.con.query_row("SELECT nombre FROM nombres WHERE correo = ?1", params![normalizar(correo)], |f| f.get(0)).optional()?.unwrap_or_default())
 }
@@ -76,13 +83,71 @@ pub fn guardar_nombre(con: &Connection, correo: &str, nombre: &str) -> rusqlite:
     Ok(())
 }
 
+pub const MAX_NOMBRE: usize = 60;
+
+pub fn limpiar_nombre(nombre: &str) -> Result<String, &'static str> {
+    let n = nombre.split_whitespace().collect::<Vec<_>>().join(" ");
+    if n.is_empty() {
+        Err("Escribe el nombre.")
+    } else if n.chars().count() > MAX_NOMBRE || n.chars().any(char::is_control) {
+        Err("El nombre puede tener hasta 60 caracteres.")
+    } else {
+        Ok(n)
+    }
+}
+
+fn correo_valido(c: &str) -> bool {
+    c.len() <= 200
+        && !c.chars().any(|x| x.is_whitespace() || x.is_control() || "<>\"'".contains(x))
+        && c.split_once('@').is_some_and(|(a, b)| !a.is_empty() && !b.contains('@') && b.contains('.') && !b.starts_with('.') && !b.ends_with('.'))
+}
+
+/// Un administrador pone o corrige el nombre de alguien de la lista.
+pub fn nombrar(db: &Db, quien: &str, correo: &str, nuevo: &str) -> rusqlite::Result<Result<String, String>> {
+    let (quien, correo) = (normalizar(quien), normalizar(correo));
+    let nuevo = match limpiar_nombre(nuevo) {
+        Ok(n) => n,
+        Err(e) => return Ok(Err(e.into())),
+    };
+    if db.con.query_row("SELECT 1 FROM usuarios WHERE correo = ?1", params![correo], |_| Ok(())).optional()?.is_none() {
+        return Ok(Err(format!("No existe el usuario {correo}.")));
+    }
+    if nombre(db, &correo)? != nuevo {
+        let t = db.con.unchecked_transaction()?;
+        guardar_nombre(&t, &correo, &nuevo)?;
+        historial::anotar(&t, &quien, historial::USUARIOS, &format!("Puso el nombre {nuevo} a {correo}"))?;
+        t.commit()?;
+    }
+    Ok(Ok(format!("{correo} aparece como {nuevo}.")))
+}
+
+/// Deja a alguien en la lista, con su nombre, antes de que entre. No le da acceso: eso lo decide Cloudflare.
+pub fn agregar(db: &Db, quien: &str, correo: &str, nuevo: &str) -> rusqlite::Result<Result<String, String>> {
+    let (quien, correo) = (normalizar(quien), normalizar(correo));
+    let nuevo = match limpiar_nombre(nuevo) {
+        Ok(n) => n,
+        Err(e) => return Ok(Err(e.into())),
+    };
+    if !correo_valido(&correo) {
+        return Ok(Err("Escribe el correo completo, el mismo con que entra.".into()));
+    }
+    let t = db.con.unchecked_transaction()?;
+    if t.execute("INSERT INTO usuarios (correo, admin, bloqueado, primero, ultimo) VALUES (?1, 0, 0, '', '') ON CONFLICT DO NOTHING", params![correo])? == 0 {
+        return Ok(Err(format!("{correo} ya está en la lista: cambia su nombre ahí.")));
+    }
+    guardar_nombre(&t, &correo, &nuevo)?;
+    historial::anotar(&t, &quien, historial::USUARIOS, &format!("Agregó a {nuevo} ({correo})"))?;
+    t.commit()?;
+    Ok(Ok(format!("{nuevo} quedó en la lista. Para que pueda entrar, su correo también tiene que estar en Cloudflare.")))
+}
+
 pub fn lista(db: &Db, fijos: &[String]) -> rusqlite::Result<Vec<Usuario>> {
-    let mut st = db.con.prepare_cached("SELECT correo, admin, bloqueado, ultimo FROM usuarios ORDER BY correo")?;
+    let mut st = db.con.prepare_cached("SELECT u.correo, admin, bloqueado, ultimo, COALESCE(n.nombre, '') FROM usuarios u LEFT JOIN nombres n ON n.correo = u.correo ORDER BY u.correo")?;
     let mut v = st
         .query_map([], |f| {
             let correo: String = f.get(0)?;
             let fijo = fijos.contains(&correo);
-            Ok(Usuario { admin: fijo || f.get(1)?, bloqueado: !fijo && f.get::<_, bool>(2)?, fijo, ultimo: f.get(3)?, correo })
+            Ok(Usuario { admin: fijo || f.get(1)?, bloqueado: !fijo && f.get::<_, bool>(2)?, fijo, ultimo: f.get(3)?, nombre: f.get(4)?, correo })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     v.sort_by_key(|u| (!u.admin, u.bloqueado));
@@ -163,6 +228,31 @@ mod pruebas {
         assert_eq!(lista(&db, &fijos).unwrap().len(), 2);
         // Solo el primer ingreso queda en el historial
         assert_eq!(historial::lista(&db, "", "", 10).unwrap().len(), 2);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn nombres() {
+        let (db, dir) = db();
+        let q = "jefe@ejemplo.local";
+        assert!(agregar(&db, q, " Ana@ejemplo.local ", "  Ana   Pérez ").unwrap().is_ok());
+        assert_eq!(nombre(&db, "ANA@ejemplo.local").unwrap(), "Ana Pérez");
+        assert!(agregar(&db, q, "ana@ejemplo.local", "Otra").unwrap().is_err());
+        for malo in ["ana", "ana@", "@ejemplo.local", "a b@ejemplo.local", "ana@ejemplo"] {
+            assert!(agregar(&db, q, malo, "Ana").unwrap().is_err(), "{malo}");
+        }
+        assert!(agregar(&db, q, "beto@ejemplo.local", "  ").unwrap().is_err());
+        // Al entrar conserva el nombre y queda anotado una vez
+        assert_eq!(ingreso(&db, &[], "ana@ejemplo.local").unwrap(), Permiso::default());
+        ingreso(&db, &[], "ana@ejemplo.local").unwrap();
+        let u = lista(&db, &[]).unwrap();
+        assert!(u.len() == 1 && u[0].nombre == "Ana Pérez" && !u[0].ultimo.is_empty());
+        assert!(nombrar(&db, q, "ana@ejemplo.local", "Ana Soto").unwrap().is_ok());
+        assert!(nombrar(&db, q, "ana@ejemplo.local", "Ana Soto").unwrap().is_ok());
+        assert!(nombrar(&db, q, "nadie@ejemplo.local", "Nadie").unwrap().is_err());
+        assert!(nombrar(&db, q, "ana@ejemplo.local", &"a".repeat(61)).unwrap().is_err());
+        // Agregar, entrar por primera vez y un solo cambio de nombre
+        assert_eq!(historial::lista(&db, "", "", 10).unwrap().len(), 3);
         std::fs::remove_dir_all(dir).ok();
     }
 

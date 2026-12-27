@@ -18,6 +18,7 @@ mod equipos;
 mod exportar;
 mod historial;
 mod ingesta;
+mod programa;
 mod reporte;
 mod respaldo;
 mod salas;
@@ -39,6 +40,7 @@ pub struct Estado {
     pub cfg: config::Config,
     pub db: std::sync::Mutex<db::Db>,
     pub claves_access: tokio::sync::Mutex<auth::ClavesAccess>,
+    pub programa: programa::Copia,
 }
 
 /// Ejecuta `f` con la base de datos fuera del hilo de async (SQLite bloquea).
@@ -81,6 +83,8 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin", get(admin::inicio))
         .route("/admin/usuarios", get(admin::usuarios))
         .route("/admin/usuarios/rol", post(admin::cambiar_rol))
+        .route("/admin/usuarios/nombre", post(admin::cambiar_nombre))
+        .route("/admin/usuarios/agregar", post(admin::agregar_usuario))
         .route("/admin/usuarios/bloqueo", post(admin::cambiar_bloqueo))
         .route("/admin/equipos", get(admin_equipos::pagina))
         .route("/admin/equipos/ocultar", post(admin_equipos::ocultar))
@@ -110,6 +114,7 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/subir", get(web::subir_form).post(web::subir).layer(DefaultBodyLimit::max(500 * 1024 * 1024)))
         .route("/exportar", get(web::exportar_pagina))
         .route("/exportar/{archivo}", get(web::exportar))
+        .route("/descargar/LabSetup.exe", get(programa::descargar))
         .route("/conectar", get(conectar::pagina).post(conectar::confirmar))
         .route("/conectar/listo", get(conectar::listo))
         .route("/entrar", get(web::entrar_form).post(web::entrar))
@@ -182,7 +187,7 @@ async fn main() {
     }
     let puerto = cfg.puerto;
     let retencion = cfg.retencion_dias;
-    let st = Arc::new(Estado { cfg, db: std::sync::Mutex::new(db), claves_access: Default::default() });
+    let st = Arc::new(Estado { cfg, db: std::sync::Mutex::new(db), claves_access: Default::default(), programa: Default::default() });
 
     // Siempre corre: el plazo se puede cambiar en el panel sin reiniciar
     let st2 = st.clone();

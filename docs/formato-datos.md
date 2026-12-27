@@ -75,9 +75,15 @@ al pendrive el de su dueño.
 `LabSetup.exe` puede tomar el nombre y el correo de la cuenta del dashboard. No recibe contraseñas ni tokens, y se
 puede trabajar sin cuenta: el inicio de sesión solo evita escribir el perfil, no protege los datos.
 
+El programa sabe la dirección del dashboard porque viene al final del propio `LabSetup.exe`: **Descargar configurador**
+(`GET {dashboard}/descargar/LabSetup.exe`) entrega la última versión publicada y le agrega
+`\nLABSETUP-DASHBOARD={dashboard}\n`. Windows ignora lo que va después del programa. Si no viene (se bajó de GitHub), se
+usa la última dirección, la del Kit base o la página de descarga que anota Windows; si no hay ninguna, se pregunta.
+
 1. El programa espera en `127.0.0.1:<puerto>` y abre el navegador en
    `{dashboard}/conectar?puerto=<puerto>&estado=<32 caracteres al azar>`.
-2. El dashboard ya sabe quién es (Cloudflare Access o usuario y contraseña). La persona confirma su nombre.
+2. El dashboard ya sabe quién es (Cloudflare Access o usuario y contraseña). La persona
+   confirma (y escribe su nombre si el dashboard no lo tiene).
 3. El navegador vuelve a `http://127.0.0.1:<puerto>/cuenta?estado=…&nombre=…&correo=…`. El programa solo acepta el
    `estado` que inventó. `correo` va vacío si el dashboard no distingue personas.
 4. El programa guarda el perfil y manda al navegador a `{dashboard}/conectar/listo`.
