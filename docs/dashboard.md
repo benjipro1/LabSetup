@@ -92,7 +92,7 @@ En **Administración** → **Salas**:
 
 - Las salas se crean en **Configurar**. Desde ese momento aparecen en el inicio en 0% y se puede dejar lista su
   distribución. Cuando empiezan a llegar reportes, el nombre y la cantidad de equipos son los del pendrive.
-- **Quitar** solo sale en las que se agregaron a mano antes de la 2.2 y no tienen reportes.
+- **Quitar** solo sale en las que se agregaron a mano antes de la 2.0 y no tienen reportes.
 - **Nueva ronda** es para cuando se vuelve a clonar: la sala parte otra vez en 0%. No se borra nada. Los reportes
   anteriores se ven en la página de cada equipo y en la hoja *Ejecuciones* de lo exportado, y en **Equipos** esos PCs
   aparecen como *Ronda anterior* hasta que vuelven a reportar. Se puede deshacer justo después de iniciarla.

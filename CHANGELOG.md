@@ -3,13 +3,19 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El motor y el dashboard comparten número de versión.
 
-## [Sin publicar]
+## [2.0.0] - 2026-12-27
+
+Todo se hace desde el dashboard: crear las salas, subir los programas y preparar los pendrives, sin instalar nada y sin
+`LabSetup.exe` (el de la 1.5.0 sigue en Releases). Los pendrives que ya están listos siguen funcionando.
+
+Al actualizar: agregar la variable `LABSETUP_LLAVE` (ver *La llave* en `docs/dashboard.md`) y traer las salas que ya existen
+en *Administración* → *Kit base* → *Importa su carpeta*.
 
 ### Agregado
 - **Dashboard, preparar pendrives:** en *Configurar* → *Pendrive* se eligen las salas y se escribe directo en el pendrive desde
   Chrome o Edge (copia solo lo que cambió y comprueba cada archivo; los tipos que el navegador no deja escribir van en un
-  `.zip` pequeño que el motor abre solo) o se baja un `.zip` desde cualquier equipo. Lleva solo
-  los programas y las claves de esas salas, y cada preparación queda en el Historial.
+  `.zip` pequeño que el motor abre solo) o se baja un `.zip` desde cualquier equipo, con una guía paso a paso y un nombre que
+  dice para qué sala es. Lleva solo los programas y las claves de esas salas, y cada preparación queda en el Historial.
 - **Dashboard, importar:** trae las salas, los programas y las claves de un pendrive ya preparado o de `LabSetup-datos`.
 - **Dashboard, salas:** en *Configurar* → *Salas* se crean y editan con un asistente de cinco pasos, también desde el celular,
   con vista previa de los nombres de los equipos. La lista dice qué le falta a cada una. Lo usan los operadores.
@@ -29,18 +35,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 ### Cambiado
 - **Dashboard, *Administración* → *Salas*:** ya no tiene *Agregar sala*. Las salas creadas en *Configurar* aparecen solas en 0%.
 - **Respaldo:** incluye las claves cifradas (nunca la llave) y, si se pide, los instaladores.
-
-## [Sin publicar]
-
-Primer paso para hacer todo desde el dashboard, sin depender de un PC Windows. **Esta versión todavía no prepara
-pendrives:** los que ya están listos siguen funcionando, y el `LabSetup.exe` de la 1.5.0 sigue en Releases.
+- **Motor:** los mensajes ya no mandan a usar `LabSetup.exe`.
 
 ### Quitado
 - **`LabSetup.exe`** y todo lo que dependía de él: *Descargar configurador*, el inicio de sesión del programa y
   `LABSETUP_PROGRAMA`. Los nombres de las personas en *Usuarios* se mantienen.
-
-### Cambiado
-- **Motor:** los mensajes ya no mandan a usar `LabSetup.exe`.
 
 ## [1.5.0] - 2026-12-26
 

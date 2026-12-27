@@ -1,5 +1,5 @@
 //! Salas que el dashboard conoce sin depender de los reportes: las configuradas (config_salas.rs) y las que se agregaron
-//! a mano antes de la 2.2, para verlas en 0% antes de empezar; y las rondas. Una ronda nueva deja la sala en cero: los reportes anteriores se conservan, pero ya no
+//! a mano antes de la 2.0, para verlas en 0% antes de empezar; y las rondas. Una ronda nueva deja la sala en cero: los reportes anteriores se conservan, pero ya no
 //! cuentan (ver `Db::visibles`).
 
 use std::collections::{HashMap, HashSet};

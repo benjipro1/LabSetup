@@ -144,7 +144,7 @@ debe aparecer el dashboard (todavía sin salas).
 3. En un PC de la sala, conectado a la red de la sala, abre `PROBAR-CONEXION.bat` desde el pendrive. Lo bueno
    es:
    ```
-   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 2.3.0)
+   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 2.0.0)
    ```
 
 Si sale otra cosa:
