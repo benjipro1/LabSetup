@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 
 use crate::cifrado::{Cifrador, EXTRA};
 use crate::db::{ahora, Db};
-use crate::historial;
+use crate::{config_salas, historial, programas};
 use crate::vista::tamano;
 
 pub const BLOQUE: usize = 1024 * 1024;
@@ -71,6 +71,8 @@ pub struct Subida {
     pub bytes: i64,
     /// Trozos ya guardados, desde el primero.
     pub recibidos: i64,
+    /// Ya estaba guardado ese mismo archivo: no hay que subirlo.
+    pub lista: bool,
 }
 
 impl Subida {
@@ -94,7 +96,13 @@ pub fn ruta_valida(ruta: &str) -> Result<(), String> {
         return no("la ruta es demasiado larga");
     }
     let partes: Vec<&str> = ruta.split('/').collect();
-    if partes.len() < 3 || !["programas", "salas"].contains(&partes[0]) {
+    // sala.json y programa.json los escribe el dashboard: no se suben
+    let bien = match partes[..] {
+        ["programas", _, x, ..] => !x.eq_ignore_ascii_case("programa.json"),
+        ["salas", s, "archivos", _, ..] => s.starts_with("Sala"),
+        _ => false,
+    };
+    if !bien {
         return no("no va en ninguna carpeta del pendrive");
     }
     for p in partes {
@@ -137,19 +145,67 @@ fn escribir_trozo(donde: &Path, c: &Cifrador, id: &str, ruta: &str, n: i64, dato
     f.sync_data()
 }
 
-/// Lee el contenido, bloque por bloque.
+/// Lee un archivo guardado, descifrando de a un bloque. Se puede saltar a cualquier parte.
+pub struct Lector {
+    f: File,
+    c: Cifrador,
+    id: String,
+    ruta: String,
+    bytes: u64,
+    pos: u64,
+    /// Numero y contenido del ultimo bloque leido.
+    bloque: (u64, Vec<u8>),
+}
+
+impl Lector {
+    pub fn abrir(donde: &Path, c: &Cifrador, id: &str, ruta: &str, bytes: i64) -> io::Result<Lector> {
+        Ok(Lector { f: File::open(donde)?, c: c.clone(), id: id.into(), ruta: ruta.into(), bytes: bytes as u64, pos: 0, bloque: (u64::MAX, vec![]) })
+    }
+    fn cargar(&mut self, n: u64) -> io::Result<()> {
+        if self.bloque.0 != n {
+            let largo = (self.bytes - n * BLOQUE as u64).min(BLOQUE as u64) as usize;
+            let mut b = vec![0u8; largo + EXTRA];
+            self.f.seek(SeekFrom::Start(n * (BLOQUE + EXTRA) as u64))?;
+            self.f.read_exact(&mut b)?;
+            let claro = self.c.descifrar(&b, &lugar(&self.id, &self.ruta, n)).map_err(|m| io::Error::new(io::ErrorKind::InvalidData, m))?;
+            self.bloque = (n, claro);
+        }
+        Ok(())
+    }
+}
+
+impl Read for Lector {
+    fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+        if self.pos >= self.bytes || b.is_empty() {
+            return Ok(0);
+        }
+        self.cargar(self.pos / BLOQUE as u64)?;
+        let desde = &self.bloque.1[(self.pos % BLOQUE as u64) as usize..];
+        let n = desde.len().min(b.len());
+        b[..n].copy_from_slice(&desde[..n]);
+        self.pos += n as u64;
+        Ok(n)
+    }
+}
+
+impl Seek for Lector {
+    fn seek(&mut self, a: SeekFrom) -> io::Result<u64> {
+        let p = match a {
+            SeekFrom::Start(n) => Some(n),
+            SeekFrom::End(n) => self.bytes.checked_add_signed(n),
+            SeekFrom::Current(n) => self.pos.checked_add_signed(n),
+        };
+        self.pos = p.ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+        Ok(self.pos)
+    }
+}
+
+/// Lee todo el contenido, bloque por bloque.
 pub fn leer(donde: &Path, c: &Cifrador, id: &str, ruta: &str, bytes: i64, mut con: impl FnMut(&[u8]) -> io::Result<()>) -> io::Result<()> {
-    let mut f = File::open(donde)?;
-    let mut faltan = bytes as u64;
-    let mut n = 0;
-    let mut b = vec![0u8; BLOQUE + EXTRA];
-    while faltan > 0 {
-        let largo = faltan.min(BLOQUE as u64) as usize;
-        f.read_exact(&mut b[..largo + EXTRA])?;
-        let claro = c.descifrar(&b[..largo + EXTRA], &lugar(id, ruta, n)).map_err(|m| io::Error::new(io::ErrorKind::InvalidData, m))?;
-        con(&claro)?;
-        faltan -= largo as u64;
-        n += 1;
+    let mut l = Lector::abrir(donde, c, id, ruta, bytes)?;
+    for n in 0..(bytes as u64).div_ceil(BLOQUE as u64) {
+        l.cargar(n)?;
+        con(&l.bloque.1)?;
     }
     Ok(())
 }
@@ -212,13 +268,18 @@ pub fn buscar(db: &Db, ruta: &str) -> rusqlite::Result<Option<Archivo>> {
 /// Lo que quedo a medias.
 pub fn a_medias(db: &Db) -> rusqlite::Result<Vec<Subida>> {
     let mut st = db.con.prepare_cached("SELECT id, ruta, bytes, recibidos FROM subidas ORDER BY ruta")?;
-    let v = st.query_map([], |f| Ok(Subida { id: f.get(0)?, ruta: f.get(1)?, bytes: f.get(2)?, recibidos: f.get(3)? }))?.collect();
+    let v = st.query_map([], |f| Ok(Subida { id: f.get(0)?, ruta: f.get(1)?, bytes: f.get(2)?, recibidos: f.get(3)?, lista: false }))?.collect();
     v
 }
 
 /// Una subida en curso. Si ya no esta, se explica.
 pub fn subida(db: &Db, id: &str) -> Result<Subida, Rechazo> {
     a_medias(db)?.into_iter().find(|s| s.id == id).ok_or_else(|| Rechazo(StatusCode::NOT_FOUND, "Esa subida ya no existe. Elige el archivo de nuevo.".into()))
+}
+
+/// A que ruta va una subida, en curso o recien terminada.
+pub fn ruta_de(db: &Db, id: &str) -> rusqlite::Result<Option<String>> {
+    db.con.query_row("SELECT ruta FROM subidas WHERE id = ?1 UNION ALL SELECT ruta FROM archivos WHERE id = ?1", params![id], |f| f.get(0)).optional()
 }
 
 /// Lo que ocupan los archivos en el servidor.
@@ -234,13 +295,22 @@ pub fn iniciar(db: &Db, quien: &str, ruta: &str, bytes: i64, huella: &str, libre
     if !(0..=MAX_BYTES).contains(&bytes) {
         return Err(mal("El tamaño del archivo no es válido."));
     }
+    // En una carpeta que se corto a la mitad, los que ya llegaron no se repiten
+    let ya: Option<String> =
+        db.con.query_row("SELECT id FROM archivos WHERE ruta = ?1 COLLATE BINARY AND bytes = ?2 AND huella = ?3", params![ruta, bytes, huella], |f| f.get(0)).optional()?;
+    if let Some(id) = ya {
+        if std::fs::metadata(db.ruta_archivo(&id)).is_ok_and(|m| m.len() == en_disco(bytes) as u64) {
+            let s = Subida { id, ruta: ruta.into(), bytes, recibidos: 0, lista: true };
+            return Ok(Subida { recibidos: s.trozos(), ..s });
+        }
+    }
     let previa: Option<(String, i64, String, i64)> = db
         .con
         .query_row("SELECT id, bytes, huella, recibidos FROM subidas WHERE ruta = ?1", params![ruta], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?)))
         .optional()?;
     if let Some((id, b, h, recibidos)) = previa {
         if b == bytes && h == huella && db.ruta_archivo(&id).exists() {
-            return Ok(Subida { id, ruta: ruta.into(), bytes, recibidos });
+            return Ok(Subida { id, ruta: ruta.into(), bytes, recibidos, lista: false });
         }
         descartar(db, &id)?;
     }
@@ -259,7 +329,7 @@ pub fn iniciar(db: &Db, quien: &str, ruta: &str, bytes: i64, huella: &str, libre
         "INSERT INTO subidas (id, ruta, bytes, huella, recibidos, ultimo, por) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6)",
         params![id, ruta, bytes, huella, hoy, quien],
     )?;
-    Ok(Subida { id, ruta: ruta.into(), bytes, recibidos: 0 })
+    Ok(Subida { id, ruta: ruta.into(), bytes, recibidos: 0, lista: false })
 }
 
 /// Los .exe parten con "MZ": detecta un archivo equivocado con el primer trozo, antes de subirlo entero.
@@ -318,13 +388,13 @@ pub fn comprobar(s: &Subida, donde: &Path, c: &Cifrador, sha: &str) -> Result<()
 pub fn publicar(db: &Db, quien: &str, s: &Subida, sha: &str, anotar: Option<&str>) -> rusqlite::Result<()> {
     let t = db.con.unchecked_transaction()?;
     let viejo: Option<String> = t.query_row("SELECT id FROM archivos WHERE ruta = ?1", params![s.ruta], |f| f.get(0)).optional()?;
-    if t.execute("DELETE FROM subidas WHERE id = ?1", params![s.id])? == 0 {
-        return Ok(()); // otra vez el mismo aviso de termino
-    }
+    let huella: Option<String> = t.query_row("SELECT huella FROM subidas WHERE id = ?1", params![s.id], |f| f.get(0)).optional()?;
+    let Some(huella) = huella else { return Ok(()) }; // otra vez el mismo aviso de termino
+    t.execute("DELETE FROM subidas WHERE id = ?1", params![s.id])?;
     t.execute("DELETE FROM archivos WHERE ruta = ?1", params![s.ruta])?;
     t.execute(
-        "INSERT INTO archivos (ruta, id, bytes, sha256, subido, por) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![s.ruta, s.id, s.bytes, sha, ahora(), quien],
+        "INSERT INTO archivos (ruta, id, bytes, sha256, huella, subido, por) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![s.ruta, s.id, s.bytes, sha, huella, ahora(), quien],
     )?;
     if let Some(que) = anotar {
         historial::anotar(&t, quien, historial::KIT, que)?;
@@ -355,7 +425,39 @@ pub fn quitar(db: &Db, quien: &str, ruta: &str, anotar: &str) -> rusqlite::Resul
     Ok(true)
 }
 
-/// Bota las subidas abandonadas.
+fn borrar(db: &Db, a: &Archivo) -> rusqlite::Result<()> {
+    db.con.execute("DELETE FROM archivos WHERE id = ?1", params![a.id])?;
+    db.borrar_contenido(&a.id);
+    Ok(())
+}
+
+/// Quita los archivos de una carpeta, salvo `menos` (rutas completas). Tambien lo que quedo a medias ahi.
+pub fn quitar_carpeta(db: &Db, carpeta: &str, menos: &[String]) -> rusqlite::Result<()> {
+    for a in lista(db, carpeta)?.into_iter().filter(|a| !menos.contains(&a.ruta)) {
+        borrar(db, &a)?;
+    }
+    for s in a_medias(db)?.into_iter().filter(|s| s.ruta.starts_with(carpeta) && !menos.contains(&s.ruta)) {
+        descartar(db, &s.id)?;
+    }
+    Ok(())
+}
+
+/// Archivos de programas o salas que nunca se terminaron de guardar (se subieron y se cerro la pagina).
+fn sin_dueno(db: &Db, limite: &str) -> rusqlite::Result<Vec<Archivo>> {
+    let programas: HashSet<String> = programas::lista(db)?.into_iter().map(|p| p.id).collect();
+    let salas: HashSet<String> = config_salas::lista(db)?.into_iter().map(|s| s.id.to_lowercase()).collect();
+    Ok(lista(db, "")?
+        .into_iter()
+        .filter(|a| a.subido.as_str() < limite)
+        .filter(|a| match a.ruta.split('/').collect::<Vec<_>>()[..] {
+            ["programas", id, ..] => !programas::RESERVADOS.contains(&id) && !programas.contains(id),
+            ["salas", c, ..] => !salas.contains(&c.trim_start_matches("Sala").to_lowercase()),
+            _ => false,
+        })
+        .collect())
+}
+
+/// Bota las subidas abandonadas y los archivos que nadie usa.
 pub fn limpiar(db: &Db) -> rusqlite::Result<usize> {
     let limite = (chrono::Utc::now() - chrono::Duration::days(DIAS_A_MEDIAS)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let ids: Vec<String> = {
@@ -366,7 +468,11 @@ pub fn limpiar(db: &Db) -> rusqlite::Result<usize> {
     for id in &ids {
         descartar(db, id)?;
     }
-    Ok(ids.len())
+    let sueltos = sin_dueno(db, &limite)?;
+    for a in &sueltos {
+        borrar(db, a)?;
+    }
+    Ok(ids.len() + sueltos.len())
 }
 
 /// Al arrancar: borra contenido que ya nadie usa (quedo de un corte entre dos pasos) y registros de subidas sin contenido.
@@ -445,6 +551,27 @@ pub mod pruebas {
         }
         subir(&db, &c, "programas/visor/vacio.txt", b"").unwrap();
         assert_eq!(bajar(&db, &c, "programas/visor/vacio.txt").unwrap(), b"");
+        // Saltando a cualquier parte
+        let d = datos(2 * BLOQUE + 10);
+        subir(&db, &c, "programas/visor/v.exe", &d).unwrap();
+        let a = buscar(&db, "programas/visor/v.exe").unwrap().unwrap();
+        let mut l = Lector::abrir(&db.ruta_archivo(&a.id), &c, &a.id, &a.ruta, a.bytes).unwrap();
+        for (desde, largo) in [(BLOQUE - 3, 6), (0, 4), (2 * BLOQUE + 5, 5), (BLOQUE, BLOQUE + 10)] {
+            let mut b = vec![0; largo];
+            l.seek(SeekFrom::Start(desde as u64)).unwrap();
+            l.read_exact(&mut b).unwrap();
+            assert!(b == d[desde..desde + largo]);
+        }
+        quitar_carpeta(&db, "programas/visor/", &["programas/visor/vacio.txt".into()]).unwrap();
+        assert_eq!(lista(&db, "programas/visor/").unwrap().len(), 1);
+        // El mismo otra vez ya esta: no se sube
+        assert!(iniciar(&db, "ana", "programas/visor/vacio.txt", 0, "h", None).unwrap().lista);
+        assert!(!iniciar(&db, "ana", "programas/visor/vacio.txt", 0, "otra", None).unwrap().lista);
+        // Lo que se subio y nunca se uso se bota a los dias
+        db.con.execute("UPDATE archivos SET subido = '2020-01-01T00:00:00Z'", []).unwrap();
+        limpiar(&db).unwrap();
+        assert!(buscar(&db, "programas/visor/vacio.txt").unwrap().is_none());
+        assert!(buscar(&db, ruta).unwrap().is_some(), "el kit base se queda");
         // Otra llave no sirve
         assert!(bajar(&db, &Cifrador::nuevo(&llave("b")), ruta).is_err());
         assert!(quitar(&db, "ana", ruta, "Quitó").unwrap());
@@ -542,7 +669,7 @@ pub mod pruebas {
         for si in ["programas/netsupport/Setup.exe", "programas/visor/datos/Año 1.txt", "salas/Sala101/archivos/deepfreeze/DF.exe"] {
             ruta_valida(si).unwrap();
         }
-        for no in ["", "Setup.exe", "config/secretos.json", "motor/modulos/x.ps1", "programas/x", "programas/../motor/x.ps1", "programas//x.exe", "/programas/a/x",
+        for no in ["", "Setup.exe", "config/secretos.json", "motor/modulos/x.ps1", "programas/x", "programas/x/programa.json", "salas/Sala101/sala.json", "salas/x/archivos/a", "programas/../motor/x.ps1", "programas//x.exe", "/programas/a/x",
             "programas/a/x.exe/", r"programas/a\b/x.exe", "programas/a/x:y", "programas/a/nul.txt", "programas/a/COM1", "programas/a/x. ", "programas/a/x.", "programas/a/\u{0}x"] {
             assert!(ruta_valida(no).is_err(), "{no}");
         }

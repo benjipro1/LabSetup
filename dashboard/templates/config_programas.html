@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Programas{% endblock %}
+{% block contenido %}
+{% let pestana = "programas" %}{% include "configurar_tabs.html" %}
+<div><h2 class="grande">Programas</h2><p class="gris">Los que pueden instalar las salas, además de NetSupport, Office y Deep Freeze. Se suben una vez y los usan todas.</p></div>
+{% if !con_llave %}<section class="caja aire"><p>Todavía no se pueden subir programas: pídele a un administrador que active el kit base.</p></section>
+{% else %}
+<section class="caja aire" id="agregar-programa">
+  <h3>Agregar un programa</h3>
+  <p class="gris">Elige su instalador (.exe o .msi). El dashboard averigua cómo instalarlo solo. Si viene en una carpeta con varios archivos, elige la carpeta.</p>
+  <div class="acc" id="elegir-programa"><label class="btn pri elige">Elegir instalador<input type="file" class="oculto" id="un-instalador" accept=".exe,.msi"></label><label class="btn elige" id="con-carpeta">Elegir carpeta<input type="file" class="oculto" id="una-carpeta" webkitdirectory multiple></label><span class="gris chico">Quedan {{ libre }} libres en el servidor.</span></div>
+  <form id="cual-instalador" class="pila" hidden><p id="que-carpeta"></p><div class="campos"><div class="campo ancho-t"><label for="cual">¿Con qué archivo se instala?</label><select class="sel" id="cual" autocomplete="off"></select></div></div>
+    <div class="acc"><button type="submit" class="btn pri">Subir</button><button type="button" class="btn" id="otra-carpeta">Cancelar</button></div></form>
+  <div class="sube" id="subiendo-programa" hidden><progress></progress><span role="status"></span><button type="button" class="simple">Cancelar</button></div>
+  <div class="av mal" id="problema-programa" role="alert" hidden></div>
+</section>
+{% endif %}
+{% if programas.is_empty() %}<p class="gris">Todavía no hay programas.</p>{% else %}
+<ul class="caja cosas">
+{% for f in programas %}
+  <li><div><b><a href="/configurar/programa/{{ f.p.id }}">{{ f.p.nombre }}</a></b><span class="gris chico">{{ f.p.como() }}. {{ f.tamano }}.</span>
+    <span class="gris chico">{% if f.usan.is_empty() %}Ninguna sala lo usa todavía{% else %}Lo {% if f.usan.len() == 1 %}usa{% else %}usan{% endif %} {{ f.usan|join(", ") }}{% endif %}</span></div>
+    {% if f.completo %}<span class="tag g-ok">Guardado</span>{% else %}<span class="tag g-error">Súbelo de nuevo</span>{% endif %}
+    <div class="acc"><a class="btn" href="/configurar/programa/{{ f.p.id }}" aria-label="Editar {{ f.p.nombre }}">Editar</a></div></li>
+{% endfor %}
+</ul>{% endif %}
+<script src="/static/subidas.js?v={{ comun.recursos }}"></script>
+<script src="/static/configurar.js?v={{ comun.recursos }}"></script>
+{% endblock %}

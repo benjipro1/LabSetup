@@ -8,16 +8,8 @@
   function pintar() {
     piezas().forEach(function (li) {
       var s = S.todas().filter(function (x) { return x.ruta === li.dataset.pieza && x.estado !== 'lista'; })[0], caja = li.querySelector('.sube');
-      caja.hidden = !s;
       li.classList.toggle('subiendo', !!s && S.activa(s));
-      if (!s) return;
-      caja.classList.toggle('t-error', s.estado === 'mal');
-      caja.querySelector('span').textContent = S.texto(s);
-      var b = caja.querySelector('progress');
-      b.hidden = s.estado === 'mal';
-      b.max = s.total || 1;
-      b.value = s.enviados;
-      caja.querySelector('button').textContent = s.estado === 'mal' ? 'Cerrar' : 'Cancelar';
+      S.pintar(caja, s);
     });
   }
   /** Pone al dia lo que dice el servidor sin tocar los formularios que se esten llenando. */

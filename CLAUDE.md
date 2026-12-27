@@ -94,6 +94,9 @@ trabajo real.
   (`cifrado.rs`), y cada valor o bloque va atado a su lugar: **mover o renombrar algo obliga a cifrarlo de nuevo.**
   - Una clave nunca va en una página, un mensaje, el Historial ni un `println!`, tampoco al devolver un formulario con error.
   - El disco se lee y escribe sin tomar la base (`almacen::recibir`). `ruta_valida` decide qué se puede guardar.
+- Configurar (`src/configurar.rs`, operadores): `config_salas.rs` (sala.json, `Escrito` = lo del asistente, `validar` por paso y
+  `faltas`), `programas.rs` (programa.json) y `detector.rs`. Todo se revisa y calcula en Rust; `static/configurar.js` solo
+  muestra. Exige una persona con cuenta (`Identidad::es_persona`): el token de servicio va en los pendrives.
 - Alertas (`src/equipos.rs`): comparan la serie y el nombre del reporte más reciente de cada uno. `Get-Serie` del
   motor pone el nombre del equipo si la BIOS no trae serie: esas y las de relleno se ignoran. Las salas y lo
   exportado usan `db.visibles()` (sin los ocultos y solo la ronda actual); `db.sin_ocultos()` suma las rondas

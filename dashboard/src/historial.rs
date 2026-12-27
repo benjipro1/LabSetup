@@ -8,8 +8,9 @@ pub const USUARIOS: &str = "Usuarios";
 pub const SALAS: &str = "Salas";
 pub const ARCHIVOS: &str = "Archivos";
 pub const EQUIPOS: &str = "Equipos";
+pub const PROGRAMAS: &str = "Programas";
 pub const KIT: &str = "Kit base";
-pub const SECCIONES: [&str; 5] = [USUARIOS, EQUIPOS, SALAS, KIT, ARCHIVOS];
+pub const SECCIONES: [&str; 6] = [USUARIOS, EQUIPOS, SALAS, PROGRAMAS, KIT, ARCHIVOS];
 
 pub struct Anotacion {
     pub cuando: String,

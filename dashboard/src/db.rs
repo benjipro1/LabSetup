@@ -160,8 +160,21 @@ CREATE TABLE IF NOT EXISTS archivos (
     id     TEXT NOT NULL UNIQUE,
     bytes  INTEGER NOT NULL,
     sha256 TEXT NOT NULL,
+    huella TEXT NOT NULL,
     subido TEXT NOT NULL,
     por    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS config_salas (
+    id      TEXT PRIMARY KEY COLLATE NOCASE,
+    datos   TEXT NOT NULL,
+    editado TEXT NOT NULL,
+    por     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS config_programas (
+    id      TEXT PRIMARY KEY,
+    datos   TEXT NOT NULL,
+    editado TEXT NOT NULL,
+    por     TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS subidas (
     id        TEXT PRIMARY KEY,

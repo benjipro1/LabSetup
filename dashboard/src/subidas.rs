@@ -15,6 +15,7 @@ use crate::almacen::{self, Rechazo};
 use crate::auth::Identidad;
 use crate::cifrado::{Cifrador, Llave};
 use crate::vista::tamano;
+use crate::programas::RESERVADOS;
 use crate::{con_db, kit, Estado};
 
 impl IntoResponse for Rechazo {
@@ -33,9 +34,25 @@ pub async fn desde_la_pagina(req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
-/// El kit base es de los administradores.
-fn permitido(id: &Identidad) -> Result<(), Rechazo> {
-    if id.admin { Ok(()) } else { Err(Rechazo(StatusCode::FORBIDDEN, "Solo un administrador puede subir estos archivos.".into())) }
+/// El kit base es de los administradores; lo de los programas y las salas, de cualquier persona con cuenta.
+fn permitido(id: &Identidad, ruta: &str) -> Result<(), Rechazo> {
+    let del_kit = !ruta.to_lowercase().starts_with("salas/") && ruta.split('/').nth(1).is_none_or(|c| RESERVADOS.contains(&c.to_lowercase().as_str()));
+    match (id.admin, del_kit, id.es_persona()) {
+        (true, _, _) | (_, false, true) => Ok(()),
+        (_, true, _) => Err(Rechazo(StatusCode::FORBIDDEN, "Solo un administrador puede subir estos archivos.".into())),
+        _ => Err(Rechazo(StatusCode::FORBIDDEN, "Para subir archivos hay que entrar con una cuenta.".into())),
+    }
+}
+
+/// Lo mismo, para una subida en curso.
+async fn permitida(st: &Arc<Estado>, id: &Identidad, subida: &str) -> Result<(), Rechazo> {
+    if id.admin {
+        return Ok(());
+    }
+    let subida = subida.to_string();
+    let ruta = con_db(st, move |db| almacen::ruta_de(db, &subida)).await?;
+    // Si ya no esta, quien la pide lo sabra despues; una persona cualquiera no aprende nada con eso
+    permitido(id, ruta.as_deref().unwrap_or("programas/x/x"))
 }
 
 fn cifrador(st: &Estado) -> Result<Cifrador, Rechazo> {
@@ -59,16 +76,16 @@ pub struct Inicio {
 }
 
 pub async fn iniciar(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Json(i): Json<Inicio>) -> Respuesta {
-    permitido(&id)?;
+    permitido(&id, &i.ruta)?;
     cifrador(&st)?;
     let libre = almacen::espacio(&st.cfg.datos).map(|e| e.0);
     let huella: String = i.huella.chars().take(100).collect();
     let s = con_db(&st, move |db| almacen::iniciar(db, &id.quien, &i.ruta, i.bytes, &huella, libre)).await?;
-    Ok(Json(serde_json::json!({ "id": s.id, "trozo": almacen::TROZO, "recibidos": s.recibidos })))
+    Ok(Json(serde_json::json!({ "id": s.id, "trozo": almacen::TROZO, "recibidos": s.recibidos, "lista": s.lista })))
 }
 
 pub async fn trozo(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Path((subida, n)): Path<(String, i64)>, datos: Bytes) -> Respuesta {
-    permitido(&id)?;
+    permitida(&st, &id, &subida).await?;
     let c = cifrador(&st)?;
     let recibidos = en_disco(move || almacen::recibir(|| st.base(), &subida, &c, n, &datos)).await?;
     Ok(Json(serde_json::json!({ "recibidos": recibidos })))
@@ -80,7 +97,7 @@ pub struct Final {
 }
 
 pub async fn terminar(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Path(subida): Path<String>, Json(f): Json<Final>) -> Respuesta {
-    permitido(&id)?;
+    permitida(&st, &id, &subida).await?;
     let c = cifrador(&st)?;
     let sha = f.sha256.trim().to_lowercase();
     en_disco(move || {
@@ -102,9 +119,10 @@ pub async fn terminar(State(st): State<Arc<Estado>>, Extension(id): Extension<Id
                 return Err(e);
             }
         }
-        let que = kit::pieza(&s.ruta).map(|p| p.nombre).unwrap_or(&s.ruta);
+        // Lo de un programa o una sala queda en el historial al guardarlos
+        let anotar = kit::pieza(&s.ruta).map(|p| format!("Subió {} ({})", p.nombre, tamano(s.bytes)));
         println!("[subidas] {}: {} ({})", id.quien, s.ruta, tamano(s.bytes));
-        almacen::publicar(&st.base(), &id.quien, &s, &sha, Some(&format!("Subió {que} ({})", tamano(s.bytes))))?;
+        almacen::publicar(&st.base(), &id.quien, &s, &sha, anotar.as_deref())?;
         Ok(())
     })
     .await?;
@@ -112,7 +130,7 @@ pub async fn terminar(State(st): State<Arc<Estado>>, Extension(id): Extension<Id
 }
 
 pub async fn descartar(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Path(subida): Path<String>) -> Respuesta {
-    permitido(&id)?;
+    permitida(&st, &id, &subida).await?;
     con_db(&st, move |db| almacen::descartar(db, &subida)).await?;
     Ok(Json(serde_json::json!({ "ok": true })))
 }

@@ -1,0 +1,34 @@
+<div id="programa" class="pila" hx-target="this" hx-swap="outerHTML" data-id="{{ d.f.p.id }}">
+<div class="cab"><div><p class="ruta"><a href="/configurar/programas">Programas</a> /</p><h1>{{ d.f.p.nombre }}</h1>
+  <p class="gris">{{ d.f.tamano }}. {% if d.f.usan.is_empty() %}Ninguna sala lo usa todavía: se marca en el paso 4 de la sala.{% else %}Lo {% if d.f.usan.len() == 1 %}usa{% else %}usan{% endif %} {{ d.f.usan|join(", ") }}.{% endif %}</p></div>
+  <form hx-post="/configurar/programa/{{ d.f.p.id }}/eliminar" hx-confirm="¿Eliminar {{ d.f.p.nombre }}?" data-detalle="Se borran sus archivos del servidor. Los pendrives ya preparados siguen funcionando." data-boton="Eliminar"><button type="submit" class="btn">Eliminar</button></form></div>
+{% if !d.mensaje.is_empty() %}<div class="av{% if d.mal %} mal{% endif %}" role="status"><span>{{ d.mensaje }}</span></div>{% endif %}
+{% if d.nuevo %}
+<div class="av{% if d.f.p.tipo == "asistente" %} ojo{% endif %}" role="status"><span>{% if d.f.p.tipo == "asistente" %}Se guardó, pero no se reconoce cómo instalarlo solo: en cada PC se abrirá su asistente para completarlo a mano. Si conoces sus opciones de instalación sin ventanas, ponlas en Opciones avanzadas.{% else if d.f.p.tipo == "copiar" %}Se guardó. Se copiará completo a cada PC: revisa a qué carpeta y qué archivo se abre.{% else %}Se guardó y se instala solo, sin ventanas. Revisa el nombre y listo.{% endif %}</span></div>
+{% endif %}
+{% if !d.f.completo %}<div class="av mal"><span>Sus archivos no están en el servidor.{% if d.un_archivo %} Elige de nuevo su instalador.{% else %} Elimínalo y agrégalo otra vez.{% endif %}</span></div>{% endif %}
+<form class="caja aire" hx-post="/configurar/programa/{{ d.f.p.id }}">
+  <div class="campos">
+    <div class="campo"><label for="p-nombre">Nombre</label><input id="p-nombre" name="nombre" value="{{ d.c.nombre }}" maxlength="80" autocomplete="off" required></div>
+    {% if d.f.p.tipo == "copiar" %}<input type="hidden" name="tipo" value="copiar">
+    <div class="campo"><label for="p-destino">A qué carpeta del PC se copia</label><input id="p-destino" class="mono" name="destino" value="{{ d.c.destino }}" maxlength="250" autocomplete="off" spellcheck="false" required></div>
+    <div class="campo"><label for="p-acceso">Acceso directo en el escritorio</label><select class="sel" id="p-acceso" name="acceso" autocomplete="off"><option value="">Ninguno</option>{% for x in d.ejecutables %}<option{% if *x == d.c.acceso %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+    {% else %}<div class="campo"><label for="p-tipo">Cómo se instala</label><select class="sel" id="p-tipo" name="tipo" autocomplete="off">{% for t in d.f.p.tipos() %}<option value="{{ t.0 }}"{% if t.0 == d.c.tipo %} selected{% endif %}>{{ t.1 }}</option>{% endfor %}</select></div>{% endif %}
+  </div>
+  <details{% if d.mal %} open{% endif %}><summary>Opciones avanzadas</summary>
+    <div class="campos">
+      {% if d.f.p.tipo != "copiar" %}<div class="campo ancho-t"><label for="p-argumentos">Opciones de instalación</label><input id="p-argumentos" class="mono" name="argumentos" value="{{ d.c.argumentos }}" maxlength="500" autocomplete="off" spellcheck="false"><span class="gris chico">Lo que se agrega al instalador para que no pregunte nada. Las indica quien hizo el programa.</span></div>{% endif %}
+      <div class="campo"><label for="p-ver">Para saber si quedó instalado</label><select class="sel" id="p-ver" name="ver_tipo" autocomplete="off">{% for v in [("desinstalar", "Buscarlo en Programas instalados"), ("archivo", "Buscar un archivo o carpeta"), ("ninguno", "No comprobar")] %}<option value="{{ v.0 }}"{% if v.0 == d.c.ver_tipo %} selected{% endif %}>{{ v.1 }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="p-valor">Qué buscar</label><input id="p-valor" class="mono" name="ver_valor" value="{{ d.c.ver_valor }}" maxlength="250" autocomplete="off" spellcheck="false"><span class="gris chico">Parte del nombre, o la ruta del archivo.</span></div>
+      <div class="campo"><label for="p-minutos">Minutos que puede tardar</label><input id="p-minutos" name="minutos" type="number" min="1" max="240" value="{{ d.c.minutos }}" required></div>
+      <div class="campo"><label for="p-codigos">Códigos de salida válidos</label><input id="p-codigos" name="codigos" value="{{ d.c.codigos }}" maxlength="100" autocomplete="off" placeholder="0, 3010, 1641"><span class="gris chico">En blanco: los normales de Windows.</span></div>
+    </div>
+    {% if !d.acciones.is_empty() %}<h3>Después de instalar</h3><ol class="lista">{% for a in d.acciones %}<li>{{ a }}</li>{% endfor %}</ol>{% endif %}
+  </details>
+  <div><button type="submit" class="btn pri">Guardar</button></div>
+</form>
+{% if d.un_archivo %}<section class="caja plazo"><div><h3>Instalador</h3><p class="gris largo">{{ d.f.p.instalador }}. Al salir una versión nueva, súbela aquí: las salas que lo usan no cambian.</p></div>
+  <label class="btn elige">Cambiar instalador<input type="file" class="oculto" id="otro-instalador" accept=".exe,.msi"></label>
+  <div class="sube todo-a" id="subiendo-programa" hidden><progress></progress><span role="status"></span><button type="button" class="simple">Cancelar</button></div>
+  <div class="av mal" id="problema-programa" role="alert" hidden></div></section>{% endif %}
+</div>

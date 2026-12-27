@@ -189,7 +189,7 @@ struct PaginaHistorial {
     comun: Comun,
     anotaciones: Vec<Anotacion>,
     personas: Vec<(String, String)>,
-    secciones: [&'static str; 5],
+    secciones: [&'static str; 6],
     quien: String,
     seccion: String,
     /// Cuantas mostrar con "Mostrar más"; None = ya estan todas.

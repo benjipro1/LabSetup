@@ -1,27 +1,16 @@
 <div id="salas" class="pila" hx-target="this" hx-swap="outerHTML">
 <div>
   <h2 class="grande">Salas</h2>
-  <p class="gris">Agrega las que todavía no empiezan para verlas en 0%, o inicia una ronda nueva cuando vuelvas a clonar.</p>
+  <p class="gris">Inicia una ronda nueva cuando vuelvas a clonar una sala. Las salas se crean en <a class="enlace" href="/configurar/salas">Configurar</a>.</p>
 </div>
 {% if !d.mensaje.is_empty() %}
 <div class="av{% if d.mal %} mal{% endif %}" role="status"><span>{{ d.mensaje }}</span>
 {% if let Some(r) = d.deshacer %}<form hx-post="/admin/salas/deshacer"><input type="hidden" name="ronda" value="{{ r }}"><button type="submit">Deshacer</button></form>{% endif %}
 </div>
 {% endif %}
-<details class="caja agregar"{% if d.abierto %} open{% endif %}>
-  <summary>Agregar sala</summary>
-  <form hx-post="/admin/salas/agregar">
-    <p class="gris">El número y el prefijo deben ser los mismos del pendrive: así los reportes llegan a esta sala.</p>
-    <label for="sala-nombre">Nombre<input id="sala-nombre" name="nombre" value="{{ d.nueva.nombre }}" maxlength="60" autocomplete="off" placeholder="Laboratorio 101" required></label>
-    <label for="sala-id">Número de sala<input id="sala-id" name="id" value="{{ d.nueva.id }}" maxlength="40" autocomplete="off" placeholder="101" required></label>
-    <label for="sala-prefijo">Prefijo de los equipos<input id="sala-prefijo" name="prefijo" value="{{ d.nueva.prefijo }}" maxlength="15" autocomplete="off" placeholder="SEDWSA01LC01" required></label>
-    <label for="sala-cantidad">Equipos de alumnos<input id="sala-cantidad" name="cantidad" type="number" min="1" max="400" value="{{ d.nueva.cantidad }}" required></label>
-    <button type="submit" class="btn pri">Agregar</button>
-  </form>
-</details>
 <div class="caja fichas">
 {% if d.salas.is_empty() %}
-<p class="aire gris">Todavía no hay salas. Aparecen con el primer reporte, o puedes agregarlas aquí.</p>
+<p class="aire gris">Todavía no hay salas. Aparecen al crearlas en Configurar o con su primer reporte.</p>
 {% else %}
 <table>
   <thead><tr><th scope="col">Sala</th><th scope="col">Avance</th><th scope="col">Equipos</th><th scope="col">Distribución</th><th scope="col">Ronda</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>

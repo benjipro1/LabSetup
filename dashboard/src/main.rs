@@ -15,7 +15,10 @@ mod ayuda;
 mod cifrado;
 mod claves;
 mod config;
+mod config_salas;
+mod configurar;
 mod db;
+mod detector;
 mod distribucion;
 mod equipos;
 mod exportar;
@@ -23,6 +26,7 @@ mod historial;
 mod ingesta;
 mod kit;
 mod nomenclatura;
+mod programas;
 mod reporte;
 mod respaldo;
 mod salas;
@@ -107,7 +111,6 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin/archivos/retencion", post(admin_archivos::retencion))
         .route("/admin/respaldo", get(admin_archivos::respaldo))
         .route("/admin/salas", get(admin_salas::pagina))
-        .route("/admin/salas/agregar", post(admin_salas::agregar))
         .route("/admin/salas/quitar", post(admin_salas::quitar))
         .route("/admin/salas/ronda", post(admin_salas::ronda))
         .route("/admin/salas/deshacer", post(admin_salas::deshacer))
@@ -121,6 +124,22 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin/kit/empezar", post(admin_kit::empezar))
         .route("/admin/historial", get(admin::historial))
         .route_layer(middleware::from_fn(admin::solo_admin));
+    // Salas y programas: cualquier persona con cuenta (ver configurar.rs)
+    let configurar = Router::new()
+        .route("/configurar", get(configurar::inicio))
+        .route("/configurar/salas", get(configurar::salas))
+        .route("/configurar/salas/nueva", get(configurar::sala_nueva))
+        .route("/configurar/salas/revisar", post(configurar::revisar))
+        .route("/configurar/salas/guardar", post(configurar::guardar_sala))
+        .route("/configurar/salas/eliminar", post(configurar::eliminar_sala))
+        .route("/configurar/sala/{id}", get(configurar::sala_editar))
+        .route("/configurar/programas", get(configurar::programas))
+        .route("/configurar/programas/preparar", post(configurar::preparar))
+        .route("/configurar/programas/crear", post(configurar::crear))
+        .route("/configurar/programa/{id}", get(configurar::programa).post(configurar::cambiar_programa))
+        .route("/configurar/programa/{id}/instalador", post(configurar::cambiar_instalador))
+        .route("/configurar/programa/{id}/eliminar", post(configurar::eliminar_programa))
+        .route_layer(middleware::from_fn(configurar::con_cuenta));
     // Subir archivos del pendrive: el permiso depende de a que carpeta van (ver subidas.rs)
     let subidas = Router::new()
         .route("/subidas", post(subidas::iniciar))
@@ -131,6 +150,7 @@ pub fn rutas(st: Arc<Estado>) -> Router {
     Router::new()
         .merge(panel)
         .merge(subidas)
+        .merge(configurar)
         .route("/", get(web::avance))
         .route("/fragmento/avance", get(web::avance_fragmento))
         .route("/sala/{id}", get(web::sala))
