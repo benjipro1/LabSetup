@@ -89,6 +89,11 @@ trabajo real.
   `LABSETUP_ADMINS` son fijos. Toda ruta nueva del panel va dentro de `panel` en `rutas()` (main.rs): ahí
   `solo_admin` exige el rol y, para los cambios, la cabecera de htmx (contra CSRF). Los cambios se anotan con
   `historial::anotar` en la misma transacción.
+- Kit base (`src/admin_kit.rs`): `claves.rs` (claves), `almacen.rs` (archivos por bloques cifrados), `subidas.rs` (envíos de
+  16 MB desde `static/subidas.js`), `kit.rs` (qué falta) y `nomenclatura.rs`. Todo se cifra con `LABSETUP_LLAVE`
+  (`cifrado.rs`), y cada valor o bloque va atado a su lugar: **mover o renombrar algo obliga a cifrarlo de nuevo.**
+  - Una clave nunca va en una página, un mensaje, el Historial ni un `println!`, tampoco al devolver un formulario con error.
+  - El disco se lee y escribe sin tomar la base (`almacen::recibir`). `ruta_valida` decide qué se puede guardar.
 - Alertas (`src/equipos.rs`): comparan la serie y el nombre del reporte más reciente de cada uno. `Get-Serie` del
   motor pone el nombre del equipo si la BIOS no trae serie: esas y las de relleno se ignoran. Las salas y lo
   exportado usan `db.visibles()` (sin los ocultos y solo la ronda actual); `db.sin_ocultos()` suma las rondas

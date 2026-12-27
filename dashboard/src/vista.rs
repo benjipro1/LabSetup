@@ -45,7 +45,12 @@ pub fn duracion(inicio: &str, fin: &str) -> String {
 }
 
 pub fn tamano(b: i64) -> String {
-    if b >= 1024 * 1024 { format!("{:.1} MB", b as f64 / 1048576.0) } else { format!("{} KB", (b + 1023) / 1024) }
+    const MB: f64 = 1048576.0;
+    match b as f64 {
+        x if x >= 1024.0 * MB => format!("{:.1} GB", x / 1024.0 / MB).replace('.', ","),
+        x if x >= MB => format!("{:.1} MB", x / MB).replace('.', ","),
+        _ => format!("{} KB", (b + 1023) / 1024),
+    }
 }
 
 // ------------------------------------------------------------------ estados

@@ -5,11 +5,15 @@
 mod admin;
 mod admin_archivos;
 mod admin_equipos;
+mod admin_kit;
 mod admin_salas;
+mod almacen;
 mod api;
 mod archivos;
 mod auth;
 mod ayuda;
+mod cifrado;
+mod claves;
 mod config;
 mod db;
 mod distribucion;
@@ -17,9 +21,12 @@ mod equipos;
 mod exportar;
 mod historial;
 mod ingesta;
+mod kit;
+mod nomenclatura;
 mod reporte;
 mod respaldo;
 mod salas;
+mod subidas;
 mod usuarios;
 mod vista;
 mod web;
@@ -29,7 +36,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{middleware, Router};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -38,15 +45,23 @@ pub struct Estado {
     pub cfg: config::Config,
     pub db: std::sync::Mutex<db::Db>,
     pub claves_access: tokio::sync::Mutex<auth::ClavesAccess>,
+    /// Con que se cifra lo que va en el pendrive. Cambia solo si se empieza de nuevo con otra llave.
+    pub llave: std::sync::RwLock<cifrado::Llave>,
+}
+
+impl Estado {
+    pub fn llave(&self) -> cifrado::Llave {
+        self.llave.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+    pub fn base(&self) -> std::sync::MutexGuard<'_, db::Db> {
+        self.db.lock().unwrap_or_else(|e| e.into_inner())
+    }
 }
 
 /// Ejecuta `f` con la base de datos fuera del hilo de async (SQLite bloquea).
 pub async fn con_db<T: Send + 'static>(st: &Arc<Estado>, f: impl FnOnce(&db::Db) -> T + Send + 'static) -> T {
     let st = st.clone();
-    tokio::task::spawn_blocking(move || {
-        let db = st.db.lock().unwrap_or_else(|e| e.into_inner());
-        f(&db)
-    })
+    tokio::task::spawn_blocking(move || f(&st.base()))
     .await
     .expect("tarea de base de datos")
 }
@@ -96,10 +111,26 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin/salas/quitar", post(admin_salas::quitar))
         .route("/admin/salas/ronda", post(admin_salas::ronda))
         .route("/admin/salas/deshacer", post(admin_salas::deshacer))
+        .route("/admin/kit", get(admin_kit::pagina))
+        .route("/admin/kit/clave", post(admin_kit::guardar_clave))
+        .route("/admin/kit/clave/quitar", post(admin_kit::quitar_clave))
+        .route("/admin/kit/codigo", post(admin_kit::guardar_codigo))
+        .route("/admin/kit/codigo/quitar", post(admin_kit::quitar_codigo))
+        .route("/admin/kit/archivo", get(admin_kit::descargar))
+        .route("/admin/kit/archivo/quitar", post(admin_kit::quitar_archivo))
+        .route("/admin/kit/empezar", post(admin_kit::empezar))
         .route("/admin/historial", get(admin::historial))
         .route_layer(middleware::from_fn(admin::solo_admin));
+    // Subir archivos del pendrive: el permiso depende de a que carpeta van (ver subidas.rs)
+    let subidas = Router::new()
+        .route("/subidas", post(subidas::iniciar))
+        .route("/subidas/{id}", delete(subidas::descartar))
+        .route("/subidas/{id}/terminar", post(subidas::terminar))
+        .route("/subidas/{id}/{trozo}", put(subidas::trozo).layer(DefaultBodyLimit::max(almacen::TROZO + 1024)))
+        .route_layer(middleware::from_fn(subidas::desde_la_pagina));
     Router::new()
         .merge(panel)
+        .merge(subidas)
         .route("/", get(web::avance))
         .route("/fragmento/avance", get(web::avance_fragmento))
         .route("/sala/{id}", get(web::sala))
@@ -179,9 +210,24 @@ async fn main() {
         Ok(d) => println!("  Retención : los logs se borran a los {d} días"),
         Err(e) => eprintln!("  Retención : no se pudo leer ({e})"),
     }
+    let llave = match cifrado::revisar(&db, cfg.llave.as_ref()) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("No se pudo revisar la llave: {e}");
+            std::process::exit(3);
+        }
+    };
+    match &llave {
+        cifrado::Llave::Falta => println!("  Kit base  : desactivado (falta LABSETUP_LLAVE)"),
+        cifrado::Llave::Otra => eprintln!("  [!] LABSETUP_LLAVE no es la que se usó para cifrar las claves guardadas: el kit base queda desactivado."),
+        cifrado::Llave::Lista(_) => println!("  Kit base  : cifrado con LABSETUP_LLAVE"),
+    }
+    if let Err(e) = almacen::ordenar(&db) {
+        eprintln!("  [!] No se pudieron revisar los archivos guardados: {e}");
+    }
     let puerto = cfg.puerto;
     let retencion = cfg.retencion_dias;
-    let st = Arc::new(Estado { cfg, db: std::sync::Mutex::new(db), claves_access: Default::default() });
+    let st = Arc::new(Estado { cfg, db: std::sync::Mutex::new(db), claves_access: Default::default(), llave: std::sync::RwLock::new(llave) });
 
     // Siempre corre: el plazo se puede cambiar en el panel sin reiniciar
     let st2 = st.clone();
@@ -191,6 +237,11 @@ async fn main() {
                 Ok(0) => {}
                 Ok(n) => println!("[retención] {n} log(s) borrados por antigüedad"),
                 Err(e) => eprintln!("[retención] error: {e}"),
+            }
+            match con_db(&st2, almacen::limpiar).await {
+                Ok(0) => {}
+                Ok(n) => println!("[subidas] {n} a medias se descartaron por antigüedad"),
+                Err(e) => eprintln!("[subidas] error: {e}"),
             }
             tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
         }

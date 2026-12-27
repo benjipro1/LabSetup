@@ -20,6 +20,10 @@ const LEEME: &str = "RESPALDO DEL DASHBOARD DE LABSETUP
 Contiene:
   labsetup.db   reportes, salas, usuarios e historial (SQLite)
   logs/         registros de los equipos
+  archivos/     instaladores del pendrive, cifrados (solo si se pidieron)
+
+Las claves (Wi-Fi, cuentas, Office, licencia) van en labsetup.db, cifradas. Para usarlas hace falta la misma
+LABSETUP_LLAVE con que se guardaron: NO viene en este respaldo. Guardala aparte.
 
 Para restaurarlo sigue la guia, seccion \"Datos y respaldo\":
   https://github.com/benjipro1/LabSetup/blob/main/docs/dashboard.md
@@ -46,14 +50,15 @@ pub fn limpiar_copias(carpeta: &Path) {
     }
 }
 
-/// Escribe el .zip en `salida`.
-pub fn escribir(salida: impl Write, base: &Path, dir_logs: &Path) -> io::Result<()> {
+/// Escribe el .zip en `salida`. `archivos`: contenido cifrado de los instaladores, si se pidieron.
+pub fn escribir(salida: impl Write, base: &Path, dir_logs: &Path, archivos: &[PathBuf]) -> io::Result<()> {
     let mut z = zip::ZipWriter::new_stream(salida);
     let op = SimpleFileOptions::default().large_file(true);
     z.start_file("LEEME.txt", op)?;
     z.write_all(LEEME.as_bytes())?;
     z.start_file("labsetup.db", op)?;
     io::copy(&mut std::fs::File::open(base)?, &mut z)?;
+    let nombre = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let mut carpetas: Vec<_> = std::fs::read_dir(dir_logs)?.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
     carpetas.sort();
     for c in carpetas {
@@ -62,10 +67,16 @@ pub fn escribir(salida: impl Write, base: &Path, dir_logs: &Path) -> io::Result<
         for l in logs {
             // Si justo se borro, se omite
             let Ok(mut f) = std::fs::File::open(&l) else { continue };
-            let nombre = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
             z.start_file(format!("logs/{}/{}", nombre(&c), nombre(&l)), op)?;
             io::copy(&mut f, &mut z)?;
         }
+    }
+    // Lo cifrado no se comprime
+    let tal_cual = op.compression_method(zip::CompressionMethod::Stored);
+    for a in archivos {
+        let Ok(mut f) = std::fs::File::open(a) else { continue };
+        z.start_file(format!("archivos/{}", nombre(a)), tal_cual)?;
+        io::copy(&mut f, &mut z)?;
     }
     z.finish()?.into_inner().flush()
 }
@@ -121,6 +132,9 @@ impl futures_core::Stream for Cuerpo {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use crate::almacen::{self, pruebas::subir};
+    use crate::cifrado::{pruebas::llave, Cifrador};
+    use crate::claves;
     use crate::ingesta;
     use crate::reporte::sha256_hex;
 
@@ -133,9 +147,15 @@ mod pruebas {
         v["log"]["sha256"] = sha256_hex(log.as_bytes()).into();
         v["log"]["bytes"] = log.len().into();
         ingesta::reporte(&db, &v, Some(log.as_bytes()), "api").unwrap();
+        let c = Cifrador::nuevo(&llave("a"));
+        let ruta = "programas/netsupport/Setup.exe";
+        subir(&db, &c, ruta, b"MZ instalador").unwrap();
+        claves::guardar(&db, &c, "ana", claves::red("LAB_WIFI", "clave-wifi").unwrap()).unwrap();
+        let archivos = [db.ruta_archivo(&almacen::buscar(&db, ruta).unwrap().unwrap().id)];
         let base = copiar_base(&db, &dir).unwrap();
-        let mut datos = Vec::new();
-        escribir(&mut datos, &base, &db.dir_logs).unwrap();
+        let (mut datos, mut sin) = (Vec::new(), Vec::new());
+        escribir(&mut datos, &base, &db.dir_logs, &archivos).unwrap();
+        escribir(&mut sin, &base, &db.dir_logs, &[]).unwrap();
         limpiar_copias(&dir);
         assert!(!base.exists());
         // Restaurar = extraer en una carpeta vacia y abrir
@@ -145,6 +165,12 @@ mod pruebas {
         assert_eq!(db2.ejecuciones().unwrap().len(), 1);
         assert_eq!(std::fs::read_to_string(db2.ruta_log(&sha256_hex(log.as_bytes()))).unwrap(), log);
         assert!(otra.join("LEEME.txt").exists());
+        assert_eq!(claves::pruebas::leer(&db2, &c, claves::Tipo::Red, "", "LAB_WIFI").unwrap(), "clave-wifi");
+        assert!(almacen::buscar(&db2, ruta).unwrap().unwrap().presente);
+        // Sin los instaladores: se sabe cuales habia, y que faltan
+        let tercera = dir.join("sin-instaladores");
+        zip::ZipArchive::new(io::Cursor::new(sin)).unwrap().extract(&tercera).unwrap();
+        assert!(!almacen::buscar(&Db::abrir(&tercera).unwrap(), ruta).unwrap().unwrap().presente);
         std::fs::remove_dir_all(dir).ok();
     }
 }

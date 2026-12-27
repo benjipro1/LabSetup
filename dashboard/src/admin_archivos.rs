@@ -9,6 +9,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::{Extension, Form};
 use serde::Deserialize;
 
+use crate::almacen;
 use crate::archivos::{self, Registro};
 use crate::auth::Identidad;
 use crate::historial;
@@ -19,6 +20,7 @@ use crate::{con_db, Estado};
 
 const PAGINA: usize = 25;
 const RESPALDO: &str = "Descargó un respaldo";
+const RESPALDO_COMPLETO: &str = "Descargó un respaldo con los instaladores";
 
 #[derive(Deserialize, Default, Clone)]
 #[serde(default)]
@@ -56,6 +58,8 @@ struct Datos {
     por_confirmar: Option<(u32, String, i64)>,
     /// Cuando se descargo el ultimo respaldo.
     respaldo: String,
+    /// Lo que ocupan los instaladores del pendrive (vacio = no hay).
+    instaladores: String,
     mensaje: String,
     mal: bool,
 }
@@ -79,8 +83,11 @@ fn registros(n: usize) -> String {
 
 async fn datos(st: &Arc<Estado>, f: Filtro) -> Result<Datos, Falla> {
     let def = st.cfg.retencion_dias;
-    let (todos, retencion, ultimo) =
-        con_db(st, move |db| -> rusqlite::Result<_> { Ok((archivos::lista(db)?, archivos::retencion(db, def)?, historial::ultimo(db, RESPALDO)?)) }).await?;
+    let (todos, retencion, ultimo, instaladores) = con_db(st, move |db| -> rusqlite::Result<_> {
+        let ultimo = historial::ultimo(db, RESPALDO)?.into_iter().chain(historial::ultimo(db, RESPALDO_COMPLETO)?).max_by(|a, b| a.cuando.cmp(&b.cuando));
+        Ok((archivos::lista(db)?, archivos::retencion(db, def)?, ultimo, almacen::lista(db, "")?.iter().filter(|a| a.presente).map(|a| a.bytes).sum::<i64>()))
+    })
+    .await?;
     let nombre = |r: &Registro| match (r.sala_id.is_empty(), r.sala.is_empty()) {
         (true, _) => "Sin sala".to_string(),
         (_, true) => format!("Sala {}", r.sala_id),
@@ -135,6 +142,7 @@ async fn datos(st: &Arc<Estado>, f: Filtro) -> Result<Datos, Falla> {
             Some(a) if a.quien.is_empty() => format!("El último, {}.", vista::hace(&a.cuando)),
             Some(a) => format!("El último, {}, por {}.", vista::hace(&a.cuando), a.nombre),
         },
+        instaladores: if instaladores > 0 { vista::tamano(instaladores) } else { String::new() },
         mensaje: String::new(),
         mal: false,
         f,
@@ -234,14 +242,23 @@ pub async fn retencion(State(st): State<Arc<Estado>>, Extension(id): Extension<I
 /// Uno a la vez: lee toda la base y todos los registros.
 static RESPALDANDO: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
+#[derive(Deserialize)]
+pub struct QueRespaldar {
+    /// "1" = tambien los instaladores del pendrive.
+    #[serde(default)]
+    instaladores: String,
+}
+
 /// Descarga un respaldo completo. Se va armando mientras se descarga.
-pub async fn respaldo(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>) -> Result<Response, Falla> {
+pub async fn respaldo(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Query(q): Query<QueRespaldar>) -> Result<Response, Falla> {
     let turno = RESPALDANDO.try_acquire().map_err(|_| Falla(StatusCode::CONFLICT, "Ya se está descargando un respaldo. Espera a que termine.".into()))?;
     let carpeta = st.cfg.datos.clone();
-    let (base, dir_logs) = con_db(&st, move |db| -> Result<_, String> {
+    let con_instaladores = q.instaladores == "1";
+    let (base, dir_logs, instaladores) = con_db(&st, move |db| -> Result<_, String> {
         let base = respaldo::copiar_base(db, &carpeta)?;
-        historial::anotar(&db.con, &id.quien, historial::ARCHIVOS, RESPALDO).map_err(|e| e.to_string())?;
-        Ok((base, db.dir_logs.clone()))
+        historial::anotar(&db.con, &id.quien, historial::ARCHIVOS, if con_instaladores { RESPALDO_COMPLETO } else { RESPALDO }).map_err(|e| e.to_string())?;
+        let instaladores = if con_instaladores { almacen::lista(db, "").map_err(|e| e.to_string())? } else { vec![] };
+        Ok((base, db.dir_logs.clone(), instaladores.iter().map(|a| db.ruta_archivo(&a.id)).collect::<Vec<_>>()))
     })
     .await
     .map_err(|m| Falla(StatusCode::INTERNAL_SERVER_ERROR, m))?;
@@ -249,7 +266,7 @@ pub async fn respaldo(State(st): State<Arc<Estado>>, Extension(id): Extension<Id
     tokio::task::spawn_blocking(move || {
         let _turno = turno;
         let avisos = canal.avisos();
-        let r = respaldo::escribir(canal, &base, &dir_logs);
+        let r = respaldo::escribir(canal, &base, &dir_logs, &instaladores);
         let _ = std::fs::remove_file(&base);
         if let Err(e) = r {
             eprintln!("[respaldo] no se completó: {e}");
