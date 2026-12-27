@@ -1,0 +1,11 @@
+<dl class="resumen">
+  <dt>Sala</dt><dd>{{ s.nombre }}{% if s.tiene_nombre() %} (sala {{ s.id }}){% endif %}</dd>
+  <dt>Equipos</dt><dd><span class="mono">{{ equipos }}</span>, {{ s.nomenclatura.cantidad_equipos }} de alumnos</dd>
+  <dt>PC del profesor</dt><dd>{% if profesor.is_empty() %}No hay{% else %}<span class="mono">{{ profesor }}</span>{% endif %}</dd>
+  <dt>Red</dt><dd>{% if s.red.tipo == "cable" %}Por cable{% else %}Wi-Fi {{ s.red.ssid }}{% endif %}</dd>
+  <dt>Dominio</dt><dd>{% if s.dominio.unir %}{{ s.dominio.fqdn }}{% else %}No se unen a un dominio{% endif %}</dd>
+  <dt>Inician sesión solos</dt><dd>{% if s.autologon.alumno.is_empty() && s.autologon.profesor.is_empty() %}No{% else %}{% if !s.autologon.alumno.is_empty() %}Alumnos con {{ s.autologon.alumno }}{% if !s.autologon.profesor.is_empty() %}. {% endif %}{% endif %}{% if !s.autologon.profesor.is_empty() %}Profesor con {{ s.autologon.profesor }}{% endif %}{% endif %}</dd>
+  <dt>Se instala</dt><dd>{% if instala.is_empty() %}Nada más{% else %}{{ instala|join(", ") }}{% endif %}</dd>
+</dl>
+{% if faltas.is_empty() %}<div class="av"><span>No le falta nada.</span></div>
+{% else %}<div class="caja pendiente"><h3>Puedes guardarla igual. Antes de ir a la sala:</h3><ul class="faltas">{% for f in faltas %}<li{% if f.grave %} class="t-error"{% endif %}>{{ f.texto }}</li>{% endfor %}</ul></div>{% endif %}

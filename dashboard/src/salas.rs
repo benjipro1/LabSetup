@@ -1,13 +1,13 @@
-//! Salas que el dashboard conoce sin depender de los reportes: las agregadas a mano (para verlas en 0% antes de
-//! empezar) y las rondas. Una ronda nueva deja la sala en cero: los reportes anteriores se conservan, pero ya no
+//! Salas que el dashboard conoce sin depender de los reportes: las configuradas (config_salas.rs) y las que se agregaron
+//! a mano antes de la 2.0, para verlas en 0% antes de empezar; y las rondas. Una ronda nueva deja la sala en cero: los reportes anteriores se conservan, pero ya no
 //! cuentan (ver `Db::visibles`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::{params, OptionalExtension};
 
 use crate::db::{ahora, Db};
-use crate::historial;
+use crate::{config_salas, historial};
 
 /// Tope del mapa (ver distribucion.rs).
 pub const MAX_EQUIPOS: i64 = 400;
@@ -33,7 +33,7 @@ pub struct Ronda {
     pub numero: i64,
 }
 
-/// Las agregadas a mano y las que tuvieron reportes antes de su ronda actual. Si una sala ya tiene reportes, mandan
+/// Las configuradas, las agregadas a mano y las que tuvieron reportes antes de su ronda actual. Si una sala ya tiene reportes, mandan
 /// los datos del mas reciente.
 pub fn conocidas(db: &Db) -> rusqlite::Result<Vec<Conocida>> {
     let leer = |sql: &str, manual: bool| -> rusqlite::Result<Vec<Conocida>> {
@@ -50,6 +50,18 @@ pub fn conocidas(db: &Db) -> rusqlite::Result<Vec<Conocida>> {
         false,
     )?;
     v.extend(leer("SELECT id, nombre, prefijo, cantidad FROM salas_manuales WHERE id NOT IN (SELECT sala_id FROM reportes)", true)?);
+    let con_reportes: HashSet<String> = {
+        let mut st = db.con.prepare_cached("SELECT DISTINCT sala_id FROM reportes")?;
+        let v = st.query_map([], |f| f.get(0))?.collect::<rusqlite::Result<_>>()?;
+        v
+    };
+    v.extend(config_salas::lista(db)?.into_iter().filter(|s| !con_reportes.contains(&s.id)).map(|s| Conocida {
+        prefijo: s.nomenclatura.prefijo_efectivo(),
+        cantidad: s.nomenclatura.cantidad_equipos,
+        nombre: s.nombre,
+        id: s.id,
+        manual: false,
+    }));
     Ok(v)
 }
 
@@ -98,47 +110,6 @@ pub fn deshacer_ronda(db: &Db, quien: &str, id: i64) -> rusqlite::Result<Result<
     Ok(Ok(format!("{nombre} volvió a la ronda anterior.")))
 }
 
-/// Revisa los datos de una sala nueva. `otras`: (id, nombre, prefijo) de las que ya existen.
-pub fn validar(mut c: Conocida, otras: &[(String, String, String)]) -> Result<Conocida, String> {
-    c.id = c.id.trim().to_string();
-    c.nombre = c.nombre.split_whitespace().collect::<Vec<_>>().join(" ");
-    c.prefijo = c.prefijo.trim().to_uppercase();
-    let simple = |s: &str, max: usize| !s.is_empty() && s.len() <= max && s.chars().all(|x| x.is_ascii_alphanumeric() || x == '-');
-    if c.nombre.is_empty() || c.nombre.chars().count() > 60 {
-        return Err("Escribe el nombre de la sala (hasta 60 letras).".into());
-    }
-    if !simple(&c.id, 40) {
-        return Err("El número de sala solo puede tener letras, números y guiones.".into());
-    }
-    if !simple(&c.prefijo, 15) {
-        return Err("El prefijo solo puede tener letras, números y guiones (hasta 15).".into());
-    }
-    if !(1..=MAX_EQUIPOS).contains(&c.cantidad) {
-        return Err(format!("La cantidad de equipos debe ser entre 1 y {MAX_EQUIPOS}."));
-    }
-    for (id, nombre, prefijo) in otras {
-        if id.eq_ignore_ascii_case(&c.id) {
-            return Err(format!("Ya existe la sala {id} ({nombre})."));
-        }
-        // Misma regla del motor: si no, no se sabria de que sala es un equipo
-        let p = prefijo.to_uppercase();
-        if !p.is_empty() && (p.starts_with(&c.prefijo) || c.prefijo.starts_with(&p)) {
-            return Err(format!("El prefijo se confunde con el de {nombre} ({prefijo})."));
-        }
-    }
-    Ok(c)
-}
-
-pub fn agregar(db: &Db, quien: &str, c: &Conocida) -> rusqlite::Result<()> {
-    let t = db.con.unchecked_transaction()?;
-    t.execute(
-        "INSERT INTO salas_manuales (id, nombre, prefijo, cantidad, creada, por) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![c.id, c.nombre, c.prefijo, c.cantidad, ahora(), quien],
-    )?;
-    historial::anotar(&t, quien, historial::SALAS, &format!("Agregó la sala {}, {} equipos", c.nombre, c.cantidad))?;
-    t.commit()
-}
-
 /// Quita una sala agregada a mano que todavia no tiene reportes. Devuelve su nombre.
 pub fn quitar(db: &Db, quien: &str, id: &str) -> rusqlite::Result<Option<String>> {
     let Some(c) = conocidas(db)?.into_iter().find(|c| c.manual && c.id == id) else { return Ok(None) };
@@ -168,6 +139,10 @@ mod pruebas {
         v["equipo"] = equipo.into();
         v["fin"] = (chrono::Utc::now() - chrono::Duration::minutes(hace_min)).to_rfc3339().into();
         ingesta::reporte(db, &v, None, "api").unwrap();
+    }
+
+    fn a_mano(db: &Db, id: &str, nombre: &str, cantidad: i64) {
+        db.con.execute("INSERT INTO salas_manuales VALUES (?1, ?2, 'SEDWSA01LC02', ?3, '', 'ana')", params![id, nombre, cantidad]).unwrap();
     }
 
     /// Hace como si todo lo recibido hasta ahora hubiera llegado hace una hora.
@@ -209,10 +184,7 @@ mod pruebas {
     #[test]
     fn sala_agregada_a_mano() {
         let (db, dir) = db();
-        let c = |id: &str, prefijo: &str| Conocida { id: id.into(), nombre: " Laboratorio  102 ".into(), prefijo: prefijo.into(), cantidad: 20, manual: true };
-        let nueva = validar(c("102", "sedwsa01lc02"), &[]).unwrap();
-        assert_eq!((nueva.nombre.as_str(), nueva.prefijo.as_str()), ("Laboratorio 102", "SEDWSA01LC02"));
-        agregar(&db, "ana", &nueva).unwrap();
+        a_mano(&db, "102", "Laboratorio 102", 20);
         let v = vista::salas(&[], &conocidas(&db).unwrap(), 120);
         assert_eq!((v[0].total, v[0].pct, v[0].situacion, v[0].mapa), (20, 0, "Sin empezar", 20));
         // Con el primer reporte mandan los datos del reporte, y ya no se puede quitar
@@ -227,22 +199,9 @@ mod pruebas {
     #[test]
     fn quitar_sala_sin_reportes() {
         let (db, dir) = db();
-        let c = Conocida { id: "103".into(), nombre: "Lab".into(), prefijo: "XLC03".into(), cantidad: 5, manual: true };
-        agregar(&db, "ana", &c).unwrap();
+        a_mano(&db, "103", "Lab", 5);
         assert_eq!(quitar(&db, "ana", "103").unwrap().as_deref(), Some("Lab"));
         assert!(conocidas(&db).unwrap().is_empty());
         std::fs::remove_dir_all(dir).ok();
-    }
-
-    #[test]
-    fn datos_no_validos() {
-        let c = |id: &str, prefijo: &str, cantidad| Conocida { id: id.into(), nombre: "Lab".into(), prefijo: prefijo.into(), cantidad, manual: true };
-        let otras = vec![("101".to_string(), "Lab 101".to_string(), "SEDWSA01LC01".to_string())];
-        assert!(validar(c("101", "OTRO", 5), &otras).unwrap_err().contains("Ya existe"));
-        assert!(validar(c("102", "SEDWSA01LC0", 5), &otras).unwrap_err().contains("se confunde"));
-        assert!(validar(c("102", "SEDWSA01LC01A", 5), &otras).is_err());
-        assert!(validar(c("10 2", "SEDWSA01LC02", 5), &otras).is_err());
-        assert!(validar(c("102", "SEDWSA01LC02", 0), &otras).is_err() && validar(c("102", "SEDWSA01LC02", 401), &otras).is_err());
-        assert!(validar(c("102", "SEDWSA01LC02", 400), &otras).is_ok());
     }
 }

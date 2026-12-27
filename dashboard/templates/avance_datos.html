@@ -4,6 +4,7 @@
   <h2>Todavía no hay reportes</h2>
   <p>Llegan solos cuando un PC termina una fase, si el pendrive tiene la dirección de este
   dashboard. Si no, sube la carpeta <code>logs</code> del pendrive en <a class="enlace" href="/subir">Subir registros</a>.</p>
+  <p>Las salas que crees en <a class="enlace" href="/configurar">Configurar</a> aparecen aquí en 0%.</p>
 </section>
 {% else %}
 <p class="vivo">{% if d.en_vivo %}<i class="p-ok"></i>En vivo{% else %}<i class="p-sin"></i>Registros subidos a mano{% endif %}, {% if d.r.ultimo.is_empty() %}todavía sin reportes{% else %}último reporte {{ d.r.ultimo }}{% endif %}</p>

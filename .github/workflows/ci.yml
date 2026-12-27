@@ -62,6 +62,20 @@ jobs:
             LabSetup ${{ github.ref_name }}. El dashboard es la imagen `ghcr.io/benjipro1/labsetup-dashboard`.
             Los cambios están en CHANGELOG.md.
 
+  # El pendrive que preparo el dashboard en Linux, revisado con el Windows de los PCs de sala
+  pendrive:
+    needs: dashboard
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pendrive-de-prueba
+          path: ${{ runner.temp }}
+      - name: Descomprimir, COMPROBAR y simular una sala
+        shell: powershell
+        run: tools/probar-pendrive.ps1 -Zip "$env:RUNNER_TEMP\pendrive.zip" -Dest "$env:RUNNER_TEMP\labsetup-pendrive"
+
   dashboard:
     runs-on: ubuntu-latest
     permissions:
@@ -86,7 +100,14 @@ jobs:
 
       - name: Probar la imagen (API, duplicados, subida, exportar y modos de acceso)
         shell: pwsh
-        run: tools/probar-dashboard.ps1 -Imagen labsetup-dashboard:prueba
+        run: tools/probar-dashboard.ps1 -Imagen labsetup-dashboard:prueba -GuardarZip "$env:RUNNER_TEMP/pendrive.zip"
+
+      - name: Guardar el pendrive de prueba (datos ficticios)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pendrive-de-prueba
+          path: ${{ runner.temp }}/pendrive.zip
+          retention-days: 1
 
       - name: Etiquetas de la imagen
         id: meta

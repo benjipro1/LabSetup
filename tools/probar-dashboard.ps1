@@ -14,10 +14,14 @@
       - Modos: usuario y contrasena, API desactivada, Cloudflare Access (confiar y validar).
       - Roles: que puede ver y cambiar un operador, un administrador y alguien bloqueado; historial.
       - Equipos (alertas, ocultar) y archivos (descargar, borrar, plazo).
-      - Salas agregadas a mano, rondas, y un respaldo que se restaura en otro contenedor.
+      - Salas creadas con el asistente, rondas, y un respaldo que se restaura en otro contenedor.
+      - Kit base: claves que nunca se muestran, subir por trozos, cortar y seguir, y el respaldo con la llave, sin ella
+        y con otra. Programas (subirlos y detectar como se instalan) y salas que dicen que les falta.
+      - Importar una carpeta y preparar un pendrive: solo con las claves y los programas de sus salas. Con -GuardarZip <ruta> lo
+        deja guardado, para revisarlo en Windows con tools\probar-pendrive.ps1.
     Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
 #>
-param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$Repo = (Split-Path $PSScriptRoot -Parent))
+param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$GuardarZip = '', [string]$Repo = (Split-Path $PSScriptRoot -Parent))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 $script:Fallos = 0
@@ -322,11 +326,23 @@ try {
 
     # ================================================================ salas y rondas
     Write-Host "`n== Salas y rondas ==" -ForegroundColor Cyan
-    $r = Pedir POST '/admin/salas/agregar' 'nombre=Laboratorio+102&id=102&prefijo=SEDWSA01LC02&cantidad=20' $form -cab $jefeHx
-    Revisar "agregar una sala: aparece en 0% y sin empezar" ($r.Codigo -eq 200 -and (Pedir GET '/' -cab $ana).Texto -match 'Laboratorio 102' -and (Pedir GET '/sala/102' -cab $ana).Texto -match '0 de 20 verificados')
+    $json = 'application/json'
+    $sala102 = '"sede":"SE","ambito":"D","tipo":"WS","torre":"A","piso":"01","uso":"LC","codigo":"02","nombre":"Laboratorio 102","digitos":"2","cantidad":"20","profesor":true,"numero_profesor":"00","red":"wifi","ssid":"LAB_WIFI","dominio":"si","fqdn":"ejemplo.local","netbios":"EJEMPLO","alumno":"EJEMPLO\\lab-alumno"'
+    $r = Pedir POST '/configurar/salas/revisar' "{`"paso`":-1,$sala102}" $json -cab $anaHx
+    Revisar "asistente: vista previa de los nombres" ($r.Codigo -eq 200 -and $r.Texto -match 'SEDWSA01LC0201' -and $r.Texto -match 'SEDWSA01LC0220' -and $r.Texto -match 'SEDWSA01LC0200')
+    $r = Pedir POST '/configurar/salas/revisar' "{`"paso`":0,$($sala102 -replace '"uso":"LC"', '"uso":"LCXYZ"')}" $json -cab $anaHx
+    Revisar "asistente: un nombre muy largo se explica en su paso" ($r.Texto -match '17 letras' -and $r.Texto -match '"paso":0')
+    $r = Pedir POST '/configurar/salas/guardar' "{$sala102}" $json -cab $anaHx
+    Revisar "un operador crea una sala: aparece en 0% y sin empezar" ($r.Texto -match '"id":"102"' -and (Pedir GET '/' -cab $ana).Texto -match 'Laboratorio 102' -and (Pedir GET '/sala/102' -cab $ana).Texto -match '0 de 20 verificados')
     Revisar "se puede editar su distribucion antes de empezar" ((Pedir POST '/sala/102/distribucion' '{"filas":4,"izq":5,"der":0,"orden":"id"}' -cab $ana).Codigo -eq 200)
-    Revisar "sala repetida: avisa" ((Pedir POST '/admin/salas/agregar' 'nombre=Otra&id=101&prefijo=XX&cantidad=5' $form -cab $jefeHx).Texto -match 'Ya existe la sala 101')
-    Revisar "prefijo que se confunde: avisa" ((Pedir POST '/admin/salas/agregar' 'nombre=Otra&id=109&prefijo=SEDWSA01LC01&cantidad=5' $form -cab $jefeHx).Texto -match 'se confunde')
+    Revisar "sala repetida: avisa" ((Pedir POST '/configurar/salas/guardar' "{$sala102}" $json -cab $anaHx).Texto -match 'Ya existe la sala 102')
+    Revisar "nombres que se confunden: avisa" ((Pedir POST '/configurar/salas/guardar' "{$sala102,`"id`":`"109`"}" $json -cab $anaHx).Texto -match 'casi igual')
+    $r = Pedir GET '/configurar/salas' -cab $ana
+    Revisar "la sala dice que le falta" ($r.Texto -match 'Falta la contrase.a del Wi-Fi LAB_WIFI' -and $r.Texto -match 'se pedir. en cada PC')
+    $r = Pedir POST '/configurar/salas/guardar' "{$($sala102 -replace '"cantidad":"20"', '"cantidad":"18"'),`"original`":`"102`"}" $json -cab $anaHx
+    Revisar "editarla: cambia la cantidad de equipos" ($r.Texto -match '"id":"102"' -and (Pedir GET '/sala/102' -cab $ana).Texto -match '0 de 18 verificados' -and (Pedir GET '/configurar/sala/102' -cab $ana).Texto -match 'value="18"')
+    $cerradas = @((Pedir GET '/configurar/salas' -cab (& $como '')).Codigo, (Pedir POST '/configurar/salas/guardar' "{$sala102}" $json -cab (& $como '' -Hx)).Codigo, (Pedir POST '/configurar/salas/guardar' "{$sala102}" $json -cab $ana).Codigo)
+    Revisar "sin una cuenta (token de servicio) o desde otra pagina no se configura" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
     $cerradas = @((Pedir GET '/admin/salas' -cab $ana).Codigo, (Pedir GET '/admin/respaldo' -cab $ana).Codigo, (Pedir POST '/admin/salas/ronda' 'id=101' $form -cab $anaHx).Codigo)
     Revisar "operador: no entra a Salas ni descarga el respaldo" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
     Start-Sleep -Milliseconds 1200
@@ -340,8 +356,8 @@ try {
     Revisar "un reporte nuevo cuenta en la ronda nueva" ($s -match 'data-clave="SEDWSA01LC0118"' -and $s -notmatch 'data-clave="SEDWSA01LC0112"')
     [void](Pedir POST '/admin/salas/deshacer' "ronda=$ronda" $form -cab $jefeHx)
     Revisar "deshacer la ronda" ((Pedir GET '/sala/101' -cab $ana).Texto -match 'data-clave="SEDWSA01LC0112"')
-    [void](Pedir POST '/admin/salas/quitar' 'id=102' $form -cab $jefeHx)
-    Revisar "quitar la sala agregada; una con reportes no se quita" ((Pedir GET '/' -cab $ana).Texto -notmatch 'Laboratorio 102' -and (Pedir POST '/admin/salas/quitar' 'id=101' $form -cab $jefeHx).Texto -match 'no se puede quitar')
+    [void](Pedir POST '/configurar/salas/eliminar' 'id=102' $form -cab $anaHx)
+    Revisar "eliminar la sala; una con reportes no se quita del inicio" ((Pedir GET '/' -cab $ana).Texto -notmatch 'Laboratorio 102' -and (Pedir POST '/admin/salas/quitar' 'id=101' $form -cab $jefeHx).Texto -match 'no se puede quitar')
 
     # ================================================================ respaldo: descargarlo y restaurarlo en otro contenedor
     Write-Host "`n== Respaldo ==" -ForegroundColor Cyan
@@ -368,11 +384,215 @@ try {
         $h = Pedir GET '/admin/historial' -cab $jefe
         Revisar "restaurado en otro contenedor: las salas" ($s.Texto -match 'data-clave="SEDWSA01LC0112"')
         Revisar "restaurado: los registros" ((Pedir GET "/log/$(Sha256 $l2)" -cab $ana).Codigo -eq 200)
-        Revisar "restaurado: el historial y los usuarios" ($h.Texto -match 'la sala Laboratorio 102' -and (Pedir GET '/admin/usuarios' -cab $jefe).Texto -match 'ana@ejemplo.local')
+        Revisar "restaurado: el historial y los usuarios" ($h.Texto -match 'Cre. la sala Laboratorio 102, 20 equipos' -and (Pedir GET '/admin/usuarios' -cab $jefe).Texto -match 'ana@ejemplo.local')
     } finally {
         Detener-Contenedor $c2
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
+    Detener-Contenedor $c1
+
+    # ================================================================ kit base: claves y archivos cifrados
+    Write-Host "`n== Kit base ==" -ForegroundColor Cyan
+    $entorno = @('LABSETUP_ACCESO=confiar', 'LABSETUP_ADMINS=jefe@ejemplo.local')
+    Iniciar-Contenedor $c1 $entorno
+    $r = Pedir GET '/admin/kit' -cab $jefe
+    Revisar "sin LABSETUP_LLAVE: lo explica, y lo demas funciona" ($r.Codigo -eq 200 -and $r.Texto -match 'desactivado' -and $r.Texto -match 'LABSETUP_LLAVE' -and $r.Texto -notmatch 'data-pieza' -and (Pedir GET '/' -cab $ana).Codigo -eq 200)
+    Revisar "sin LABSETUP_LLAVE: no guarda claves ni archivos" ((Pedir POST '/admin/kit/clave' 'tipo=red&nombre=X&clave=12345678' $form -cab $jefeHx).Codigo -eq 503 -and (Pedir POST '/subidas' '{"ruta":"programas/a/a.msi","bytes":1,"huella":"1"}' -cab $jefeHx).Codigo -eq 503)
+    Detener-Contenedor $c1
+
+    $llave = 'llave-de-prueba-0123456789abcdef0123456789'
+    Iniciar-Contenedor $c1 ($entorno + "LABSETUP_LLAVE=$llave")
+    [void](Pedir GET '/' -cab $ana)
+    $cerradas = @((Pedir GET '/admin/kit' -cab $ana).Codigo, (Pedir POST '/admin/kit/clave' 'tipo=red&nombre=X&clave=12345678' $form -cab $anaHx).Codigo, (Pedir POST '/subidas' '{"ruta":"programas/netsupport/Setup.exe","bytes":1,"huella":"1"}' -cab $anaHx).Codigo, (Pedir GET '/admin/kit/archivo?ruta=programas%2Fnetsupport%2FSetup.exe' -cab $ana).Codigo)
+    Revisar "operador: no entra al kit base ni sube sus archivos" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    Revisar "kit vacio: dice que falta" ((Pedir GET '/admin/kit' -cab $jefe).Texto -match 'Falta para completarlo' )
+
+    # Claves: cada una con un texto que se pueda buscar despues
+    $formularios = @(
+        'tipo=red&nombre=LAB_WIFI&clave=OCULTO-wifi',
+        'tipo=cuenta&nombre=EJEMPLO%5Clab-alumno&clave=OCULTO-alumno',
+        'tipo=cuenta&nombre=EJEMPLO%5Clab-docente&clave=',
+        'tipo=office&grupo=office-2024&nombre=ProPlus+2024&clave=XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
+        'tipo=licencia&licenciatario=OCULTO-quien&serie=OCULTO-serie&max=100&codigo=OCULTO-codigo',
+        'tipo=acceso&cliente=OCULTO0123.access&secreto=OCULTO0123456789012345678901234567')
+    $respuestas = @($formularios | ForEach-Object { Pedir POST '/admin/kit/clave' $_ $form -cab $jefeHx })
+    Revisar "guardar las claves" (@($respuestas | Where-Object { $_.Codigo -ne 200 -or $_.Texto -notmatch 'Se guard. la' }).Count -eq 0)
+    $r = Pedir POST '/admin/kit/clave' 'tipo=red&nombre=OTRA_RED&clave=OCULTO+' $form -cab $jefeHx
+    Revisar "clave mal escrita: lo explica, sin devolverla" ($r.Texto -match 'Escr.bela de nuevo' -and $r.Texto -match 'value="OTRA_RED"' -and $r.Texto -cnotmatch 'OCULTO')
+    $r = Pedir POST '/admin/kit/clave' 'tipo=red&nombre=LAB_WIFI&clave=OCULTO-wifi-2' $form -cab $jefeHx
+    Revisar "reemplazar una clave" ($r.Texto -match 'Se reemplaz. la clave de la red LAB_WIFI')
+    Revisar "la cuenta sin clave se pide en cada PC" ($r.Texto -match 'se pide en cada PC')
+    Revisar "codigos de nomenclatura" ((Pedir POST '/admin/kit/codigo' 'lista=usos&codigo=lc&nombre=Laboratorio+de+ejemplo' $form -cab $jefeHx).Texto -match 'Se guard. LC, Laboratorio de ejemplo')
+
+    # Archivos: se cortan, el servidor se reinicia, y se sigue
+    $rnd = New-Object Random 7
+    $exe = New-Object byte[] (35MB + 123); $rnd.NextBytes($exe); $exe[0] = 0x4D; $exe[1] = 0x5A
+    $shaExe = Sha256 $exe
+    $trozo = 16MB
+    $parte = { param($n) $l = [Math]::Min($trozo, $exe.Length - $n * $trozo); $b = New-Object byte[] $l; [Array]::Copy($exe, $n * $trozo, $b, 0, $l); , $b }
+    $inicio = '{"ruta":"programas/netsupport/Setup.exe","bytes":' + $exe.Length + ',"huella":"1700000000000"}'
+    $s = (Pedir POST '/subidas' $inicio -cab $jefeHx).Texto | ConvertFrom-Json
+    $r = Pedir PUT "/subidas/$($s.id)/0" (& $parte 0) 'application/octet-stream' -cab $jefeHx
+    Revisar "primer trozo recibido" ($r.Codigo -eq 200 -and $r.Texto -match '"recibidos":1')
+    Revisar "no se puede saltar un trozo -> 409" ((Pedir PUT "/subidas/$($s.id)/2" (& $parte 2) 'application/octet-stream' -cab $jefeHx).Codigo -eq 409)
+    Revisar "un trozo incompleto -> 422" ((Pedir PUT "/subidas/$($s.id)/1" ([byte[]](1, 2, 3)) 'application/octet-stream' -cab $jefeHx).Codigo -eq 422)
+    Revisar "terminar antes de tiempo -> 409" ((Pedir POST "/subidas/$($s.id)/terminar" "{`"sha256`":`"$shaExe`"}" -cab $jefeHx).Codigo -eq 409)
+    Revisar "desde otra pagina web no se acepta" ((Pedir POST '/subidas' $inicio -cab $jefe).Codigo -eq 403)
+    docker restart -t 2 $c1 | Out-Null
+    for ($i = 0; $i -lt 60; $i++) { try { if ((Pedir GET '/salud').Codigo -eq 200) { break } } catch {}; Start-Sleep -Milliseconds 250 }
+    Revisar "tras el corte: la pagina ofrece seguir" ((Pedir GET '/admin/kit' -cab $jefe).Texto -match 'Qued. a medias \(33 %\)')
+    $s2 = (Pedir POST '/subidas' $inicio -cab $jefeHx).Texto | ConvertFrom-Json
+    Revisar "tras el corte: sigue donde quedo" ($s2.id -eq $s.id -and $s2.recibidos -eq 1)
+    foreach ($n in 1, 2) { $r = Pedir PUT "/subidas/$($s.id)/$n" (& $parte $n) 'application/octet-stream' -cab $jefeHx }
+    Revisar "terminar: se comprueba y queda guardado" ($r.Texto -match '"recibidos":3' -and (Pedir POST "/subidas/$($s.id)/terminar" "{`"sha256`":`"$shaExe`"}" -cab $jefeHx).Codigo -eq 200)
+    Revisar "terminar otra vez no molesta" ((Pedir POST "/subidas/$($s.id)/terminar" "{`"sha256`":`"$shaExe`"}" -cab $jefeHx).Codigo -eq 200)
+    $r = Pedir GET '/admin/kit/archivo?ruta=programas%2Fnetsupport%2FSetup.exe' -cab $jefe
+    Revisar "se descarga identico" ($r.Codigo -eq 200 -and (Sha256 $r.Bytes) -eq $shaExe)
+    $autologon = '{"ruta":"programas/autologon/Autologon64.exe","bytes":4,"huella":"1"}'
+    $s = (Pedir POST '/subidas' $autologon -cab $jefeHx).Texto | ConvertFrom-Json
+    Revisar "algo que no es un .exe no se acepta" ((Pedir PUT "/subidas/$($s.id)/0" 'hola' 'application/octet-stream' -cab $jefeHx).Codigo -eq 422)
+    $s = (Pedir POST '/subidas' $autologon -cab $jefeHx).Texto | ConvertFrom-Json
+    [void](Pedir PUT "/subidas/$($s.id)/0" 'MZ12' 'application/octet-stream' -cab $jefeHx)
+    $r = Pedir POST "/subidas/$($s.id)/terminar" "{`"sha256`":`"$shaExe`"}" -cab $jefeHx
+    Revisar "si llega distinto al original no se guarda" ($r.Codigo -eq 422 -and $r.Texto -match 'distinto' -and (Pedir GET '/admin/kit/archivo?ruta=programas%2Fautologon%2FAutologon64.exe' -cab $jefe).Codigo -eq 404)
+    $r = Pedir POST '/subidas' '{"ruta":"programas/a/a.msi","bytes":99999999999,"huella":"1"}' -cab $jefeHx
+    Revisar "lo que no cabe se avisa antes de subirlo" ($r.Codigo -in 507, 200)  # 200 solo si de verdad hay 100 GB libres
+    if ($r.Codigo -eq 200) { [void](Pedir DELETE "/subidas/$(($r.Texto | ConvertFrom-Json).id)" -cab $jefeHx) }
+    $malas = foreach ($x in 'config/secretos.json', 'programas/../motor/x.ps1', 'motor/modulos/x.ps1') { (Pedir POST '/subidas' "{`"ruta`":`"$x`",`"bytes`":1,`"huella`":`"1`"}" -cab $jefeHx).Codigo }
+    Revisar "fuera de su carpeta no se guarda nada" (@($malas | Where-Object { $_ -ne 422 }).Count -eq 0)
+
+    # Programas y salas: los sube y configura un operador
+    $utf16 = [Text.Encoding]::Unicode
+    $visor = [byte[]](@(0x4D, 0x5A) + @(0) * 10) + $utf16.GetBytes("ProductName`0") + [byte[]](0, 0) + $utf16.GetBytes("Visor de ejemplo`0") + [Text.Encoding]::ASCII.GetBytes('Inno Setup Setup Data')
+    $subir = { param($ruta, [byte[]]$datos, $cab)
+        $i = Pedir POST '/subidas' "{`"ruta`":`"$ruta`",`"bytes`":$($datos.Length),`"huella`":`"$(Sha256 $datos)`"}" -cab $cab
+        if ($i.Codigo -ne 200) { return $i.Codigo }
+        $i = $i.Texto | ConvertFrom-Json
+        if ($i.lista) { return 'ya estaba' }
+        [void](Pedir PUT "/subidas/$($i.id)/0" $datos 'application/octet-stream' -cab $cab)
+        (Pedir POST "/subidas/$($i.id)/terminar" "{`"sha256`":`"$(Sha256 $datos)`"}" -cab $cab).Codigo }
+    $idp = ((Pedir POST '/configurar/programas/preparar' '{"nombre":"visor-3.1-setup.exe"}' -cab $anaHx).Texto | ConvertFrom-Json).id
+    Revisar "programa: un operador sube el instalador" ($idp -eq 'visor' -and (& $subir "programas/$idp/visor.exe" $visor $anaHx) -eq 200)
+    Revisar "lo que ya llego no se sube de nuevo" ((& $subir "programas/$idp/visor.exe" $visor $anaHx) -eq 'ya estaba')
+    $r = Pedir POST '/configurar/programas/crear' '{"id":"visor","instalador":"visor.exe","nombre":"visor-3.1-setup.exe","archivos":["visor.exe"]}' -cab $anaHx
+    $r = Pedir GET '/configurar/programa/visor' -cab $ana
+    Revisar "programa: detecta su nombre y como instalarlo solo" ($r.Texto -match 'value="Visor de ejemplo"' -and $r.Texto -match '/VERYSILENT')
+    Revisar "sin sus archivos no se crea" ((Pedir POST '/configurar/programas/crear' '{"id":"otro","instalador":"otro.exe","nombre":"otro.exe","archivos":["otro.exe"]}' -cab $anaHx).Codigo -eq 422)
+    $malas = @((& $subir 'programas/netsupport/Setup.exe' $visor $anaHx), (& $subir 'programas/autologon/x.exe' $visor $anaHx), (& $subir 'programas/visor/visor.exe' $visor (& $como '' -Hx)))
+    Revisar "un operador no toca el kit base, y sin cuenta no se sube nada" (@($malas | Where-Object { $_ -ne 403 }).Count -eq 0)
+    Revisar "sala.json y programa.json no se pueden subir" ((& $subir 'salas/Sala101/sala.json' $visor $anaHx) -eq 422 -and (& $subir 'programas/visor/programa.json' $visor $anaHx) -eq 422)
+    $sala101 = '"sede":"SE","ambito":"D","tipo":"WS","torre":"A","piso":"01","uso":"LC","codigo":"01","nombre":"Laboratorio 101","digitos":"2","cantidad":"30","red":"wifi","ssid":"LAB_WIFI","dominio":"no","office":true,"conjunto":"office-2024","deepfreeze":true,"instalador":"DF.exe","programas":[{"id":"visor","aplicaA":"alumnos"}]'
+    [void](Pedir POST '/configurar/salas/guardar' "{$sala101}" $json -cab $anaHx)
+    $antes = (Pedir GET '/configurar/salas' -cab $ana).Texto
+    [void](& $subir 'salas/Sala101/archivos/deepfreeze/DF.exe' $visor $anaHx)
+    $r = Pedir GET '/configurar/salas' -cab $ana
+    Revisar "sala: le falta su Deep Freeze hasta que se sube, y queda lista" ($antes -match 'Falta el instalador de Deep Freeze' -and $r.Texto -match '>Lista<' -and $r.Texto -notmatch 'class="faltas')
+    $r = Pedir POST '/configurar/programa/visor/eliminar' 'x=1' $form -cab $anaHx
+    Revisar "un programa en uso no se elimina" ($r.Texto -match 'lo usa Laboratorio 101' -and (Pedir GET '/configurar/programa/visor' -cab $ana).Codigo -eq 200)
+
+    # Nada de lo secreto a la vista
+    $vistas = @('/configurar/salas', '/configurar/sala/101', '/configurar/salas/nueva', '/configurar/programa/visor', '/admin/kit', '/admin/historial', '/admin/archivos', '/', '/exportar/equipos.csv') | ForEach-Object { (Pedir GET $_ -cab $jefe).Texto }
+    $ErrorActionPreference = 'Continue'; $registro = docker logs $c1 2>&1 | Out-String; $ErrorActionPreference = 'Stop'
+    $todo = (@($vistas) + @($respuestas | ForEach-Object { $_.Texto }) + $registro) -join "`n"
+    Revisar "las claves no salen en paginas, historial ni registros" ($todo -cnotmatch 'OCULTO' -and $todo -notmatch [regex]::Escape($llave) -and $todo -match 'Guard. la clave de la red LAB_WIFI')
+
+    # Respaldo: con la llave, sin ella y con otra
+    $leerZip = { param($bytes) New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(, $bytes)), [IO.Compression.ZipArchiveMode]::Read) }
+    $sin = & $leerZip (Pedir GET '/admin/respaldo' -cab $jefe).Bytes
+    $con = & $leerZip (Pedir GET '/admin/respaldo?instaladores=1' -cab $jefe).Bytes
+    Revisar "respaldo: los instaladores van solo si se piden" (@($sin.Entries | Where-Object { $_.FullName -like 'archivos/*' }).Count -eq 0 -and @($con.Entries | Where-Object { $_.FullName -like 'archivos/*' }).Count -eq 3)
+    Detener-Contenedor $c1
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "labsetup-kit-$([guid]::NewGuid().ToString('N'))"
+    try {
+        $latin = [Text.Encoding]::GetEncoding(28591)
+        $legible = $false
+        foreach ($e in $con.Entries) {
+            $destino = Join-Path $tmp $e.FullName
+            [void](New-Item -ItemType Directory -Force (Split-Path $destino -Parent))
+            $de = $e.Open(); $a = [IO.File]::Create($destino); $de.CopyTo($a); $a.Dispose(); $de.Dispose()
+            $t = $latin.GetString([IO.File]::ReadAllBytes($destino))
+            if ($t.Contains('OCULTO') -or $t.Contains($llave)) { $legible = $true }
+        }
+        Revisar "respaldo: ni las claves ni la llave van legibles" (-not $legible)
+        $restaurar = { param([string[]]$entorno, [string]$quitar)
+            docker rm -f -v $c1 2>$null | Out-Null
+            $x = @('create', '--name', $c1, '-p', "127.0.0.1:${Puerto}:8080"); foreach ($e in $entorno) { $x += @('-e', $e) }
+            docker @x $Imagen | Out-Null
+            docker cp "$tmp/." "${c1}:/datos" | Out-Null
+            docker run --rm --user root --volumes-from $c1 --entrypoint sh $Imagen -c "rm -rf $quitar; chown -R labsetup /datos"
+            docker start $c1 | Out-Null
+            for ($i = 0; $i -lt 60; $i++) { try { if ((Pedir GET '/salud').Codigo -eq 200) { break } } catch {}; Start-Sleep -Milliseconds 250 } }
+        & $restaurar ($entorno + "LABSETUP_LLAVE=$llave") '/datos/nada'
+        $r = Pedir GET '/admin/kit/archivo?ruta=programas%2Fnetsupport%2FSetup.exe' -cab $jefe
+        Revisar "restaurado con su llave: claves e instaladores" ((Sha256 $r.Bytes) -eq $shaExe -and (Pedir GET '/admin/kit' -cab $jefe).Texto -match 'data-reemplazar="LAB_WIFI"')
+        & $restaurar ($entorno + "LABSETUP_LLAVE=$llave") '/datos/archivos'
+        Revisar "restaurado sin los instaladores: pide subirlos de nuevo" ((Pedir GET '/admin/kit' -cab $jefe).Texto -match 'S.belo de nuevo')
+        & $restaurar $entorno '/datos/nada'
+        Revisar "restaurado sin llave: se ven las salas y el kit queda desactivado" ((Pedir GET '/' -cab $ana).Codigo -eq 200 -and (Pedir GET '/admin/kit' -cab $jefe).Texto -match 'desactivado')
+        & $restaurar ($entorno + 'LABSETUP_LLAVE=otra-llave-0123456789abcdef0123456789ab') '/datos/nada'
+        $r = Pedir GET '/admin/kit' -cab $jefe
+        Revisar "restaurado con otra llave: lo dice y no la acepta" ($r.Texto -match 'no es la misma de antes' -and $r.Texto -notmatch 'data-pieza' -and (Pedir GET '/admin/kit/archivo?ruta=programas%2Fnetsupport%2FSetup.exe' -cab $jefe).Codigo -eq 503)
+        $r = Pedir POST '/admin/kit/empezar' 'si=1' $form -cab $jefeHx
+        Revisar "llave perdida: empezar de nuevo" ($r.Texto -match 'Falta para completarlo' -and $r.Texto -notmatch 'data-reemplazar="LAB_WIFI"' -and (Pedir POST '/admin/kit/clave' 'tipo=red&nombre=NUEVA&clave=12345678' $form -cab $jefeHx).Texto -match 'Se guard. la clave de la red NUEVA')
+        Revisar "empezar de nuevo no sirve con la llave buena" ((Pedir POST '/admin/kit/empezar' 'si=1' $form -cab $jefeHx).Codigo -eq 409)
+    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    Detener-Contenedor $c1
+
+    # ================================================================ importar y preparar un pendrive
+    Write-Host "`n== Importar y preparar un pendrive ==" -ForegroundColor Cyan
+    Iniciar-Contenedor $c1 ($entorno + "LABSETUP_LLAVE=$llave" + "LABSETUP_TOKEN=$token")
+    [void](Pedir GET '/' -cab $ana)
+    $ej = Join-Path $Repo 'ejemplos/LabSetup'
+    $leer = { param($f) [IO.File]::ReadAllText((Join-Path $ej $f)) }
+    $sec = (& $leer 'config/secretos.ejemplo.json') | ConvertFrom-Json
+    # Claves de relleno, armadas aqui para que verificar-publico no las confunda con claves reales
+    $sec.office.'office-2024'[0].clave = @('A' * 5) * 5 -join '-'; $sec.office.'office-2024'[1].clave = @('B' * 5) * 5 -join '-'
+    $sec.cuentas.'EJEMPLO\lab-docente' = 'clave-de-lab-docente'
+    $sec.redes | Add-Member OTRA_RED 'clave-de-otra-red'
+    $sec.dashboard.cfAccessClientId = 'id-de-prueba.access'; $sec.dashboard.cfAccessClientSecret = 'secreto0123456789012345'
+    $mz = [byte[]](@(0x4D, 0x5A) + @(7) * 5000)
+    $ini = [Text.Encoding]::ASCII.GetBytes("0x00000000`r`nRoomSpec=LAB101`r`n")
+    foreach ($x in 'programas/netsupport/Setup.exe', 'programas/netsupport/CKSINI.exe', 'programas/netsupport/plantilla-client32u.ini', 'programas/autologon/Autologon64.exe', 'programas/7zip/7z2408-x64.exe') { [void](& $subir $x $mz $jefeHx) }
+    $deLa101 = 'salas/Sala101/archivos/netsupport/client32u.ini', 'salas/Sala101/archivos/netsupport/client32.ini'
+    foreach ($x in $deLa101) { [void](& $subir $x $ini $jefeHx) }
+    $cuerpo = '{"secretos":' + ($sec | ConvertTo-Json -Depth 8 -Compress) + ',"nomenclatura":' + (& $leer 'config/nomenclatura.json') +
+        ',"programas":[{"datos":' + (& $leer 'programas/7zip/programa.json') + ',"archivos":["programas/7zip/7z2408-x64.exe"]}],"salas":[{"datos":' +
+        (& $leer 'salas/Sala101/sala.json') + ',"archivos":["' + ($deLa101 -join '","') + '"]},{"datos":' + (& $leer 'salas/Sala102/sala.json') + ',"archivos":[]}]}'
+    Revisar "importar es solo de administradores" ((Pedir POST '/admin/importar' $cuerpo -cab $anaHx).Codigo -eq 403 -and (Pedir GET '/admin/importar' -cab $ana).Codigo -eq 403)
+    $r = Pedir POST '/admin/importar' $cuerpo -cab $jefeHx
+    Revisar "importar: claves, codigos, programa y salas" ($r.Codigo -eq 200 -and $r.Texto -match '"mal":\[\]' -and $r.Texto -match 'Laboratorio 101' -and $r.Texto -match '7-Zip')
+    Revisar "lo importado no devuelve ninguna clave" ($r.Texto -notmatch 'clave-de' -and (Pedir GET '/admin/kit' -cab $jefe).Texto -notmatch 'clave-de-')
+    $r = Pedir POST '/configurar/pendrive/preparar' '{"salas":["101"]}' -cab $anaHx
+    Revisar "a la sala 101 le falta su Deep Freeze: no se prepara, y dice por que" ($r.Codigo -eq 422 -and $r.Texto -match 'Laboratorio 101 no est. lista: Falta el instalador de Deep Freeze')
+    [void](& $subir 'salas/Sala101/archivos/deepfreeze/DFCloud_Sala101.exe' $mz $anaHx)
+    Revisar "sin una cuenta no se prepara nada" ((Pedir POST '/configurar/pendrive/preparar' '{"salas":["101"]}' -cab (& $como '' -Hx)).Codigo -eq 403)
+    $p = (Pedir POST '/configurar/pendrive/preparar' '{"salas":["101","102"]}' -cab $anaHx).Texto | ConvertFrom-Json
+    $rutas = @($p.archivos | ForEach-Object { $_.ruta })
+    Revisar "un operador prepara: motor, salas, programas y claves" (@('INICIAR.bat', 'motor/LabSetup.ps1', 'config/secretos.json', 'programas/7zip/programa.json', 'salas/Sala102/sala.json' | Where-Object { $rutas -notcontains $_ }).Count -eq 0)
+    $r = Pedir GET "/configurar/pendrive/$($p.id)/zip" -cab $ana
+    $z = & $leerZip $r.Bytes
+    Revisar "el nombre del .zip dice para que salas es" ($p.zip -match '^LabSetup_Salas-101-102_\d\d-\d\d-\d{4}\.zip$')
+    $mal = foreach ($a in $p.archivos) { $e = $z.GetEntry("LabSetup/$($a.ruta)"); if (-not $e) { $a.ruta; continue }; $ms = New-Object IO.MemoryStream; $s = $e.Open(); $s.CopyTo($ms); $s.Dispose(); if ((Sha256 $ms.ToArray()) -ne $a.sha256) { $a.ruta } }
+    Revisar "el .zip trae cada archivo igual, y nada mas" ($r.Codigo -eq 200 -and -not $mal -and $z.Entries.Count -eq $rutas.Count)
+    # Lo que Chrome no deja escribir directo se pide junto
+    $ns = @(0..($rutas.Count - 1) | Where-Object { $rutas[$_] -like '*.ini' })
+    $r2 = Pedir POST "/configurar/pendrive/$($p.id)/aparte" "[$($ns -join ',')]" -cab $anaHx
+    $z2 = & $leerZip $r2.Bytes
+    Revisar "los .ini, juntos en un .zip y con su ruta" ($r2.Codigo -eq 200 -and $ns.Count -eq 3 -and (@($z2.Entries | ForEach-Object { $_.FullName } | Sort-Object) -join ' ') -eq (@($ns | ForEach-Object { $rutas[$_] } | Sort-Object) -join ' '))
+    Revisar "ese .zip: solo quien lo preparo, y solo archivos que existen" ((Pedir POST "/configurar/pendrive/$($p.id)/aparte" '[0]' -cab $jefeHx).Codigo -eq 404 -and (Pedir POST "/configurar/pendrive/$($p.id)/aparte" '[99999]' -cab $anaHx).Codigo -eq 404 -and (Pedir POST "/configurar/pendrive/$($p.id)/aparte" '[]' -cab $anaHx).Codigo -eq 404)
+    if ($GuardarZip) { [IO.File]::WriteAllBytes($GuardarZip, $r.Bytes) }
+    $n = [array]::IndexOf($rutas, 'config/secretos.json')
+    $claves = (Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto
+    Revisar "sus claves: las de esas salas y no las demas" ($claves -match 'clave-del-wifi' -and $claves -match 'id-de-prueba.access' -and $claves -match $token -and $claves -match [regex]::Escape($script:Base) -and $claves -notmatch 'OTRA_RED')
+    $n = [array]::IndexOf($rutas, 'config/tecnico.json')
+    Revisar "va a nombre de quien lo preparo" ((Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto -match 'ana@ejemplo.local')
+    Revisar "otra persona no puede bajar lo que preparo" ((Pedir GET "/configurar/pendrive/$($p.id)/zip" -cab $jefe).Codigo -eq 404)
+    $p = (Pedir POST '/configurar/pendrive/preparar' '{"salas":["102"]}' -cab $anaHx).Texto | ConvertFrom-Json
+    $n = [array]::IndexOf(@($p.archivos | ForEach-Object { $_.ruta }), 'config/secretos.json')
+    $claves = (Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto
+    Revisar "solo la sala 102: sin las claves de la 101" ($claves -notmatch 'clave-de' -and $claves -notmatch 'AAAAA' -and @($p.archivos | Where-Object { $_.ruta -like 'programas/netsupport*' -or $_.ruta -like '*Sala101*' }).Count -eq 0)
+    $r = Pedir GET '/admin/historial?seccion=Pendrives' -cab $jefe
+    Revisar "cada preparacion queda en el historial" ($r.Texto -match 'Prepar. un pendrive con Laboratorio 101, Sala de prueba sin dominio')
     Detener-Contenedor $c1
 
     Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=validar', 'LABSETUP_CF_EQUIPO=equipo-de-prueba.invalid', 'LABSETUP_CF_AUD=aud-de-prueba')
@@ -387,6 +607,10 @@ try {
     $salida = docker run --rm -e LABSETUP_ACCESO=validar $Imagen 2>&1 | Out-String
     $ErrorActionPreference = 'Stop'
     Revisar "validar sin equipo -> no arranca y lo explica" ($salida -match 'LABSETUP_CF_EQUIPO')
+    $ErrorActionPreference = 'Continue'
+    $salida = docker run --rm -e LABSETUP_LLAVE=corta $Imagen 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    Revisar "llave muy corta -> no arranca y lo explica, sin mostrarla" ($salida -match 'LABSETUP_LLAVE es muy corta')
 } finally {
     Detener-Contenedor $c1
 }

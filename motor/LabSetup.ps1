@@ -6,7 +6,7 @@
     [1] FASE 1  red de la sala -> nombre (prefijo + numero) -> dominio (opcional) -> reinicio
     [2] FASE 2  Autologon -> NetSupport -> Office -> programas extra -> Deep Freeze (o reinicio)
     [3] FASE 3  verifica el equipo (activa Office si falta y el equipo esta descongelado)
-    [4] Comprobar el pendrive (no cambia nada; tambien con COMPROBAR.bat, sin admin)
+    [4] Comprobar el pendrive (no cambia el equipo; tambien con COMPROBAR.bat, sin admin)
     -ProbarConexion [-Url <direccion>]: prueba la conexion con el dashboard (PROBAR-CONEXION.bat, sin admin)
 
     Estructura del pendrive:  <letra>:\LabSetup\{INICIAR.bat, motor\, config\, programas\, salas\, logs\}
@@ -21,7 +21,7 @@ foreach ($m in 'Comun', 'Config', 'Registro', 'Red', 'Instalador', 'NetSupport',
 }
 
 # --- Configuracion del pendrive (antes de pedir admin: si algo falta, se avisa enseguida) ---
-try { $script:Cfg = Leer-Configuracion $BASE }
+try { Completar-Pendrive $BASE; $script:Cfg = Leer-Configuracion $BASE }
 catch {
     Write-Host "`nNo se pudo leer la configuracion del pendrive:" -ForegroundColor Red
     Write-Host "  $($_.Exception.Message)" -ForegroundColor Red
@@ -110,7 +110,7 @@ Write-Host ""
 Write-Host "  [1] Fase 1 - Red, nombre y dominio (reinicia)"
 Write-Host "  [2] Fase 2 - Cuentas, NetSupport, Office, programas y Deep Freeze (reinicia)"
 Write-Host "  [3] Verificar equipo (despues del reinicio; activa Office si falta y esta descongelado)"
-Write-Host "  [4] Comprobar el pendrive (no cambia nada)"
+Write-Host "  [4] Comprobar el pendrive (no cambia el equipo)"
 Write-Host "  [0] Salir"
 $op = (Read-Host "`nOpcion [Enter = $sug]").Trim()
 if (-not $op) { $op = $sug }

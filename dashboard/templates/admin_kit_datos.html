@@ -1,0 +1,125 @@
+{% macro av(texto, mal) %}{% if let Some(m) = texto %}<div class="av{% if mal %} mal{% endif %}" role="status"><span>{{ m }}</span></div>{% endif %}{% endmacro %}
+<div id="kit" class="pila">
+<div>
+  <h2 class="grande">Kit base</h2>
+  <p class="gris">Lo que se prepara una vez y usan todas las salas. Se guarda cifrado; las claves no se vuelven a mostrar.</p>
+  {% if d.llave == "lista" %}<p class="gris">¿Ya tienes un pendrive preparado? <a class="enlace" href="/admin/importar">Importa su carpeta</a>.</p>{% endif %}
+</div>
+<div id="kit-estado">
+{% call av(d.aviso("estado"), d.mal) %}{% endcall %}
+{% if d.llave == "falta" %}
+<section class="caja aire">
+  <h3>El kit base está desactivado</h3>
+  <p>Falta la llave con que se cifran las claves y los instaladores. Quien administra el servidor tiene que agregar <code>LABSETUP_LLAVE</code> a las variables del stack y volver a desplegarlo. La guía del dashboard explica cómo crearla.</p>
+  <p class="gris">Todo lo demás funciona igual.</p>
+</section>
+{% else if d.llave == "otra" %}
+<section class="caja aire">
+  <h3>La llave no es la misma de antes</h3>
+  <p>Las claves y los instaladores se guardaron con otra <code>LABSETUP_LLAVE</code>, así que no se pueden leer. Quien administra el servidor tiene que volver a poner la llave anterior.</p>
+  <p class="gris">Si se perdió, no hay forma de recuperarlos: hay que borrarlos y cargarlos de nuevo.</p>
+  <form hx-post="/admin/kit/empezar" hx-target="#kit" hx-select="#kit" hx-swap="outerHTML" hx-confirm="¿Borrar lo guardado y empezar de nuevo?" data-detalle="Se borran todas las claves y todos los instaladores guardados. No se pueden recuperar." data-nota="Las salas, los reportes y los usuarios no cambian." data-boton="Borrar y empezar"><button type="submit" class="btn peli">Se perdió: empezar de nuevo</button></form>
+</section>
+{% else if d.faltan.is_empty() %}
+<div class="av"><span>El kit base está completo.</span></div>
+{% else %}
+<div class="caja falta"><h3>Falta para completarlo</h3><ul>{% for f in d.faltan %}<li>{{ f }}</li>{% endfor %}</ul></div>
+{% endif %}
+</div>
+{% if d.llave == "lista" %}
+<section id="kit-archivos" class="caja kit" hx-target="#kit-archivos" hx-select="#kit-archivos" hx-select-oob="#kit-estado" hx-swap="outerHTML">
+  <div class="fila"><div><h3>Archivos</h3><p class="gris">Elígelos uno por uno, o busca todos en una carpeta, como la <code>programas</code> de un pendrive ya preparado.</p></div>
+    <label class="btn elige">Buscar en una carpeta<input type="file" id="kit-carpeta" class="oculto" webkitdirectory multiple></label></div>
+  {% call av(d.aviso("archivos"), d.mal) %}{% endcall %}
+  <div class="av mal" id="kit-aviso" role="alert" hidden></div>
+  <ul class="cosas">
+  {% for x in d.piezas %}
+    <li data-pieza="{{ x.p.ruta }}" data-nombres="{{ x.p.nombres }}"><div><b>{{ x.p.nombre }}</b><span class="gris chico">{{ x.p.detalle }}{% if x.guardada %} {{ x.detalle }}. <a class="enlace" href="/admin/kit/archivo?ruta={{ x.p.ruta|urlencode_strict }}" download>Descargar</a>{% endif %}</span>
+      {% if let Some(m) = x.a_medias %}<span class="medias chico">Quedó a medias ({{ m.1 }} %). Elige el mismo archivo para seguir. <button type="button" class="simple" data-descartar="{{ m.0 }}">Descartar</button></span>{% endif %}
+      <div class="sube" hidden><progress></progress><span role="status"></span><button type="button" class="simple">Cancelar</button></div></div>
+      {% if x.guardada %}<span class="tag g-ok">Guardado</span>{% else if x.perdida %}<span class="tag g-error">Súbelo de nuevo</span>{% else if x.p.obligatoria %}<span class="tag g-aviso">Falta</span>{% else %}<span class="tag">Opcional</span>{% endif %}
+      <div class="acc"><label class="btn elige{% if !x.guardada && x.p.obligatoria %} fuerte{% endif %}">{% if x.guardada %}Reemplazar{% else %}Elegir archivo{% endif %}<input type="file" class="oculto" data-elegir accept="{{ x.p.acepta }}" aria-label="{% if x.guardada %}Reemplazar{% else %}Elegir{% endif %} {{ x.p.nombre }}"></label>
+      {% if x.guardada || x.perdida %}<form hx-post="/admin/kit/archivo/quitar" hx-confirm="¿Quitar {{ x.p.nombre }}?" data-detalle="Se borra del servidor. Para volver a usarlo hay que subirlo de nuevo." data-boton="Quitar"><input type="hidden" name="ruta" value="{{ x.p.ruta }}"><button type="submit" class="btn" aria-label="Quitar {{ x.p.nombre }}">Quitar</button></form>{% endif %}</div></li>
+  {% endfor %}
+  </ul>
+  <div class="disco"><div class="barra" aria-hidden="true"><span class="{% if d.poco_espacio %}p-error{% else %}p-f2{% endif %}" style="width: {{ d.lleno }}%"></span></div>
+    <p class="gris chico{% if d.poco_espacio %} t-error{% endif %}">Los archivos usan {{ d.ocupado }}. {% if d.poco_espacio %}Queda poco espacio en el servidor: {{ d.libre }}.{% else %}Quedan {{ d.libre }} libres en el servidor.{% endif %}</p></div>
+</section>
+
+<section id="kit-redes" class="caja kit" hx-target="#kit-redes" hx-select="#kit-redes" hx-select-oob="#kit-estado" hx-swap="outerHTML">
+  <div><h3>Redes Wi-Fi</h3><p class="gris">Las que usan los PCs de las salas.</p></div>
+  {% call av(d.aviso("redes"), d.mal) %}{% endcall %}
+  {% if !d.redes.is_empty() %}<ul class="cosas">{% for c in d.redes %}{% include "admin_kit_clave.html" %}{% endfor %}</ul>{% endif %}
+  <details class="agregar"{% if d.abierto("redes") %} open{% endif %}><summary>Agregar o reemplazar una red</summary>
+    <form class="dos" hx-post="/admin/kit/clave"><input type="hidden" name="tipo" value="red">
+      <label for="red-nombre">Nombre de la red<input id="red-nombre" name="nombre" value="{% if d.abierto("redes") %}{{ d.e.nombre }}{% endif %}" maxlength="32" autocomplete="off" placeholder="LAB_WIFI" required></label>
+      <label for="red-clave">Contraseña<span class="con-ver"><input id="red-clave" name="clave" type="password" minlength="8" maxlength="63" autocomplete="new-password" required><button type="button" class="btn" data-ver aria-controls="red-clave">Ver</button></span></label>
+      <button type="submit" class="btn pri">Guardar</button></form></details>
+</section>
+
+<section id="kit-cuentas" class="caja kit" hx-target="#kit-cuentas" hx-select="#kit-cuentas" hx-select-oob="#kit-estado" hx-swap="outerHTML">
+  <div><h3>Usuarios que inician sesión solos</h3><p class="gris">Con los que quedan abiertos los PCs. La cuenta para unir los PCs al dominio no va aquí: se pide en cada PC y nunca se guarda.</p></div>
+  {% call av(d.aviso("cuentas"), d.mal) %}{% endcall %}
+  {% if !d.cuentas.is_empty() %}<ul class="cosas">{% for c in d.cuentas %}{% include "admin_kit_clave.html" %}{% endfor %}</ul>{% endif %}
+  <details class="agregar"{% if d.abierto("cuentas") %} open{% endif %}><summary>Agregar o reemplazar un usuario</summary>
+    <form class="dos" hx-post="/admin/kit/clave"><input type="hidden" name="tipo" value="cuenta">
+      <p class="gris">Escríbelo como DOMINIO\usuario, o .\usuario si es un usuario del propio PC. Sin contraseña, se pide en cada PC.</p>
+      <label for="cuenta-nombre">Usuario<input id="cuenta-nombre" name="nombre" value="{% if d.abierto("cuentas") %}{{ d.e.nombre }}{% endif %}" maxlength="100" autocomplete="off" placeholder="EJEMPLO\lab-alumno" required></label>
+      <label for="cuenta-clave">Contraseña<span class="con-ver"><input id="cuenta-clave" name="clave" type="password" maxlength="127" autocomplete="new-password"><button type="button" class="btn" data-ver aria-controls="cuenta-clave">Ver</button></span></label>
+      <button type="submit" class="btn pri">Guardar</button></form></details>
+</section>
+
+<section id="kit-office" class="caja kit" hx-target="#kit-office" hx-select="#kit-office" hx-select-oob="#kit-estado" hx-swap="outerHTML">
+  <div><h3>Claves de Office</h3><p class="gris">Agrupadas en conjuntos: cada sala usa uno. Si todas usan las mismas claves, basta un conjunto.</p></div>
+  {% call av(d.aviso("office"), d.mal) %}{% endcall %}
+  {% for o in d.office %}<div><h4>{{ o.0 }}</h4><ul class="cosas">{% for c in o.1 %}{% include "admin_kit_clave.html" %}{% endfor %}</ul></div>{% endfor %}
+  <details class="agregar"{% if d.abierto("office") %} open{% endif %}><summary>Agregar o reemplazar una clave</summary>
+    <form class="tres" hx-post="/admin/kit/clave"><input type="hidden" name="tipo" value="office">
+      <label for="office-grupo">Conjunto<input id="office-grupo" name="grupo" value="{% if d.abierto("office") %}{{ d.e.grupo }}{% else if let Some(o) = d.office.first() %}{{ o.0 }}{% endif %}" maxlength="40" autocomplete="off" placeholder="office-2024" list="conjuntos" required></label>
+      <datalist id="conjuntos">{% for o in d.office %}<option value="{{ o.0 }}"></option>{% endfor %}</datalist>
+      <label for="office-nombre">Producto<input id="office-nombre" name="nombre" value="{% if d.abierto("office") %}{{ d.e.nombre }}{% endif %}" maxlength="60" autocomplete="off" placeholder="ProPlus 2024" required></label>
+      <label for="office-clave">Clave<input id="office-clave" class="mono" name="clave" maxlength="29" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" required></label>
+      <button type="submit" class="btn pri">Guardar</button></form></details>
+</section>
+
+<section id="kit-licencia" class="caja kit" hx-target="#kit-licencia" hx-select="#kit-licencia" hx-select-oob="#kit-estado" hx-swap="outerHTML">
+  <div class="fila"><div><h3>Licencia de NetSupport</h3><p class="gris">{% if let Some(c) = d.licencia %}Guardada {{ c.detalle }}.{% else %}Los datos del bloque «License Sheet» de la hoja de licencia, el de Windows.{% endif %}</p></div>{% if d.licencia.is_some() %}<span class="tag g-ok">Guardada</span>{% else %}<span class="tag g-aviso">Falta</span>{% endif %}</div>
+  {% call av(d.aviso("licencia"), d.mal) %}{% endcall %}
+  <details class="agregar"{% if d.abierto("licencia") %} open{% endif %}><summary>{% if d.licencia.is_some() %}Reemplazar{% else %}Agregar{% endif %} la licencia</summary>
+    <form class="dos" id="form-licencia" hx-post="/admin/kit/clave"><input type="hidden" name="tipo" value="licencia">
+      <div class="todo acc"><label class="btn elige">Leer la hoja de licencia (.txt)<input type="file" id="hoja-licencia" class="oculto" accept=".txt"></label><span class="gris" id="nota-licencia" role="status">Llena los campos sola.</span></div>
+      <label for="lic-quien">A nombre de<input id="lic-quien" name="licenciatario" maxlength="100" autocomplete="off" required></label>
+      <label for="lic-serie">Número de serie<input id="lic-serie" name="serie" maxlength="60" autocomplete="off" required></label>
+      <label for="lic-max">Máximo de equipos<input id="lic-max" name="max" inputmode="numeric" pattern="[0-9]+" maxlength="10" autocomplete="off" required></label>
+      <label for="lic-codigo">Código de autorización<input id="lic-codigo" name="codigo" maxlength="100" autocomplete="off" required></label>
+      <button type="submit" class="btn pri">Guardar</button></form></details>
+</section>
+
+<section id="kit-acceso" class="caja kit" hx-target="#kit-acceso" hx-select="#kit-acceso" hx-select-oob="#kit-estado" hx-swap="outerHTML">
+  <div class="fila"><div><h3>Credencial de Cloudflare para los PCs</h3><p class="gris">{% if let Some(c) = d.acceso %}Guardada {{ c.detalle }}.{% else %}Solo si el dashboard está detrás de Cloudflare: con ella los PCs pueden enviar sus reportes.{% endif %}</p></div>
+    {% if d.acceso.is_some() %}<span class="tag g-ok">Guardada</span>{% else %}<span class="tag">Opcional</span>{% endif %}</div>
+  {% call av(d.aviso("acceso"), d.mal) %}{% endcall %}
+  <details class="agregar"{% if d.abierto("acceso") %} open{% endif %}><summary>{% if d.acceso.is_some() %}Reemplazar{% else %}Agregar{% endif %} la credencial</summary>
+    <form class="dos" hx-post="/admin/kit/clave"><input type="hidden" name="tipo" value="acceso">
+      <p class="gris">Es el token de servicio de Cloudflare Zero Trust, no tu cuenta.</p>
+      <label for="acc-id">Client ID<input id="acc-id" name="cliente" maxlength="250" autocomplete="off" required></label>
+      <label for="acc-sec">Client Secret<span class="con-ver"><input id="acc-sec" name="secreto" type="password" maxlength="250" autocomplete="new-password" required><button type="button" class="btn" data-ver aria-controls="acc-sec">Ver</button></span></label>
+      <button type="submit" class="btn pri">Guardar</button></form></details>
+</section>
+
+<section id="kit-nomenclatura" class="caja kit" hx-target="#kit-nomenclatura" hx-select="#kit-nomenclatura" hx-swap="outerHTML">
+  <div><h3>Códigos para los nombres de los equipos</h3><p class="gris">Aparecen con su significado al crear una sala.</p></div>
+  {% call av(d.aviso("nomenclatura"), d.mal) %}{% endcall %}
+  <div class="listas">
+  {% for l in d.listas %}<div><h4>{{ l.titulo }}</h4>
+    {% if l.codigos.is_empty() %}<p class="gris chico">Sin códigos.</p>{% else %}<ul>{% for c in l.codigos %}<li><b class="mono">{{ c.codigo }}</b><span>{{ c.nombre }}</span><form hx-post="/admin/kit/codigo/quitar"><input type="hidden" name="lista" value="{{ l.clave }}"><input type="hidden" name="codigo" value="{{ c.codigo }}"><button type="submit" class="x" aria-label="Quitar {{ c.codigo }}, {{ c.nombre }}" title="Quitar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form></li>{% endfor %}</ul>{% endif %}</div>{% endfor %}
+  </div>
+  <details class="agregar"{% if d.abierto("nomenclatura") %} open{% endif %}><summary>Agregar o cambiar un código</summary>
+    <form class="tres" hx-post="/admin/kit/codigo">
+      <label for="cod-lista">Lista<select class="sel" id="cod-lista" name="lista" autocomplete="off">{% for l in d.listas %}<option value="{{ l.clave }}"{% if l.clave == d.e.grupo %} selected{% endif %}>{{ l.titulo }}</option>{% endfor %}</select></label>
+      <label for="cod-codigo">Código<input id="cod-codigo" class="mono" name="codigo" value="{{ d.e.codigo }}" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LC" required></label>
+      <label for="cod-nombre">Significado<input id="cod-nombre" name="nombre" value="{% if d.abierto("nomenclatura") %}{{ d.e.nombre }}{% endif %}" maxlength="60" autocomplete="off" placeholder="Laboratorio de computación" required></label>
+      <button type="submit" class="btn pri">Guardar</button></form></details>
+</section>
+{% endif %}
+</div>

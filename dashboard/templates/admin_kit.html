@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block titulo %}Kit base{% endblock %}
+{% block contenido %}
+{% let pestana = "kit" %}{% include "admin_tabs.html" %}
+{% include "admin_kit_datos.html" %}
+<script src="/static/subidas.js?v={{ comun.recursos }}"></script>
+<script src="/static/kit.js?v={{ comun.recursos }}"></script>
+{% endblock %}

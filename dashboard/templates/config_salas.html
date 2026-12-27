@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block titulo %}Configurar salas{% endblock %}
+{% block contenido %}
+{% let pestana = "salas" %}{% include "configurar_tabs.html" %}
+{% include "config_salas_datos.html" %}
+{% endblock %}

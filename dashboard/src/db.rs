@@ -1,6 +1,6 @@
 //! Base de datos SQLite (`<datos>/labsetup.db`) y logs en disco (`<datos>/logs/ab/<sha256>.log`).
 //! Los reportes solo se insertan: nada se sobrescribe. La retencion borra el archivo del log y lo marca como
-//! borrado. Lo que se edita es la distribucion de puestos de cada sala y los usuarios.
+//! borrado. Se editan la distribucion de cada sala, los usuarios y lo que va en el pendrive (claves.rs, almacen.rs).
 
 use std::path::{Path, PathBuf};
 
@@ -13,6 +13,8 @@ use crate::reporte::Reporte;
 pub struct Db {
     pub con: Connection,
     pub dir_logs: PathBuf,
+    /// Contenido cifrado de los archivos del pendrive (ver almacen.rs).
+    pub dir_archivos: PathBuf,
 }
 
 /// Una fila de `reportes` (una revision de una ejecucion).
@@ -142,6 +144,47 @@ CREATE TABLE IF NOT EXISTS historial (
     seccion TEXT NOT NULL,
     que     TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS claves (
+    id      INTEGER PRIMARY KEY,
+    tipo    TEXT NOT NULL,
+    grupo   TEXT NOT NULL,
+    nombre  TEXT NOT NULL,
+    valor   BLOB NOT NULL,
+    vacia   INTEGER NOT NULL,
+    editado TEXT NOT NULL,
+    por     TEXT NOT NULL,
+    UNIQUE (tipo, grupo, nombre)
+);
+CREATE TABLE IF NOT EXISTS archivos (
+    ruta   TEXT PRIMARY KEY COLLATE NOCASE,
+    id     TEXT NOT NULL UNIQUE,
+    bytes  INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    huella TEXT NOT NULL,
+    subido TEXT NOT NULL,
+    por    TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS config_salas (
+    id      TEXT PRIMARY KEY COLLATE NOCASE,
+    datos   TEXT NOT NULL,
+    editado TEXT NOT NULL,
+    por     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS config_programas (
+    id      TEXT PRIMARY KEY,
+    datos   TEXT NOT NULL,
+    editado TEXT NOT NULL,
+    por     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS subidas (
+    id        TEXT PRIMARY KEY,
+    ruta      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    bytes     INTEGER NOT NULL,
+    huella    TEXT NOT NULL,
+    recibidos INTEGER NOT NULL,
+    ultimo    TEXT NOT NULL,
+    por       TEXT NOT NULL
+);
 "#;
 
 /// Ultima revision de cada ejecucion, con el estado de su log y cuantas revisiones tiene.
@@ -215,13 +258,16 @@ fn momento(r: &Reporte, recibido: &str) -> String {
 impl Db {
     pub fn abrir(datos: &Path) -> Result<Db, String> {
         let dir_logs = datos.join("logs");
-        std::fs::create_dir_all(&dir_logs).map_err(|e| format!("No se pudo crear {}: {e}", dir_logs.display()))?;
+        let dir_archivos = datos.join("archivos");
+        for d in [&dir_logs, &dir_archivos] {
+            std::fs::create_dir_all(d).map_err(|e| format!("No se pudo crear {}: {e}", d.display()))?;
+        }
         let ruta = datos.join("labsetup.db");
         let con = Connection::open(&ruta).map_err(|e| format!("No se pudo abrir {}: {e}", ruta.display()))?;
         con.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")
             .and_then(|_| con.execute_batch(ESQUEMA))
             .map_err(|e| format!("No se pudo preparar la base de datos: {e}"))?;
-        Ok(Db { con, dir_logs })
+        Ok(Db { con, dir_logs, dir_archivos })
     }
 
     pub fn ruta_log(&self, sha: &str) -> PathBuf {

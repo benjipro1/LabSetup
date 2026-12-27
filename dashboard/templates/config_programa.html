@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titulo %}{{ d.f.p.nombre }}{% endblock %}
+{% block contenido %}
+{% include "config_programa_datos.html" %}
+<script src="/static/subidas.js?v={{ comun.recursos }}"></script>
+<script src="/static/configurar.js?v={{ comun.recursos }}"></script>
+{% endblock %}

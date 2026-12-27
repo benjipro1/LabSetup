@@ -11,6 +11,8 @@
 #   LABSETUP_CF_AUD       "Application Audience (AUD) Tag" de la aplicacion de Access
 #   LABSETUP_ACCESO       validar (por defecto) | confiar | no
 #   LABSETUP_ADMINS       correos de los administradores fijos, separados por coma
+#   LABSETUP_LLAVE        con que se cifran las claves y los instaladores (32 caracteres o mas, al azar). Vacio = kit base
+#                         desactivado. Guardala tambien fuera del servidor: si se pierde, hay que cargarlos de nuevo.
 #   LABSETUP_RETENCION_DIAS  dias que se guardan los logs (0 = para siempre, por defecto)
 #   TZ                    zona horaria para mostrar las fechas
 services:
@@ -24,6 +26,7 @@ services:
       LABSETUP_CF_EQUIPO: ${LABSETUP_CF_EQUIPO:-}
       LABSETUP_CF_AUD: ${LABSETUP_CF_AUD:-}
       LABSETUP_ADMINS: ${LABSETUP_ADMINS:-}
+      LABSETUP_LLAVE: ${LABSETUP_LLAVE:-}
       LABSETUP_RETENCION_DIAS: ${LABSETUP_RETENCION_DIAS:-0}
       LABSETUP_TITULO: ${LABSETUP_TITULO:-LabSetup}
     volumes:
