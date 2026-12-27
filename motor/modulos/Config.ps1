@@ -60,8 +60,7 @@ function Leer-Configuracion([string]$base) {
         $t = Leer-Json $rutaTec
         $cfg.Tecnico = Valor $t.nombre '(sin perfil)'
         $cfg.Dueno = [string](Valor $t.nombre '')
-        # El dueno primero: es quien lo usa casi siempre
-        $cfg.Operadores = @(@($cfg.Dueno) + @($t.operadores | ForEach-Object { ([string]$_).Trim() }) | Where-Object { $_ } | Select-Object -Unique)
+        $cfg.Operadores = @(@($cfg.Dueno) + @($t.operadores | ForEach-Object { ([string]$_).Trim() }) | Where-Object { $_ } | Sort-Object -Unique)
         $cfg.Contacto = Valor $t.contacto ''
     } else { $cfg.Problemas.Add("Falta config\tecnico.json: los reportes saldran sin tecnico.") }
 

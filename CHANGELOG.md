@@ -8,8 +8,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 Hay que volver a preparar los pendrives para que pregunten quién configura.
 
 ### Agregado
-- **Motor, quién configura:** al empezar cada fase pregunta quién está configurando el equipo. Ofrece primero al dueño del
-  pendrive (Enter) y después a las demás personas del dashboard. También se puede escribir otro nombre.
+- **Motor, quién configura:** al empezar cada fase pregunta quién está configurando el equipo, con la lista de personas del
+  dashboard. No supone a nadie: hay que marcar un nombre. También se puede escribir otro.
 - **Dashboard, *Administración* → *Trabajo*:** cuántos equipos hizo cada persona, en qué salas y con qué resultado, por período
   y por sala. Cada sala dice quiénes la configuraron, y cada equipo, quién hizo cada fase y de quién era el pendrive.
 - **Excel:** columna *Pendrive de* y hoja *Por persona*.

@@ -53,42 +53,42 @@ function Get-CarpetaSala([string]$salaId, [string]$equipo) {
 # ------------------------------------------------------------------ quien configura
 function Elegir-Operador {
     # Deja en Cfg.Tecnico a quien esta configurando este equipo: es el nombre que va en el registro y en el dashboard.
-    # Enter = el dueno del pendrive, o el ultimo que se eligio si fue hace menos de 12 horas (la misma jornada).
+    # No propone a nadie (lo pidio el usuario): Enter solo no elige, hay que marcar un nombre.
     $nombres = @($script:Cfg.Operadores)
-    $nota = Join-Path $script:DirCurso 'quien.txt'
-    $sugerido = $script:Cfg.Dueno
+    # Un nombre escrito a mano queda en la lista por 12 horas (la misma jornada), para no repetirlo en cada equipo
+    $nota = Join-Path $script:DirCurso 'otra_persona.txt'
+    $otros = @()
     try {
         if ((Test-Path $nota) -and [Math]::Abs(((Get-Date) - (Get-Item $nota).LastWriteTime).TotalHours) -lt 12) {
-            $u = [IO.File]::ReadAllText($nota).Trim()
-            if ($u) { $sugerido = $u; if ($nombres -notcontains $u) { $nombres += $u } }
+            $otros = @([IO.File]::ReadAllLines($nota) | Where-Object { $_.Trim() -and $nombres -notcontains $_.Trim() } | ForEach-Object { $_.Trim() })
         }
     } catch {}
+    $nombres = @($nombres + $otros)
     Write-Host "`nQuien esta configurando este equipo?" -ForegroundColor Cyan
     for ($i = 0; $i -lt $nombres.Count; $i++) { Write-Host ("  [{0}] {1}" -f ($i + 1), $nombres[$i]) }
     Write-Host "  [0] Otra persona"
     $quien = ''
     while (-not $quien) {
-        $r = ([string](Read-Host $(if ($sugerido) { "Quien [Enter = $sugerido]" } else { 'Quien' }))).Trim()
-        if (-not $r) { if ($sugerido) { $quien = $sugerido } }
-        elseif ($r -eq '0') {
+        $r = ([string](Read-Host 'Escribe tu numero')).Trim()
+        if ($r -eq '0') {
             $o = (([string](Read-Host 'Nombre y apellido')) -replace '[\x00-\x1F]', ' ').Trim()
-            if ($o.Length -ge 3 -and $o.Length -le 60 -and $o -notmatch '^\d+$') { $quien = $o }
-            else { Write-Host '  [!] Escribe el nombre y el apellido' -ForegroundColor Yellow }
+            if ($o.Length -ge 3 -and $o.Length -le 60 -and $o -notmatch '^\d+$') {
+                $quien = $o
+                if ($nombres -notcontains $o) { try { Escribir-Utf8 $nota ((@($otros) + $o) -join "`r`n") } catch {} }
+            } else { Write-Host '  [!] Escribe el nombre y el apellido' -ForegroundColor Yellow }
         }
-        elseif ($r -match '^\d{1,3}$') {
-            if ([int]$r -le $nombres.Count) { $quien = $nombres[[int]$r - 1] } else { Write-Host '  [!] Elige un numero de la lista' -ForegroundColor Yellow }
-        }
+        elseif ($r -match '^\d{1,3}$' -and [int]$r -le $nombres.Count) { $quien = $nombres[[int]$r - 1] }
         else {
             # Tambien vale escribir parte del nombre, si calza con uno solo
-            $c = @($nombres | Where-Object { $_.IndexOf($r, [StringComparison]::CurrentCultureIgnoreCase) -ge 0 })
+            $c = @(if ($r -and $r -notmatch '^\d+$') { $nombres | Where-Object { $_.IndexOf($r, [StringComparison]::CurrentCultureIgnoreCase) -ge 0 } })
             if ($c.Count -eq 1) { $quien = $c[0] } else { Write-Host '  [!] Elige un numero de la lista' -ForegroundColor Yellow }
         }
     }
     $script:Cfg.Tecnico = $quien
-    try { Escribir-Utf8 $nota $quien } catch {}
     Write-Host "  Configura: $quien" -ForegroundColor Green
     Guardar-Marca
 }
+
 # ------------------------------------------------------------------ marca EN_CURSO
 function Guardar-Marca {
     if (-not $script:Marca) { return }

@@ -55,7 +55,7 @@ Es de quien preparó el pendrive.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `nombre` | texto | Nombre del dueño del pendrive. En cada equipo se ofrece primero. |
+| `nombre` | texto | Nombre del dueño del pendrive. Sale en los reportes y en el dashboard. |
 | `contacto` | texto | Correo o teléfono (opcional). |
 | `operadores` | lista de textos | Nombres que se ofrecen al preguntar quién configura el equipo (opcional). El dashboard pone a todos los que pueden entrar. |
 | `predeterminados` | objeto | Valores con que se rellena una sala nueva: `nomenclatura`, `red`, `dominio` y `autologon`, con el mismo formato que en `sala.json`. Todo es opcional. |

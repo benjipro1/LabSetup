@@ -88,10 +88,10 @@ Dos secciones de **Administración**:
 
 ## Quién hizo cada equipo
 
-Al empezar cada fase, el PC pregunta **quién lo está configurando**. Ofrece primero al dueño del pendrive, así que casi
-siempre basta con Enter. La lista son las personas de **Usuarios** (menos las bloqueadas) y va en el pendrive: después de
-agregar a alguien hay que volver a prepararlo. Mientras tanto, *Otra persona* permite escribir el nombre. Si se elige a otra
-persona, el pendrive la sigue ofreciendo durante 12 horas y después vuelve a su dueño.
+Al empezar cada fase, el PC pregunta **quién lo está configurando** y hay que marcar un nombre: no propone a nadie, ni al dueño
+del pendrive. La lista son las personas de **Usuarios** (menos las bloqueadas) y va en el pendrive: después de agregar a
+alguien hay que volver a prepararlo. Mientras tanto, *Otra persona* permite escribir el nombre, que queda en la lista por 12
+horas.
 
 - **Administración** → **Trabajo**: por persona, cuántos equipos hizo, en qué salas, cuántas fases terminaron con error y el
   detalle de cada una. Se puede ver por período y por sala.
