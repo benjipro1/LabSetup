@@ -100,19 +100,21 @@ pub async fn preparar(State(st): State<Arc<Estado>>, Extension(id): Extension<Id
     let url = direccion(&cab).unwrap_or_default();
     let st2 = st.clone();
     let quien = id.quien.clone();
-    let (piezas, salas) = con_db(&st, move |db| -> Result<_, String> {
+    let (piezas, salas, zip) = con_db(&st, move |db| -> Result<_, String> {
         let para = Para { nombre: id.como(), correo: &id.quien, url: &url, token: st2.cfg.token.as_deref().unwrap_or("") };
         let r = pendrive::armar(db, &c, &e.salas, &para)?;
         historial::anotar(&db.con, &id.quien, historial::PENDRIVES, &format!("Preparó un pendrive con {}", r.1.join(", "))).map_err(|e| e.to_string())?;
-        Ok(r)
+        let dia = chrono::Local::now().format("%d-%m-%Y").to_string();
+        let zip = pendrive::nombre_zip(&Todo::leer(db).map_err(|e| e.to_string())?, &e.salas, &dia);
+        Ok((r.0, r.1, zip))
     })
     .await
     .map_err(rechazo)?;
     let bytes: i64 = piezas.iter().map(|p| p.bytes).sum();
     println!("[pendrive] {quien}: {} ({})", salas.join(", "), tamano(bytes));
-    let (cual, p) = st.pendrives.guardar(&quien, salas, piezas);
+    let (cual, p) = st.pendrives.guardar(&quien, zip, piezas);
     let archivos: Vec<_> = p.piezas.iter().map(|x| json!({ "ruta": x.ruta, "bytes": x.bytes, "sha256": x.sha256 })).collect();
-    Ok(Json(json!({ "id": cual, "bytes": bytes, "archivos": archivos })))
+    Ok(Json(json!({ "id": cual, "zip": p.zip, "bytes": bytes, "archivos": archivos })))
 }
 
 fn preparado(st: &Estado, id: &Identidad, cual: &str) -> Result<Arc<Preparado>, Falla> {
@@ -142,8 +144,7 @@ fn bajar(cabeceras: Vec<(header::HeaderName, String)>, que: &'static str, f: imp
 pub async fn zip(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Path(cual): Path<String>) -> Result<Response, Falla> {
     let p = preparado(&st, &id, &cual)?;
     let c = cifrador(&st).map_err(|r| Falla(r.0, r.1))?;
-    let nombre = format!("LabSetup-{}.zip", chrono::Local::now().format("%Y%m%d-%H%M"));
-    let cab = vec![(header::CONTENT_TYPE, "application/zip".into()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{nombre}\""))];
+    let cab = vec![(header::CONTENT_TYPE, "application/zip".into()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{}\"", p.zip))];
     Ok(bajar(cab, "zip", move |canal| pendrive::comprimir(&p.piezas, pendrive::CARPETA, &c, canal)))
 }
 

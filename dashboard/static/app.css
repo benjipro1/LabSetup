@@ -240,6 +240,11 @@ tr.on > * { background: var(--nav); }
 
 /* subir, exportar, entrar y registro */
 .lista { list-style: decimal; padding-left: 20px; display: grid; gap: 6px; }
+.guia > summary { min-height: 36px; align-content: center; cursor: pointer; color: var(--accent); font-weight: 500; }
+.guia ol { counter-reset: p; display: grid; gap: 14px; margin-top: 10px; max-width: 72ch; }
+.guia li { counter-increment: p; position: relative; padding-left: 38px; min-height: 26px; line-height: 1.55; }
+.guia li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+.guia code { overflow-wrap: anywhere; }
 .zona { border: 1.5px dashed var(--ctl); border-radius: 10px; padding: 16px; display: grid; gap: 16px; }
 .zona label { display: grid; gap: 8px; font-weight: 500; }
 input[type="file"] { max-width: 100%; color: var(--muted); }

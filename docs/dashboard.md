@@ -243,7 +243,8 @@ En **Configurar** → **Pendrive** se eligen las salas. Una sala a la que le fal
   programas que ya no van; los registros (`logs`) y lo demás del pendrive no se tocan. Chrome y Edge no dejan que una página
   escriba algunos tipos de archivo (`.ini`, `.cfg`, `.dll`, accesos directos): esos quedan juntos en `config\aparte.zip` e
   `INICIAR.bat` o `COMPROBAR.bat` los ponen en su lugar la primera vez, sin que haya que hacer nada.
-- **Descargar .zip** (cualquier equipo): se descomprime en la raíz del pendrive y queda la carpeta `LabSetup`. Baja todo cada
+- **Descargar .zip** (cualquier equipo): se descomprime en la raíz del pendrive y queda la carpeta `LabSetup`. La página trae
+  la guía paso a paso, y el nombre dice para qué sala es (`LabSetup_Sala-101_SEDWSA01LC01_27-12-2026.zip`). Baja todo cada
   vez. Desde un celular depende de cada equipo si se puede descomprimir en un pendrive.
 - Lleva el motor de la misma versión del dashboard, y **solo los programas y las claves de esas salas**. La dirección y el
   token del dashboard se completan solos, con la dirección con que se está viendo la página.

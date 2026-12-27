@@ -224,7 +224,7 @@
 
   function pesar() {
     var ids = elegidas(), mio = ++turno;
-    $('listo-p').hidden = true;
+    $('listo-p').hidden = $('nombre-zip').hidden = true;
     decir($('problema-p'), '');
     decir($('nota-p'), '');
     if (!ids.length) { $('pesa').textContent = 'Elige al menos una sala.'; botones(false); return; }
@@ -261,7 +261,8 @@
     t.append(titulo);
     ol.className = 'lista';
     pasos.forEach(function (p) { var li = document.createElement('li'); li.textContent = p; ol.append(li); });
-    c.append(t, ol);
+    c.append(t);
+    if (pasos.length) c.append(ol);
     c.hidden = false;
   }
 
@@ -273,11 +274,10 @@
       a.href = '/configurar/pendrive/' + p.id + '/zip';
       a.download = '';
       a.click();
-      listo('Se está descargando el .zip.', [
-        'Cuando termine, descomprímelo en la raíz del pendrive: tiene que quedar la carpeta LabSetup.',
-        'Si ya había una, sube antes sus registros en Subir registros y bórrala: así no quedan salas ni programas antiguos.',
-        'Borra el .zip de este equipo: lleva las contraseñas de esas salas.',
-        'En cada PC de la sala, abre INICIAR.bat.']);
+      listo('Se está descargando el .zip. Falta pasarlo al pendrive: sigue estos pasos.', []);
+      $('nombre-zip').hidden = false;
+      $('nombre-zip').querySelector('code').textContent = p.zip;
+      $('guia-zip').open = true;
     }).catch(function (e) { decir($('problema-p'), e.message); }).then(function () { trabajar(false); });
   };
 

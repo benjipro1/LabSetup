@@ -571,6 +571,7 @@ try {
     Revisar "un operador prepara: motor, salas, programas y claves" (@('INICIAR.bat', 'motor/LabSetup.ps1', 'config/secretos.json', 'programas/7zip/programa.json', 'salas/Sala102/sala.json' | Where-Object { $rutas -notcontains $_ }).Count -eq 0)
     $r = Pedir GET "/configurar/pendrive/$($p.id)/zip" -cab $ana
     $z = & $leerZip $r.Bytes
+    Revisar "el nombre del .zip dice para que salas es" ($p.zip -match '^LabSetup_Salas-101-102_\d\d-\d\d-\d{4}\.zip$')
     $mal = foreach ($a in $p.archivos) { $e = $z.GetEntry("LabSetup/$($a.ruta)"); if (-not $e) { $a.ruta; continue }; $ms = New-Object IO.MemoryStream; $s = $e.Open(); $s.CopyTo($ms); $s.Dispose(); if ((Sha256 $ms.ToArray()) -ne $a.sha256) { $a.ruta } }
     Revisar "el .zip trae cada archivo igual, y nada mas" ($r.Codigo -eq 200 -and -not $mal -and $z.Entries.Count -eq $rutas.Count)
     # Lo que Chrome no deja escribir directo se pide junto

@@ -150,6 +150,25 @@ pub fn peso(t: &Todo, ids: &[String]) -> Result<(i64, bool), String> {
     Ok((g.iter().map(|a| a.bytes).sum(), g.iter().any(|a| a.bytes > MAX_FAT32)))
 }
 
+/// Como se llama el .zip: para que salas es y de que dia. Con una sola va tambien el comienzo del nombre de sus equipos,
+/// que dice la sede. Ej.: LabSetup_Sala-101_SEDWSA01LC01_27-12-2026.zip
+pub fn nombre_zip(t: &Todo, ids: &[String], dia: &str) -> String {
+    let limpio = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>();
+    let mut v: Vec<&Sala> = t.salas.iter().filter(|s| ids.contains(&s.id)).collect();
+    v.sort_by(|a, b| a.id.cmp(&b.id));
+    let cuales = match v[..] {
+        [s] => format!("Sala-{}_{}", limpio(&s.id), limpio(&s.nomenclatura.prefijo_efectivo())),
+        _ => {
+            let mut c = format!("Salas-{}", v.iter().take(6).map(|s| limpio(&s.id)).collect::<Vec<_>>().join("-"));
+            if v.len() > 6 {
+                c += &format!("-y-{}-mas", v.len() - 6);
+            }
+            c
+        }
+    };
+    format!("LabSetup_{cuales}_{dia}.zip")
+}
+
 /// Todo lo que lleva el pendrive, por ruta. Devuelve tambien los nombres de las salas.
 pub fn armar(db: &Db, c: &Cifrador, ids: &[String], para: &Para) -> Result<(Vec<Pieza>, Vec<String>), String> {
     let t = Todo::leer(db).map_err(|e| e.to_string())?;
@@ -190,7 +209,8 @@ pub fn comprimir<'a>(piezas: impl IntoIterator<Item = &'a Pieza>, carpeta: &str,
 /// Un pendrive preparado, mientras se baja. Tiene claves descifradas: solo vive en memoria y solo lo ve quien lo pidio.
 pub struct Preparado {
     pub quien: String,
-    pub salas: Vec<String>,
+    /// Como se llama su .zip.
+    pub zip: String,
     pub piezas: Vec<Pieza>,
     cuando: Instant,
 }
@@ -199,8 +219,8 @@ pub struct Preparado {
 pub struct Preparados(std::sync::Mutex<BTreeMap<String, Arc<Preparado>>>);
 
 impl Preparados {
-    pub fn guardar(&self, quien: &str, salas: Vec<String>, piezas: Vec<Pieza>) -> (String, Arc<Preparado>) {
-        let p = Arc::new(Preparado { quien: quien.into(), salas, piezas, cuando: Instant::now() });
+    pub fn guardar(&self, quien: &str, zip: String, piezas: Vec<Pieza>) -> (String, Arc<Preparado>) {
+        let p = Arc::new(Preparado { quien: quien.into(), zip, piezas, cuando: Instant::now() });
         let id = hex::encode(rand::random::<[u8; 16]>());
         let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
         m.retain(|_, x| x.cuando.elapsed() < VIGENCIA);
@@ -294,6 +314,21 @@ mod pruebas {
     }
 
     #[test]
+    fn el_zip_dice_para_que_salas_es() {
+        let (dir, db, c) = base("pendrive-nombre");
+        cargar(&db, &c);
+        let t = Todo::leer(&db).unwrap();
+        let n = |ids: &[&str]| nombre_zip(&t, &ids.iter().map(|i| i.to_string()).collect::<Vec<_>>(), "27-12-2026");
+        assert_eq!(n(&["101"]), "LabSetup_Sala-101_SEDWSA01LC01_27-12-2026.zip");
+        assert_eq!(n(&["102", "101"]), "LabSetup_Salas-101-102_27-12-2026.zip");
+        let mut muchas = Todo::leer(&db).unwrap();
+        let ids: Vec<String> = (1..=8).map(|i| format!("30{i}")).collect();
+        muchas.salas = ids.iter().map(|i| Sala { id: i.clone(), ..Default::default() }).collect();
+        assert_eq!(nombre_zip(&muchas, &ids, "x"), "LabSetup_Salas-301-302-303-304-305-306-y-2-mas_x.zip");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
     fn una_sala_incompleta_no_va() {
         let (dir, db, c) = base("pendrive-falta");
         cargar(&db, &c);
@@ -324,11 +359,11 @@ mod pruebas {
     #[test]
     fn lo_preparado_es_de_quien_lo_pidio() {
         let p = Preparados::default();
-        let (id, _) = p.guardar("ana", vec![], vec![]);
+        let (id, _) = p.guardar("ana", String::new(), vec![]);
         assert!(p.buscar(&id, "ana").is_some());
         assert!(p.buscar(&id, "beto").is_none() && p.buscar("x", "ana").is_none());
         for _ in 0..MAX_PREPARADOS {
-            p.guardar("beto", vec![], vec![]);
+            p.guardar("beto", String::new(), vec![]);
         }
         assert!(p.buscar(&id, "ana").is_none(), "se van los mas antiguos");
     }
