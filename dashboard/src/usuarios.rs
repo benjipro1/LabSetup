@@ -73,7 +73,7 @@ pub fn ingreso(db: &Db, fijos: &[String], quien: &str) -> rusqlite::Result<Permi
     Ok(permiso)
 }
 
-/// Nombre de la persona: lo pone un administrador en Usuarios o ella al iniciar sesion en LabSetup.exe. Vacio si no tiene.
+/// Nombre de la persona: lo pone un administrador en Usuarios. Vacio si no tiene.
 pub fn nombre(db: &Db, correo: &str) -> rusqlite::Result<String> {
     Ok(db.con.query_row("SELECT nombre FROM nombres WHERE correo = ?1", params![normalizar(correo)], |f| f.get(0)).optional()?.unwrap_or_default())
 }

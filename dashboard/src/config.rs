@@ -3,6 +3,8 @@
 
 use std::path::PathBuf;
 
+use crate::cifrado::{Secreto, MIN_LLAVE};
+
 /// Como se trata Cloudflare Access (la cabecera `Cf-Access-Jwt-Assertion`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Acceso {
@@ -30,10 +32,10 @@ pub struct Config {
     /// Minutos sin reportes tras los cuales una sala deja de estar "en configuracion".
     pub activa_min: i64,
     pub titulo: String,
-    /// De donde sale el LabSetup.exe que se descarga: una direccion http(s) o un archivo.
-    pub programa: String,
     /// Correos que siempre son administradores (en minusculas).
     pub admins: Vec<String>,
+    /// Con que se cifran las claves y los instaladores. Sin ella, esa parte queda desactivada.
+    pub llave: Option<Secreto>,
 }
 
 fn var(nombre: &str) -> Option<String> {
@@ -96,6 +98,10 @@ impl Config {
                 return Err("LABSETUP_TOKEN es muy corto: usa al menos 16 caracteres (mejor 32 o más)".into());
             }
         }
+        let llave = var("LABSETUP_LLAVE").map(Secreto);
+        if llave.as_ref().is_some_and(|l| l.0.chars().count() < MIN_LLAVE) {
+            return Err(format!("LABSETUP_LLAVE es muy corta: usa un texto al azar de al menos {MIN_LLAVE} caracteres (ver docs/dashboard.md)"));
+        }
         Ok(Config {
             puerto,
             datos: PathBuf::from(var("LABSETUP_DATOS").unwrap_or_else(|| "/datos".into())),
@@ -107,8 +113,8 @@ impl Config {
             retencion_dias,
             activa_min,
             titulo: var("LABSETUP_TITULO").unwrap_or_else(|| "LabSetup".into()),
-            programa: var("LABSETUP_PROGRAMA").unwrap_or_else(|| crate::programa::PUBLICADO.into()),
             admins: separar_correos(&var("LABSETUP_ADMINS").unwrap_or_default()),
+            llave,
         })
     }
 

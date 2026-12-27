@@ -1,6 +1,41 @@
 # Config.ps1 - lee config\tecnico.json, config\secretos.json, salas\*\sala.json y programas\*\programa.json
 # (formato en docs/formato-datos.md) y los deja en objetos normalizados.
 
+function Completar-Pendrive([string]$base) {
+    # Chrome y Edge no dejan que el dashboard escriba algunos tipos de archivo (.ini, .cfg, .dll...): cuando el pendrive se
+    # escribe directo, vienen juntos en config\aparte.zip. Aqui se ponen en su lugar, y se quitan los que puso el .zip anterior
+    # y ya no van. config\aparte.txt recuerda que se puso: primera linea, el SHA-256 del .zip; el resto, las rutas.
+    $zip = Join-Path $base 'config\aparte.zip'
+    if (-not (Test-Path $zip)) { return }
+    $nota = Join-Path $base 'config\aparte.txt'
+    $antes = @(if (Test-Path $nota) { [IO.File]::ReadAllLines($nota) })
+    $suma = (Get-FileHash $zip -Algorithm SHA256).Hash
+    $raiz = [IO.Path]::GetFullPath($base).TrimEnd('\') + '\'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $z = $null
+    try {
+        $z = [IO.Compression.ZipFile]::OpenRead($zip)
+        $rutas = @{}
+        foreach ($e in $z.Entries) {
+            $d = [IO.Path]::GetFullPath((Join-Path $base $e.FullName))
+            if (-not $d.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) { throw "config\aparte.zip trae una ruta que no corresponde: $($e.FullName)" }
+            $rutas[$e.FullName] = $true
+            # Ya puesto por este mismo .zip
+            if ($antes.Count -and $antes[0] -eq $suma -and (Test-Path -LiteralPath $d) -and (Get-Item -LiteralPath $d -Force).Length -eq $e.Length) { continue }
+            [void][IO.Directory]::CreateDirectory((Split-Path $d -Parent))
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $d, $true)
+        }
+        foreach ($v in @($antes | Select-Object -Skip 1)) {
+            if (-not $v -or $rutas.ContainsKey($v)) { continue }
+            $d = [IO.Path]::GetFullPath((Join-Path $base $v))
+            if ($d.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue }
+        }
+        if (-not $antes.Count -or $antes[0] -ne $suma) { [IO.File]::WriteAllLines($nota, [string[]](@($suma) + @($rutas.Keys | Sort-Object))) }
+    } catch {
+        throw "No se pudieron poner en su lugar los archivos de config\aparte.zip ($($_.Exception.Message)). Revisa que el pendrive tenga espacio y no este protegido contra escritura."
+    } finally { if ($z) { $z.Dispose() } }
+}
+
 function Leer-Configuracion([string]$base) {
     $cfg = [pscustomobject]@{
         Base        = $base
@@ -16,7 +51,7 @@ function Leer-Configuracion([string]$base) {
         Programas   = @{}   # cache por id
     }
 
-    if (-not (Test-Path $cfg.DirSalas)) { throw "No existe la carpeta $($cfg.DirSalas). Prepara el pendrive con LabSetup.exe." }
+    if (-not (Test-Path $cfg.DirSalas)) { throw "No existe la carpeta $($cfg.DirSalas). Vuelve a preparar el pendrive." }
 
     $rutaTec = Join-Path $base 'config\tecnico.json'
     if (Test-Path $rutaTec) {

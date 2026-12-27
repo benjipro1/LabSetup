@@ -11,7 +11,6 @@ use axum::{Extension, Form, Json};
 use serde::Deserialize;
 
 use crate::auth::{self, Identidad};
-use crate::conectar::Pedido;
 use crate::db::Fila;
 use crate::distribucion::Distribucion;
 use crate::exportar;
@@ -30,6 +29,8 @@ pub struct Comun {
     /// Como se muestra la persona: su nombre o, si no tiene, su correo.
     pub nombre: String,
     pub admin: bool,
+    /// Entro con su cuenta: puede configurar salas.
+    pub persona: bool,
     pub modo: String,
     pub version: &'static str,
     pub seccion: &'static str,
@@ -40,7 +41,7 @@ pub struct Comun {
 
 fn recursos() -> &'static str {
     static HUELLA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js")).as_bytes())[..10].to_string())
+    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js"), include_str!("../static/subidas.js"), include_str!("../static/kit.js"), include_str!("../static/configurar.js"), include_str!("../static/pendrive.js"), include_str!("../static/importar.js")).as_bytes())[..10].to_string())
 }
 
 pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
@@ -49,6 +50,7 @@ pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static s
         identidad: id.as_ref().map(|i| i.0.quien.clone()).unwrap_or_default(),
         nombre: id.as_ref().map(|i| if i.0.nombre.is_empty() { i.0.quien.clone() } else { i.0.nombre.clone() }).unwrap_or_default(),
         admin: id.as_ref().is_some_and(|i| i.0.admin),
+        persona: id.as_ref().is_some_and(|i| i.0.es_persona()),
         modo: st.cfg.modo(),
         version: VERSION,
         seccion,
@@ -193,6 +195,8 @@ struct DatosSala {
     otros: Vec<Puesto>,
     distribucion: String,
     guardada: bool,
+    /// Se puede editar en Configurar.
+    configurada: bool,
     /// (direccion, nombre) de todas las salas, para cambiar de una a otra.
     salas: Vec<(String, String)>,
 }
@@ -230,7 +234,10 @@ struct SalaDatos {
 
 async fn datos_sala(st: &Arc<Estado>, sala: &str) -> Result<DatosSala, Falla> {
     let id = if sala == "_" { String::new() } else { sala.to_string() };
-    let (filas, conocidas, dist) = con_db(st, move |db| -> rusqlite::Result<_> { Ok((db.visibles()?, salas::conocidas(db)?, db.distribucion(&id)?)) }).await?;
+    let (filas, conocidas, dist, configurada) = con_db(st, move |db| -> rusqlite::Result<_> {
+        Ok((db.visibles()?, salas::conocidas(db)?, db.distribucion(&id)?, crate::config_salas::una(db, &id)?.is_some()))
+    })
+    .await?;
     let salas = vista::salas(&filas, &conocidas, st.cfg.activa_min);
     let nombres: Vec<_> = salas.iter().map(|s| (s.url_id.clone(), s.nombre.clone())).collect();
     let s = salas
@@ -240,7 +247,7 @@ async fn datos_sala(st: &Arc<Estado>, sala: &str) -> Result<DatosSala, Falla> {
     let (puestos, otros) = vista::puestos(&s);
     let guardada = dist.is_some();
     let d = dist.unwrap_or_else(|| Distribucion::por_defecto(s.mapa));
-    Ok(DatosSala { s, puestos, otros, distribucion: serde_json::to_string(&d).unwrap_or_default(), guardada, salas: nombres })
+    Ok(DatosSala { s, puestos, otros, distribucion: serde_json::to_string(&d).unwrap_or_default(), guardada, configurada, salas: nombres })
 }
 
 pub async fn sala(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>, Path(sala): Path<String>) -> Pagina {
@@ -674,24 +681,20 @@ pub async fn exportar(State(st): State<Arc<Estado>>, Path(archivo): Path<String>
 #[template(path = "entrar.html")]
 struct PaginaEntrar {
     comun: Comun,
-    /// Si viene de LabSetup.exe, despues de entrar vuelve a /conectar.
-    pedido: Pedido,
     error: String,
 }
 
 #[derive(Deserialize)]
 pub struct Entrada {
-    #[serde(flatten)]
-    pedido: Pedido,
     usuario: String,
     clave: String,
 }
 
-pub async fn entrar_form(State(st): State<Arc<Estado>>, Query(pedido): Query<Pedido>) -> Response {
+pub async fn entrar_form(State(st): State<Arc<Estado>>) -> Response {
     if st.cfg.usuario.is_none() {
         return Redirect::to("/").into_response();
     }
-    match (PaginaEntrar { comun: comun(&st, &None, "entrar"), pedido, error: String::new() }).render() {
+    match (PaginaEntrar { comun: comun(&st, &None, "entrar"), error: String::new() }).render() {
         Ok(h) => Html(h).into_response(),
         Err(e) => Falla::from(e).into_response(),
     }
@@ -711,12 +714,11 @@ pub async fn entrar(State(st): State<Arc<Estado>>, cab: HeaderMap, Form(f): Form
             auth::nueva_sesion(&st.cfg.secreto_sesion, u),
             if es_https(&cab) { "; Secure" } else { "" }
         );
-        let destino = if f.pedido.valido() { format!("/conectar?puerto={}&estado={}", f.pedido.puerto, f.pedido.estado) } else { "/".into() };
-        return ([(header::SET_COOKIE, cookie)], Redirect::to(&destino)).into_response();
+        return ([(header::SET_COOKIE, cookie)], Redirect::to("/")).into_response();
     }
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     eprintln!("[entrar] usuario o contraseña incorrectos (usuario «{}»)", f.usuario.trim());
-    let t = PaginaEntrar { comun: comun(&st, &None, "entrar"), pedido: f.pedido, error: "Usuario o contraseña incorrectos.".into() };
+    let t = PaginaEntrar { comun: comun(&st, &None, "entrar"), error: "Usuario o contraseña incorrectos.".into() };
     match t.render() {
         Ok(h) => (StatusCode::UNAUTHORIZED, Html(h)).into_response(),
         Err(e) => Falla::from(e).into_response(),
@@ -734,6 +736,11 @@ pub async fn estatico(Path(archivo): Path<String>) -> Response {
         "app.css" => ("text/css; charset=utf-8", include_bytes!("../static/app.css")),
         "app.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/app.js")),
         "archivos.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/archivos.js")),
+        "subidas.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/subidas.js")),
+        "configurar.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/configurar.js")),
+        "pendrive.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/pendrive.js")),
+        "importar.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/importar.js")),
+        "kit.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/kit.js")),
         "sala.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/sala.js")),
         "inter.woff2" => ("font/woff2", include_bytes!("../static/inter.woff2")),
         "inter-LICENSE.txt" => ("text/plain; charset=utf-8", include_bytes!("../static/inter-LICENSE.txt")),

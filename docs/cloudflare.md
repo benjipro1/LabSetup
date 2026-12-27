@@ -124,7 +124,7 @@ Sigue [dashboard.md → Instalar en Portainer](dashboard.md#instalar-en-portaine
 
   | Variable | Valor |
   |---|---|
-  | `LABSETUP_TOKEN` | un token largo inventado (ver dashboard.md); es el mismo que va en el Kit base |
+  | `LABSETUP_TOKEN` | un token largo inventado (ver dashboard.md); es el mismo que va en los pendrives |
   | `TUNNEL_TOKEN` | el del paso 3 |
   | `LABSETUP_CF_EQUIPO` | `tu-equipo.cloudflareaccess.com` (paso 2) |
   | `LABSETUP_CF_AUD` | el AUD del paso 4 |
@@ -138,16 +138,13 @@ debe aparecer el dashboard (todavía sin salas).
 
 ## Paso 7: cargar el token en los pendrives y probar desde una sala
 
-1. En el configurador: **Modo técnico** → **Kit base** → **Dashboard**:
-   - **Dirección:** `https://labsetup.tu-dominio`
-   - **Token de la app:** el `LABSETUP_TOKEN`
-   - **Cloudflare Access ID:** el *Client ID* del paso 5
-   - **Cloudflare Access secreto:** el *Client Secret* del paso 5
-2. **Preparar pendrive**.
+1. En el dashboard, **Administración** → **Kit base** → **Credencial de Cloudflare para los PCs**: el *Client ID* y el *Client
+   Secret* del paso 5. La dirección y el `LABSETUP_TOKEN` se agregan solos.
+2. **Prepara de nuevo los pendrives** en **Configurar** → **Pendrive** y revisa uno con `COMPROBAR.bat`.
 3. En un PC de la sala, conectado a la red de la sala, abre `PROBAR-CONEXION.bat` desde el pendrive. Lo bueno
    es:
    ```
-   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 1.5.0)
+   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 2.0.0)
    ```
 
 Si sale otra cosa:
@@ -157,9 +154,9 @@ Si sale otra cosa:
 | *No se encuentra el nombre (DNS)* | La red no resuelve el dominio | Revisar la dirección; el DNS del instituto puede bloquear dominios nuevos (TI). |
 | *Sin conexión con ... puerto 443* | La red o el firewall no dejan salir | TI debe permitir `labsetup.tu-dominio` desde la red de las salas. |
 | *Responde otra página, no el dashboard* | Un filtro web o portal cautivo contesta en su lugar | Pedir a TI una excepción para el dominio. |
-| *Cloudflare Access pide iniciar sesión* | Falta el token de servicio o la política no es *Service Auth* | Revisar el paso 4 (política `PCs de sala`) y los dos campos de Access del Kit base. |
+| *Cloudflare Access pide iniciar sesión* | Falta el token de servicio o la política no es *Service Auth* | Revisar el paso 4 (política `PCs de sala`) y los dos campos de Access del pendrive. |
 | *Acceso prohibido (HTTP 403)* | Access rechazó el token de servicio | El token venció o se copió mal: revisar el paso 5. |
-| *El dashboard rechaza el token* | `Token de la app` distinto de `LABSETUP_TOKEN` | Copiar el mismo valor en los dos lados. |
+| *El dashboard rechaza el token* | `token` del pendrive distinto de `LABSETUP_TOKEN` | Copiar el mismo valor en los dos lados. |
 | *El servidor o Cloudflare no llegan al dashboard (HTTP 502/530)* | El túnel o el contenedor no corren | Portainer: revisar que `dashboard` y `cloudflared` estén corriendo, y el túnel *Healthy*. |
 | *El dashboard rechaza la credencial de Cloudflare Access* | `LABSETUP_CF_EQUIPO` o `LABSETUP_CF_AUD` mal copiados | Corregir las variables del stack y hacer *redeploy*. |
 
@@ -187,8 +184,8 @@ Invoke-WebRequest https://labsetup.tu-dominio/salud -UseBasicParsing -MaximumRed
   - el *Client ID* y el *Client Secret* del token de servicio;
   - cuándo vence el token de servicio.
 - **Cambiar un token** (si se pierde un pendrive o se va alguien):
-  - Token de servicio: crea uno nuevo (paso 5), agrégalo a la política `PCs de sala`, cárgalo en el Kit base y
-    prepara de nuevo los pendrives. Después borra el viejo.
-  - `LABSETUP_TOKEN`: cámbialo en las variables del stack (**Pull and redeploy**) y en el Kit base.
+  - Token de servicio: crea uno nuevo (paso 5), agrégalo a la política `PCs de sala`, cárgalo en los
+    pendrives. Después borra el viejo.
+  - `LABSETUP_TOKEN`: cámbialo en las variables del stack (**Pull and redeploy**) y en los pendrives.
 - **Quién entra:** la lista de correos está en la política `Personas` del paso 4. Qué puede hacer cada uno se
   decide en el dashboard, en **Administración** → **Usuarios**.

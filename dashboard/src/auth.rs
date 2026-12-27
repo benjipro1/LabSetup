@@ -33,8 +33,18 @@ pub struct Identidad {
     pub admin: bool,
 }
 
+impl Identidad {
+    /// Una persona con su cuenta. El token de servicio va en los pendrives: no puede cambiar lo que se instala.
+    pub fn es_persona(&self) -> bool {
+        !self.quien.is_empty() && !self.quien.starts_with(TOKEN_DE_SERVICIO)
+    }
+    pub fn como(&self) -> &str {
+        if self.nombre.is_empty() { &self.quien } else { &self.nombre }
+    }
+}
+
 /// Como se identifica un token de servicio de Access: no es una persona, no va en la lista de usuarios.
-pub const TOKEN_DE_SERVICIO: &str = "token de servicio ";
+const TOKEN_DE_SERVICIO: &str = "token de servicio ";
 
 /// Compara en tiempo constante (via sha256, para que el largo no importe).
 pub fn iguales(a: &str, b: &str) -> bool {
@@ -168,11 +178,7 @@ pub async fn proteger(State(st): State<Arc<Estado>>, mut req: Request, next: Nex
                 if req.headers().contains_key("hx-request") {
                     return (StatusCode::UNAUTHORIZED, [("HX-Redirect", "/entrar")]).into_response();
                 }
-                // LabSetup.exe espera la cuenta: despues de entrar hay que volver a /conectar
-                return match req.uri().query() {
-                    Some(q) if ruta == "/conectar" => Redirect::to(&format!("/entrar?{q}")).into_response(),
-                    _ => Redirect::to("/entrar").into_response(),
-                };
+                return Redirect::to("/entrar").into_response();
             }
             if identidad.is_empty() {
                 identidad = usuario.clone();
@@ -217,7 +223,7 @@ pub fn revisar_token(st: &Estado, cabeceras: &HeaderMap) -> Result<(), Response>
         return Err((
             StatusCode::UNAUTHORIZED,
             [(header::WWW_AUTHENTICATE, "Bearer")],
-            axum::Json(serde_json::json!({ "error": "Token incorrecto: revisa dashboard.token en config\\secretos.json (Kit base del configurador)." })),
+            axum::Json(serde_json::json!({ "error": "Token incorrecto: revisa dashboard.token en config\\secretos.json del pendrive." })),
         )
             .into_response());
     }

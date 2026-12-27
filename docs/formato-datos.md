@@ -1,8 +1,8 @@
 # Formato de datos de LabSetup (versión 1)
 
-Este documento es el **contrato** entre el configurador (que escribe los archivos), el motor (que los lee en
-el PC de la sala) y el dashboard (que recibe los reportes). Todos los archivos son JSON en UTF-8 y llevan
-`"version": 1`. Si el formato cambia, se sube la versión y se actualizan los tres componentes y `ejemplos/`.
+Este documento es el **contrato** entre el pendrive, el motor (que lo lee en el PC de la sala) y el dashboard (que recibe
+los reportes). Todos los archivos son JSON en UTF-8 y llevan
+`"version": 1`. Si el formato cambia, se sube la versión y se actualizan los dos componentes y `ejemplos/`.
 
 Ejemplos completos y ficticios en [`ejemplos/LabSetup/`](../ejemplos/LabSetup/).
 
@@ -13,8 +13,12 @@ Ejemplos completos y ficticios en [`ejemplos/LabSetup/`](../ejemplos/LabSetup/).
   INICIAR.bat  COMPROBAR.bat  DIAGNOSTICO.bat  LEEME.txt     (desde motor/raiz/ del repositorio)
   motor\                       LabSetup.ps1, Diagnostico.ps1 + modulos\*.ps1
   config\
-    tecnico.json               dueño del pendrive (lo escribe "Preparar pendrive")
+    tecnico.json               dueño del pendrive (quien lo preparó)
     secretos.json              claves: redes, cuentas, Office, licencia de NetSupport, dashboard
+    contenido.json             solo si se escribió directo: qué copió el navegador, para no repetirlo. El motor no lo usa
+    aparte.zip                 solo si se escribió directo: los archivos que el navegador no deja escribir (.ini, .cfg, .dll...),
+                               con su ruta desde LabSetup\. El motor los pone en su lugar al abrirse
+    aparte.txt                 lo escribe el motor: SHA-256 del aparte.zip que ya puso, y sus rutas
   programas\
     autologon\Autologon64.exe  herramienta del módulo Autologon
     netsupport\                módulo NetSupport: Setup.exe, CKSINI.exe, plantilla-client32u.ini, plantilla-client32.ini
@@ -29,22 +33,9 @@ Las rutas relativas dentro de los JSON usan `/` y se resuelven así:
 - en `sala.json`, desde la carpeta de la sala;
 - en `programa.json`, desde la carpeta del programa.
 
-## Área de trabajo del configurador
-
-El configurador guarda sus datos en `LabSetup-datos\`, junto a `LabSetup.exe`, con la misma estructura que el
-pendrive (`config\`, `programas\`, `salas\`) más:
-- `perfiles\`: un JSON por técnico.
-- `ajustes.json`: último técnico, último destino, modo técnico y la dirección del dashboard donde se inició sesión.
-- `_papelera\`: salas y programas eliminados.
-
-El **kit base** es la parte técnica que se prepara una vez:
-- `programas\netsupport\` y `programas\autologon\`;
-- la licencia, las claves de Office y el dashboard dentro de `config\secretos.json`;
-- `config\nomenclatura.json`.
-
 ## `config/nomenclatura.json`: listas de la nomenclatura
 
-Solo lo usa el configurador. Son los códigos que se ofrecen en el paso 1 de cada sala, con su significado.
+El motor no lo usa. Son los códigos que se ofrecen al crear una sala, con su significado.
 Siempre se puede escribir un código nuevo.
 
 ```json
@@ -60,33 +51,14 @@ Siempre se puede escribir un código nuevo.
 
 ## `config/tecnico.json`: perfil del técnico
 
-El configurador guarda los perfiles en su área de trabajo (`LabSetup-datos\perfiles\<nombre>.json`) y copia
-al pendrive el de su dueño.
+Es de quien preparó el pendrive.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
 | `nombre` | texto | Nombre del técnico. Sale en los reportes y en el dashboard. |
 | `contacto` | texto | Correo o teléfono (opcional). |
 | `predeterminados` | objeto | Valores con que se rellena una sala nueva: `nomenclatura`, `red`, `dominio` y `autologon`, con el mismo formato que en `sala.json`. Todo es opcional. |
-| `cuenta` | texto | Correo con que inició sesión en el dashboard. No está si el perfil se escribió a mano. |
-
-### Inicio de sesión
-
-`LabSetup.exe` puede tomar el nombre y el correo de la cuenta del dashboard. No recibe contraseñas ni tokens, y se
-puede trabajar sin cuenta: el inicio de sesión solo evita escribir el perfil, no protege los datos.
-
-El programa sabe la dirección del dashboard porque viene al final del propio `LabSetup.exe`: **Descargar configurador**
-(`GET {dashboard}/descargar/LabSetup.exe`) entrega la última versión publicada y le agrega
-`\nLABSETUP-DASHBOARD={dashboard}\n`. Windows ignora lo que va después del programa. Si no viene (se bajó de GitHub), se
-usa la última dirección, la del Kit base o la página de descarga que anota Windows; si no hay ninguna, se pregunta.
-
-1. El programa espera en `127.0.0.1:<puerto>` y abre el navegador en
-   `{dashboard}/conectar?puerto=<puerto>&estado=<32 caracteres al azar>`.
-2. El dashboard ya sabe quién es (Cloudflare Access o usuario y contraseña). La persona
-   confirma (y escribe su nombre si el dashboard no lo tiene).
-3. El navegador vuelve a `http://127.0.0.1:<puerto>/cuenta?estado=…&nombre=…&correo=…`. El programa solo acepta el
-   `estado` que inventó. `correo` va vacío si el dashboard no distingue personas.
-4. El programa guarda el perfil y manda al navegador a `{dashboard}/conectar/listo`.
+| `cuenta` | texto | Correo de esa persona en el dashboard (opcional). |
 
 ## `salas/Sala<id>/sala.json`: una sala
 
@@ -117,12 +89,12 @@ El nombre del equipo es `prefijo` + número de equipo con `digitosEquipo` dígit
 | `piso` | `01` | Piso. |
 | `uso` | `LC` | Código del uso del espacio (sala de clases, laboratorio…). |
 | `codigoSala` | `01` | Código de la sala dentro del piso. |
-| `prefijo` | `SEDWSA01LC01` | Se calcula como `sede+ambito+tipo+torre+piso+uso+codigoSala`. Se puede escribir a mano: si existe, **manda el prefijo**. El configurador lo guarda siempre. |
+| `prefijo` | `SEDWSA01LC01` | Se calcula como `sede+ambito+tipo+torre+piso+uso+codigoSala`. Se puede escribir a mano: si existe, **manda el prefijo**. Conviene guardarlo siempre. |
 | `digitosEquipo` | `2` | Cantidad de dígitos del número de equipo. |
 | `numeroProfesor` | `"00"` | Número del PC del profesor (texto con `digitosEquipo` dígitos). Vacío = la sala no tiene PC de profesor. |
 | `cantidadEquipos` | `30` | Equipos de alumnos esperados (1..cantidad). El motor no acepta números mayores; el dashboard lo usa para el avance. |
 
-Reglas que valida el configurador:
+Reglas para una sala válida:
 - `prefijo` + número ≤ **15 caracteres** (límite de NetBIOS), solo `A-Z`, `0-9` y `-`.
 - El prefijo de una sala no puede ser el comienzo del prefijo de otra del mismo pendrive, para que el motor
   deduzca la sala sin ambigüedad.
@@ -137,7 +109,8 @@ Reglas que valida el configurador:
 
 - **netsupport**
   - Alumnos: instala el componente Student y copia `archivos/netsupport/client32u.ini` y `client32.ini` de
-    la sala. El configurador los genera con CKSINI a partir de las plantillas.
+    la sala. Si faltan, el primer PC los genera con CKSINI a partir de las plantillas (antes comprueba que CKSINI
+    reproduzca el checksum de la plantilla) y los guarda en el pendrive para los demás.
   - Profesor (si `tutorEnProfesor`): instala el componente Tutor.
   - La licencia está en `secretos.netsupport`.
 - **office**
@@ -261,7 +234,7 @@ Freeze), se envía sin `log`. La última revisión sí lo lleva.
 Prueba de conexión (la usan `COMPROBAR.bat` y `PROBAR-CONEXION.bat`, con las mismas cabeceras):
 
 ```
-GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "1.5.0"}
+GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "2.0.0"}
                                       401 token incorrecto; 403 API desactivada o Cloudflare Access lo rechazó
 ```
 

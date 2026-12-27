@@ -385,7 +385,7 @@ function Comprobar-Pendrive {
     Paso "General"
     foreach ($pr in $script:Cfg.Problemas) { Falla $pr }
     if ($script:Cfg.Dashboard.Url) {
-        if (-not $script:Cfg.Dashboard.Token) { Aviso "Dashboard $($script:Cfg.Dashboard.Url) sin token (Kit base del configurador)" }
+        if (-not $script:Cfg.Dashboard.Token) { Aviso "Dashboard $($script:Cfg.Dashboard.Url) sin token (config\secretos.json)" }
         Info "Probando la conexion con el dashboard (en el PC del tecnico puede no haber red: es solo un aviso)..."
         Probar-Dashboard $script:Cfg.Dashboard.Url | Out-Null
     } else { Aviso "Sin dashboard configurado: los reportes quedan en logs\reportes\ para subirlos a mano" }
@@ -412,8 +412,8 @@ function Comprobar-Pendrive {
             if (-not (Get-LicenciaNSS)) { Falla "NetSupport: falta la licencia en secretos.json" }
             $ini = Join-Path $s.Dir 'archivos\netsupport\client32u.ini'
             if ((Test-Path $ini) -and ((Get-Content $ini) -match "^RoomSpec=$([regex]::Escape($s.NetSupport.RoomSpec))$")) { OK "NetSupport $($s.NetSupport.RoomSpec): client32u.ini listo" }
-            elseif ((Test-Path (Join-Path $dn 'plantilla-client32u.ini')) -and (Test-Path (Join-Path $dn 'CKSINI.exe'))) { Aviso "NetSupport $($s.NetSupport.RoomSpec): sin client32u.ini de la sala; se generara en cada PC con CKSINI" }
-            else { Falla "NetSupport $($s.NetSupport.RoomSpec): falta archivos\netsupport\client32u.ini (generalo con LabSetup.exe)" }
+            elseif ((Test-Path (Join-Path $dn 'plantilla-client32u.ini')) -and (Test-Path (Join-Path $dn 'CKSINI.exe'))) { OK "NetSupport $($s.NetSupport.RoomSpec): client32u.ini se genera en el primer PC de la sala" }
+            else { Falla "NetSupport $($s.NetSupport.RoomSpec): falta archivos\netsupport\client32u.ini (vuelve a preparar el pendrive)" }
         }
         if ($s.Office.Activo) {
             $n = @(Get-ClavesOffice $s).Count
@@ -439,7 +439,7 @@ function Comprobar-Pendrive {
         }
     }
     Write-Host ""
-    if ($script:Errores) { Write-Host "  RESULTADO: $($script:Errores) error(es) y $($script:Avisos) aviso(s). Corrige lo marcado en rojo con LabSetup.exe." -ForegroundColor Red }
+    if ($script:Errores) { Write-Host "  RESULTADO: $($script:Errores) error(es) y $($script:Avisos) aviso(s). Corrige lo marcado en rojo antes de ir a la sala." -ForegroundColor Red }
     else { Write-Host "  RESULTADO: pendrive listo ($($script:Avisos) aviso(s))." -ForegroundColor Green }
 }
 

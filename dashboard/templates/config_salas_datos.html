@@ -1,0 +1,26 @@
+<div id="config-salas" class="pila" hx-target="this" hx-swap="outerHTML">
+<div class="cab">
+  <div><h2 class="grande">Salas</h2><p class="gris">Cada sala define cómo se llaman sus equipos y qué se instala en ellos.</p></div>
+  {% if !d.salas.is_empty() %}<a class="btn pri" href="/configurar/salas/nueva">Nueva sala</a>{% endif %}
+</div>
+{% if !d.mensaje.is_empty() %}<div class="av" role="status"><span>{{ d.mensaje }}</span></div>{% endif %}
+{% if d.salas.is_empty() %}
+<section class="caja aire">
+  <h3>Todavía no hay salas configuradas</h3>
+  <p>Son cinco pasos: dónde está, cuántos equipos tiene, cómo se conectan y qué se instala. Al guardarla aparece en el inicio en 0%.</p>
+  <div><a class="btn pri" href="/configurar/salas/nueva">Crear la primera sala</a></div>
+</section>
+{% else %}
+<ul class="caja cosas salas-c">
+{% for x in d.salas %}
+  <li><div><b><a href="/configurar/sala/{{ x.s.id }}">{{ x.s.nombre }}</a></b>
+      <span class="gris chico"><span class="mono">{{ x.equipos }}</span>{% if let Some(p) = x.s.nomenclatura.profesor() %}, profesor <span class="mono">{{ p }}</span>{% endif %}</span>
+      <span class="gris chico">{% if x.instala.is_empty() %}Sin programas{% else %}{{ x.instala|join(", ") }}{% endif %}. {% if !x.s.configurada_por.is_empty() %}{{ x.s.configurada_por }}, {{ x.cuando }}.{% endif %}</span>
+      {% if !x.faltas.is_empty() %}<ul class="faltas chico">{% for f in x.faltas %}<li class="{% if f.grave %}t-error{% else %}gris{% endif %}">{{ f.texto }}</li>{% endfor %}</ul>{% endif %}</div>
+    {% if x.graves == 0 %}<span class="tag g-ok">Lista</span>{% else %}<span class="tag g-error">Le {% if x.graves == 1 %}falta algo{% else %}faltan {{ x.graves }} cosas{% endif %}</span>{% endif %}
+    <div class="acc"><a class="btn" href="/configurar/sala/{{ x.s.id }}" aria-label="Editar {{ x.s.nombre }}">Editar</a><a class="btn" href="/configurar/salas/nueva?de={{ x.s.id }}" aria-label="Duplicar {{ x.s.nombre }}">Duplicar</a>
+      <form hx-post="/configurar/salas/eliminar" hx-confirm="¿Eliminar {{ x.s.nombre }}?" data-detalle="Se borra su configuración y su instalador de Deep Freeze. Los pendrives ya preparados siguen funcionando." data-nota="Los reportes de sus equipos se conservan." data-boton="Eliminar"><input type="hidden" name="id" value="{{ x.s.id }}"><button type="submit" class="btn" aria-label="Eliminar {{ x.s.nombre }}">Eliminar</button></form></div></li>
+{% endfor %}
+</ul>
+{% endif %}
+</div>

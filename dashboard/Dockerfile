@@ -11,7 +11,8 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs \
  && cargo build --release --locked \
  && rm -rf src
 # 2) El dashboard: pruebas y compilacion
-COPY ejemplos/reporte.ejemplo.json /src/ejemplos/reporte.ejemplo.json
+COPY ejemplos /src/ejemplos
+COPY motor /src/motor
 COPY dashboard/src src
 COPY dashboard/templates templates
 COPY dashboard/static static

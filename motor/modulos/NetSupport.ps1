@@ -1,6 +1,6 @@
 # NetSupport.ps1 - modulo NetSupport School (alumno con sala, Tutor en el PC del profesor).
 #   programas\netsupport\Setup.exe, CKSINI.exe, plantilla-client32u.ini, plantilla-client32.ini
-#   salas\Sala<id>\archivos\netsupport\client32u.ini + client32.ini   (los genera el configurador con CKSINI)
+#   salas\Sala<id>\archivos\netsupport\client32u.ini + client32.ini   (generados con CKSINI)
 #   licencia en secretos.json -> netsupport { licenciatario, serie, maxClientes, codigoAutorizacion }
 #
 # Hallazgos (no re-investigar):
@@ -114,6 +114,63 @@ function Instalar-NetSupport($sala, [bool]$profesor) {
     }
 }
 
+function Ejecutar-CKSINI([string]$tmp, $lineas, [string]$roomSpec) {
+    # Escribe los .ini (nombre -> lineas) con esa sala en $tmp y deja que CKSINI calcule su checksum.
+    # Devuelve nombre -> lineas ya con el checksum en la primera, o $null si CKSINI no termina.
+    foreach ($n in $lineas.Keys) {
+        $l = @($lineas[$n]) -replace '^RoomSpec=.*$', "RoomSpec=$(if ($roomSpec) { $roomSpec } else { Get-RoomSpec $lineas[$n] })"
+        $l[0] = '0x00000000'
+        [IO.File]::WriteAllLines("$tmp\$n", [string[]]$l, [Text.Encoding]::ASCII)
+    }
+    $p = Start-Process "$tmp\CKSINI.exe" -WorkingDirectory $tmp -PassThru -WindowStyle Hidden
+    if (-not $p.WaitForExit(30000)) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; return $null }
+    $r = @{}
+    foreach ($n in $lineas.Keys) { $r[$n] = [IO.File]::ReadAllLines("$tmp\$n") }
+    return $r
+}
+
+function Get-RoomSpec($lineas) { foreach ($l in $lineas) { if ($l -match '^RoomSpec=(.*)$') { return $Matches[1].Trim() } } }
+
+function Generar-IniNetSupport($sala) {
+    # La sala no trae sus .ini (el dashboard no puede generarlos: solo CKSINI.exe calcula su checksum). Se hacen aqui a
+    # partir de las plantillas y se guardan en la carpeta de la sala, para que los demas PCs ya los encuentren listos.
+    # Antes se comprueba que CKSINI reproduzca el checksum de las plantillas: con otra version de NetSupport no calzaria.
+    # Devuelve nombre -> ruta de los que se generaron.
+    $dirNss = Get-DirNetSupport
+    $plantillas = [ordered]@{}
+    foreach ($n in 'client32u.ini', 'client32.ini') {
+        $f = Join-Path $dirNss "plantilla-$n"
+        if (Test-Path $f) { $plantillas[$n] = [IO.File]::ReadAllLines($f) }
+    }
+    $listos = @{}
+    if (-not $plantillas.Contains('client32u.ini') -or -not (Test-Path "$dirNss\CKSINI.exe")) { return $listos }
+    $tmp = Join-Path $env:TEMP "nss_$($sala.NetSupport.RoomSpec)"
+    $script:Temporales.Add($tmp)
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    Copy-Item "$dirNss\CKSINI.exe" "$tmp\CKSINI.exe" -Force
+    $prueba = Ejecutar-CKSINI $tmp $plantillas ''
+    if (-not $prueba) { Falla "CKSINI.exe no termino: no se pudo preparar la configuracion de NetSupport"; return $listos }
+    foreach ($n in @($plantillas.Keys)) {
+        if ($prueba[$n][0] -ne $plantillas[$n][0]) {
+            $m = "CKSINI.exe no reproduce el checksum de plantilla-${n}: no son de la misma version de NetSupport"
+            if ($n -eq 'client32u.ini') { Falla "$m. Hay que cambiarlos en el kit base."; return $listos }
+            Aviso $m
+            $plantillas.Remove($n)
+        }
+    }
+    $res = Ejecutar-CKSINI $tmp $plantillas $sala.NetSupport.RoomSpec
+    if (-not $res) { Falla "CKSINI.exe no termino: no se pudo preparar la configuracion de NetSupport"; return $listos }
+    $dest = Join-Path $sala.Dir 'archivos\netsupport'
+    foreach ($n in $res.Keys) {
+        $listos[$n] = "$tmp\$n"
+        try {
+            New-Item -ItemType Directory -Force $dest -ErrorAction Stop | Out-Null
+            Copy-Item "$tmp\$n" "$dest\$n" -Force -ErrorAction Stop
+        } catch { Aviso "$n no se pudo guardar en el pendrive: el siguiente PC lo generara de nuevo" }
+    }
+    return $listos
+}
+
 function Configurar-SalaNetSupport($dir, $sala) {
     # client32u.ini (el que lee NetSupport 14) y client32.ini (compatibilidad), ambos con checksum propio.
     $roomSpec = $sala.NetSupport.RoomSpec
@@ -122,31 +179,22 @@ function Configurar-SalaNetSupport($dir, $sala) {
         @{ Nombre = 'client32u.ini'; Listo = Join-Path $sala.Dir 'archivos\netsupport\client32u.ini'; Plantilla = Join-Path $dirNss 'plantilla-client32u.ini' },
         @{ Nombre = 'client32.ini';  Listo = Join-Path $sala.Dir 'archivos\netsupport\client32.ini';  Plantilla = Join-Path $dirNss 'plantilla-client32.ini' }
     )
-    $cksini = Join-Path $dirNss 'CKSINI.exe'
 
-    # 1) Origen: el de la sala (generado por el configurador) > plantilla si ya es de esta sala > plantilla + CKSINI
-    $tmp = $null
+    # 1) Origen: el de la sala (ya generado) > plantilla si ya es de esta sala > plantilla + CKSINI
     foreach ($a in $archivos) {
         if ((Test-Path $a.Listo) -and ((Get-Content $a.Listo) -match "^RoomSpec=$([regex]::Escape($roomSpec))$")) {
             $a.Origen = $a.Listo; $a.Desc = "archivo de la sala"
         } elseif ((Test-Path $a.Plantilla) -and ((Get-Content $a.Plantilla) -match "^RoomSpec=$([regex]::Escape($roomSpec))$")) {
             $a.Origen = $a.Plantilla; $a.Desc = "plantilla"
-        } elseif ((Test-Path $a.Plantilla) -and (Test-Path $cksini)) {
-            if (-not $tmp) {
-                $tmp = Join-Path $env:TEMP "nss_$roomSpec"
-                $script:Temporales.Add($tmp)
-                New-Item -ItemType Directory -Force $tmp | Out-Null
-                Copy-Item $cksini "$tmp\CKSINI.exe" -Force
-            }
-            $lineas = (Get-Content $a.Plantilla) -replace '^RoomSpec=.*$', "RoomSpec=$roomSpec"
-            [IO.File]::WriteAllLines("$tmp\$($a.Nombre)", $lineas, [Text.Encoding]::ASCII)
-            $a.Origen = "$tmp\$($a.Nombre)"; $a.Desc = "plantilla + CKSINI en este PC"
         }
     }
-    if ($tmp) { Start-Process "$tmp\CKSINI.exe" -WorkingDirectory $tmp -Wait -WindowStyle Hidden }
+    if (-not $archivos[0].Origen) {
+        $gen = Generar-IniNetSupport $sala
+        foreach ($a in $archivos) { if (-not $a.Origen -and $gen[$a.Nombre]) { $a.Origen = $gen[$a.Nombre]; $a.Desc = 'generado en este PC con CKSINI' } }
+    }
 
     if (-not $archivos[0].Origen) {
-        Falla "No hay client32u.ini para $roomSpec (ni en la sala ni plantilla + CKSINI.exe). Generalo con LabSetup.exe."
+        Falla "No hay client32u.ini para $roomSpec (ni en la sala ni plantilla + CKSINI.exe). Vuelve a preparar el pendrive."
         Aviso "Sin client32u.ini el alumno queda en la sala por defecto 'Eval'."
         return
     }

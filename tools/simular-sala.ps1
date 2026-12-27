@@ -4,13 +4,15 @@
     Uso: tools\simular-sala.ps1 [-Dest <carpeta temporal>] [-Puerto 18091]
          tools\simular-sala.ps1 -Dashboard http://127.0.0.1:8080 -Token <token>    contra un dashboard de PRUEBA, sin
          inicio de sesion. Nunca contra el real: los reportes no se borran.
+         tools\simular-sala.ps1 -Modelo <carpeta LabSetup>    con un pendrive preparado con las salas de ejemplo (lo usa
+         tools\probar-pendrive.ps1).
 
     No toca el equipo: tools\simulador\imitaciones.ps1 sustituye el cambio de nombre, el dominio, los instaladores, los
     servicios y el reinicio. Cuatro pendrives trabajan a la vez, con equipos que terminan bien y otros que fallan.
     Sale con 1 si algo falla. Lo que no cubre: dominio, instaladores, Deep Freeze y antivirus reales.
 #>
 param([string]$Dest = (Join-Path $env:TEMP 'labsetup-simulacion'), [int]$Puerto = 18091, [string]$Dashboard = '',
-      [string]$Token = 'token-de-prueba', [string]$Repo = (Split-Path $PSScriptRoot -Parent))
+      [string]$Token = 'token-de-prueba', [string]$Modelo = '', [string]$Repo = (Split-Path $PSScriptRoot -Parent))
 $ErrorActionPreference = 'Stop'
 $script:Fallos = 0
 function Revisar($nombre, $cond) { if ($cond) { Write-Host "  PASA  $nombre" -ForegroundColor Green } else { Write-Host "  FALLA $nombre" -ForegroundColor Red; $script:Fallos++ } }
@@ -22,6 +24,7 @@ New-Item -ItemType Directory -Force $Dest, "$Dest\recibidos", "$Dest\pcs" | Out-
 $Dest = (Resolve-Path $Dest).ProviderPath
 'Carpeta de tools\simular-sala.ps1 (se borra en cada simulacion)' | Set-Content "$Dest\simulacion.txt"
 $m = "$Dest\modelo"
+if ($Modelo) { Copy-Item $Modelo $m -Recurse } else {
 Copy-Item "$Repo\ejemplos\LabSetup" $m -Recurse
 Rename-Item "$m\config\tecnico.ejemplo.json" 'tecnico.json'
 New-Item -ItemType Directory "$m\motor" | Out-Null
@@ -40,6 +43,7 @@ $sec.cuentas.'EJEMPLO\lab-docente' = 'clave-de-lab-docente'
 $sala = [IO.File]::ReadAllText("$m\salas\Sala101\sala.json") | ConvertFrom-Json
 $sala.programas = @($sala.programas | Where-Object id -eq '7zip')
 [IO.File]::WriteAllText("$m\salas\Sala101\sala.json", ($sala | ConvertTo-Json -Depth 8))
+}
 # Unico cambio al motor: en vez de pedir administrador, carga las imitaciones
 $t = [IO.File]::ReadAllText("$m\motor\LabSetup.ps1")
 $n = [regex]::Replace($t, '(?m)^\$esAdmin = .*$', '$esAdmin = $true; . $env:SIM_MOCK')

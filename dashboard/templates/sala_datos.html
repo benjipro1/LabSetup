@@ -25,6 +25,7 @@
   <p class="gris">{% if !d.s.prefijo.is_empty() %}<span class="mono">{{ d.s.prefijo }}…</span> · {% endif %}{{ d.s.total }} equipos{% if !d.s.tecnicos.is_empty() %} · {{ d.s.tecnicos }}{% endif %}{% if d.s.hace.is_empty() %} · todavía sin reportes{% else %} · último reporte {{ d.s.hace }}{% endif %}</p></div>
   <div class="acc">
     {% if d.salas.len() > 1 %}<select class="sel" id="cambiar-sala" aria-label="Cambiar de sala">{% for x in d.salas %}<option value="{{ x.0 }}"{% if x.0 == d.s.url_id %} selected{% endif %}>{{ x.1 }}</option>{% endfor %}</select>{% endif %}
+    {% if d.configurada %}<a class="btn" href="/configurar/sala/{{ d.s.url_id }}">Configuración</a>{% endif %}
     <a class="btn exp" href="/exportar/labsetup.xlsx?sala={{ d.s.url_id }}">Exportar Excel</a><a class="btn exp" href="/exportar/equipos.csv?sala={{ d.s.url_id }}">CSV</a>
   </div>
 </div>

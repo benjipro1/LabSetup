@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% macro opciones(o) %}<div class="campo"><label for="c-{{ o.nombre }}">{{ o.titulo }}</label>
+  <select class="sel" id="c-{{ o.nombre }}" name="{{ o.nombre }}" autocomplete="off" data-otro>
+    {% if o.por_elegir %}<option value="" selected disabled>Elige…</option>{% endif %}{% if !o.ninguna.is_empty() %}<option value="">{{ o.ninguna }}</option>{% endif %}
+    {% for c in o.lista %}<option value="{{ c.codigo }}"{% if c.codigo == o.valor %} selected{% endif %}>{% if c.nombre.is_empty() %}{{ c.codigo }}{% else %}{{ c.nombre }} ({{ c.codigo }}){% endif %}</option>{% endfor %}
+    <option value="__otro">{{ o.otro }}</option></select>
+  <input class="otro" maxlength="{{ o.max }}" autocomplete="off" spellcheck="false" placeholder="Por ejemplo {{ o.ejemplo }}" aria-label="{{ o.titulo }}: escribe otro" hidden></div>{% endmacro %}
+{% macro archivo(carpeta, nombre, listo) %}<div class="archivo-sala" data-carpeta="{{ carpeta }}" data-nombre="{{ nombre }}"><span class="cual">{% if listo.is_empty() %}<span class="gris">Sin elegir</span>{% else %}{{ listo }}{% endif %}</span>
+  <label class="btn elige">{% if listo.is_empty() %}Elegir archivo{% else %}Cambiar{% endif %}<input type="file" class="oculto"{% if nombre.is_empty() %} accept=".exe,.msi"{% endif %}></label>
+  <div class="sube" hidden><progress></progress><span role="status"></span><button type="button" class="simple">Cancelar</button></div></div>{% endmacro %}
+{% block contenido %}
+<div><p class="ruta"><a href="/configurar/salas">Salas</a> /</p><h1>{{ titulo }}</h1></div>
+<form id="asistente" class="caja asistente" autocomplete="off" novalidate data-original="{{ e.original }}">
+<ol class="pasos-a" aria-label="Pasos">{% for t in ["Ubicación", "Equipos", "Red y cuentas", "Qué se instala", "Resumen"] %}<li><button type="button" data-ir="{{ loop.index0 }}"><b>{{ loop.index }}</b><span>{{ t }}</span></button></li>{% endfor %}</ol>
+<p class="donde-va gris chico" id="donde-va"></p>
+
+<fieldset data-paso="0"><legend>¿Dónde está la sala?</legend>
+  <p class="gris">Con esto se arma el nombre de los equipos.</p>
+  <div class="campos">
+  {% for o in ubicacion %}{% call opciones(o) %}{% endcall %}{% endfor %}
+  <div class="campo"><label for="c-piso">Piso</label><select class="sel" id="c-piso" name="piso" autocomplete="off">{% if e.piso.is_empty() %}<option value="" selected disabled>Elige…</option>{% endif %}{% for p in pisos %}<option value="{{ p }}"{% if *p == e.piso %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="c-codigo">Número de la sala en el piso</label><input id="c-codigo" name="codigo" value="{{ e.codigo }}" maxlength="4" autocomplete="off" placeholder="11"><span class="gris chico">En la sala 211 es 11.</span></div>
+  <div class="campo"><label for="c-nombre">Cómo la llaman (opcional)</label><input id="c-nombre" name="nombre" value="{{ e.nombre }}" maxlength="60" autocomplete="off" placeholder="Laboratorio de redes"></div>
+  </div>
+  <details{% if !e.id.is_empty() || !e.prefijo.is_empty() || e.digitos != "2" %} open{% endif %}><summary>La sala no sigue la regla normal</summary>
+    <div class="campos">
+      <div class="campo"><label for="c-id">Número de sala</label><input id="c-id" name="id" value="{{ e.id }}" maxlength="40" autocomplete="off"><span class="gris chico">En blanco: piso y número.</span></div>
+      <div class="campo"><label for="c-prefijo">Comienzo del nombre de los equipos</label><input id="c-prefijo" class="mono mayus" name="prefijo" value="{{ e.prefijo }}" maxlength="14" autocomplete="off" spellcheck="false"><span class="gris chico">En blanco: se arma con lo de arriba.</span></div>
+      <div class="campo"><label for="c-digitos">Dígitos del número de equipo</label><input id="c-digitos" name="digitos" type="number" min="1" max="4" value="{{ e.digitos }}"></div>
+    </div></details>
+</fieldset>
+
+<fieldset data-paso="1" hidden><legend>¿Cuántos equipos tiene?</legend>
+  <div class="campos">
+  <div class="campo"><label for="c-cantidad">PCs de alumnos</label><input id="c-cantidad" name="cantidad" type="number" min="1" max="400" inputmode="numeric" value="{{ e.cantidad }}"><span class="gris chico">Se numeran desde el 1. Sin contar el del profesor.</span></div>
+  <div class="campo"><label class="si"><input type="checkbox" name="profesor" autocomplete="off"{% if e.profesor %} checked{% endif %}>Tiene un PC del profesor</label>
+    <div data-si="profesor"><label for="c-numero_profesor">Su número</label><input id="c-numero_profesor" name="numero_profesor" value="{{ e.numero_profesor }}" maxlength="4" inputmode="numeric" autocomplete="off"><span class="gris chico">Normalmente 00.</span></div></div>
+  </div>
+</fieldset>
+
+<fieldset data-paso="2" hidden><legend>¿Cómo se conectan y con qué usuario quedan?</legend>
+  <div class="grupo"><h3>Red</h3>
+    <div class="elegir" role="radiogroup" aria-label="Red"><label class="si"><input type="radio" name="red" value="wifi"{% if e.red != "cable" %} checked{% endif %}>Wi-Fi</label><label class="si"><input type="radio" name="red" value="cable"{% if e.red == "cable" %} checked{% endif %}>Cable</label></div>
+    <div class="campos" data-si="red=wifi">{% call opciones(red) %}{% endcall %}</div>
+    <p class="gris chico" data-si="red=wifi">Las contraseñas las guarda un administrador en el kit base.</p></div>
+  <div class="grupo"><h3>Dominio</h3>
+    <div class="campos"><div class="campo"><label for="c-dominio">¿Se unen a un dominio?</label><select class="sel" id="c-dominio" autocomplete="off">
+      {% if e.dominio.is_empty() %}<option value="" selected disabled>Elige…</option>{% endif %}
+      {% for d in dominios %}<option value="{{ d.0 }}" data-netbios="{{ d.1 }}" data-ou="{{ d.2 }}"{% if e.dominio == "si" && d.0 == e.fqdn && d.1 == e.netbios && d.2 == e.ou %} selected{% endif %}>Sí, a {{ d.0 }}{% if !d.2.is_empty() %} ({{ d.2 }}){% endif %}</option>{% endfor %}
+      <option value="__otro"{% if e.dominio == "si" && !dominios.contains(&(e.fqdn.clone(), e.netbios.clone(), e.ou.clone())) %} selected{% endif %}>Sí, a {% if dominios.is_empty() %}este dominio…{% else %}otro dominio…{% endif %}</option>
+      <option value="no"{% if e.dominio == "no" %} selected{% endif %}>No</option></select></div></div>
+    <div class="campos" id="otro-dominio" hidden>
+      <div class="campo"><label for="c-fqdn">Nombre completo</label><input id="c-fqdn" name="fqdn" value="{{ e.fqdn }}" maxlength="120" autocomplete="off" spellcheck="false" placeholder="ejemplo.local"></div>
+      <div class="campo"><label for="c-netbios">Nombre corto</label><input id="c-netbios" class="mayus" name="netbios" value="{{ e.netbios }}" maxlength="15" autocomplete="off" spellcheck="false" placeholder="EJEMPLO"></div>
+      <div class="campo"><label for="c-ou">Unidad organizativa (opcional)</label><input id="c-ou" name="ou" value="{{ e.ou }}" maxlength="300" autocomplete="off" spellcheck="false" placeholder="OU=Laboratorios,DC=ejemplo,DC=local"></div></div>
+    <p class="gris chico">El usuario y la contraseña para unirlos se piden en cada PC y nunca se guardan.</p></div>
+  <div class="grupo"><h3>Con qué usuario inician sesión solos</h3>
+    <div class="campos">{% call opciones(alumno) %}{% endcall %}<div data-si="profesor">{% call opciones(profesor) %}{% endcall %}</div></div></div>
+</fieldset>
+
+<fieldset data-paso="3" hidden><legend>¿Qué se instala?</legend>
+  <ul class="modulos">
+  <li><label class="si"><input type="checkbox" name="netsupport" autocomplete="off"{% if e.netsupport %} checked{% endif %}><b>NetSupport School</b></label>
+    <div data-si="netsupport"><p class="gris">Los alumnos quedan en la sala <b class="mono" id="room"></b> de NetSupport.</p>
+      <details{% if !e.room.is_empty() || !e.tutor %} open{% endif %}><summary>Más opciones</summary><div class="campos"><div class="campo"><label for="c-room">Nombre de la sala en NetSupport</label><input id="c-room" class="mono mayus" name="room" value="{{ e.room }}" maxlength="30" autocomplete="off" spellcheck="false"><span class="gris chico">En blanco: LAB y el número de sala.</span></div>
+      <div class="campo"><label class="si"><input type="checkbox" name="tutor" autocomplete="off"{% if e.tutor %} checked{% endif %}>El PC del profesor lleva el Tutor</label></div></div></details></div></li>
+  <li><label class="si"><input type="checkbox" name="office" autocomplete="off"{% if e.office %} checked{% endif %}><b>Activar Office</b></label>
+    <div data-si="office"><p class="gris">Office ya viene en la imagen de los PCs: aquí se activa con las claves del kit base.</p>
+      {% if conjuntos.len() > 1 %}<div class="campos"><div class="campo"><label for="c-conjunto">Claves</label><select class="sel" id="c-conjunto" name="conjunto" autocomplete="off">{% for c in conjuntos %}<option{% if *c == e.conjunto %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div></div>{% else %}<input type="hidden" name="conjunto" value="{{ e.conjunto }}">{% endif %}
+      <details{% if !e.sin_clave.is_empty() %} open{% endif %}><summary>Más opciones</summary><div class="campos"><div class="campo ancho-t"><label for="c-sin_clave">Productos de la imagen que no tienen clave</label><input id="c-sin_clave" name="sin_clave" value="{{ e.sin_clave }}" maxlength="300" autocomplete="off" spellcheck="false" placeholder="VisioPro2024Volume"><span class="gris chico">Si quedan sin activar es un aviso, no un error.</span></div></div></details></div></li>
+  <li><label class="si"><input type="checkbox" name="deepfreeze" autocomplete="off"{% if e.deepfreeze %} checked{% endif %}><b>Deep Freeze</b></label>
+    <div data-si="deepfreeze"><p class="gris">Va al final: congela el PC y lo reinicia. Usa el instalador de esta sala, que se baja de la consola de Faronics.</p>
+      {% if con_llave %}{% call archivo("deepfreeze", "", e.instalador) %}{% endcall %}{% else %}<p class="t-error">Todavía no se pueden subir archivos: pídele a un administrador que active el kit base.</p>{% endif %}
+      <label class="si"><input type="checkbox" name="deepfreeze_profesor" autocomplete="off"{% if e.deepfreeze_profesor %} checked{% endif %}>También en el PC del profesor</label></div></li>
+  </ul>
+  <div class="grupo"><h3>Programas</h3>
+  {% if programas.is_empty() %}<p class="gris">Todavía no hay programas. Se agregan en <a class="enlace" href="/configurar/programas">Programas</a>.</p>
+  {% else %}<p class="gris">Se instalan en este orden.</p><ul class="modulos" id="programas">
+  {% for x in programas %}<li data-programa="{{ x.p.id }}"><div class="fila-p"><label class="si"><input type="checkbox" autocomplete="off"{% if x.elegido %} checked{% endif %}><b>{{ x.p.nombre }}</b></label>
+      <span class="mover"><select class="sel" aria-label="En qué PCs se instala {{ x.p.nombre }}" autocomplete="off">{% for a in [("todos", "En todos"), ("alumnos", "Solo alumnos"), ("profesor", "Solo profesor")] %}<option value="{{ a.0 }}"{% if a.0 == x.aplica %} selected{% endif %}>{{ a.1 }}</option>{% endfor %}</select>
+      <button type="button" class="btn" data-subir-p aria-label="Instalar {{ x.p.nombre }} antes" title="Instalar antes">↑</button></span></div>
+    {% for a in x.archivos %}<div class="pide"><p>Necesita el archivo <b>{{ a.0 }}</b> de esta sala.</p>{% if con_llave %}{% call archivo(x.p.id, a.0, a.1) %}{% endcall %}{% endif %}</div>{% endfor %}</li>{% endfor %}
+  </ul>{% endif %}</div>
+</fieldset>
+
+<fieldset data-paso="4" hidden><legend>Revisa y guarda</legend><div id="resumen" class="pila"></div></fieldset>
+
+<div class="vista" id="vista" aria-live="polite"></div>
+<div class="av mal" id="problema" role="alert" hidden></div>
+<div class="botones"><a class="btn" href="/configurar/salas">Cancelar</a><span class="acc"><button type="button" class="btn" id="atras" hidden>Atrás</button><button type="submit" class="btn pri" id="siguiente">Siguiente</button></span></div>
+</form>
+<script src="/static/subidas.js?v={{ comun.recursos }}"></script>
+<script src="/static/configurar.js?v={{ comun.recursos }}"></script>
+{% endblock %}

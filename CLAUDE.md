@@ -15,16 +15,11 @@ trabajo real.
   - Validar la sintaxis con `[System.Management.Automation.Language.Parser]::ParseFile(...)`.
   - Fases: F1 red, nombre y dominio (reinicia) → F2 Autologon, módulos y programas (termina en Deep Freeze o
     en un reinicio) → F3 verificación.
-- `configurador/`: `LabSetup.exe`, C# WinForms con destino .NET Framework 4.8, compilado con el SDK de .NET.
-  - **Portable**: un solo exe, sin DLL extra ni escrituras en el registro o en AppData.
-  - JSON con `DataContractJsonSerializer`.
-  - Sus datos van en `LabSetup-datos\`, junto al exe.
-  - No usar ps2exe: los antivirus lo marcan.
 - `dashboard/`: Rust (Axum + SQLite + Askama + htmx, con estilos y letra propios embebidos), en un contenedor Docker detrás
   de un túnel de Cloudflare con Access (o en la red interna con usuario y contraseña).
   - En este PC no hay Rust: compilar y probar con Docker (ver "Dashboard" abajo).
-- El formato de todos los JSON está en `docs/formato-datos.md`. Es el contrato entre los tres componentes:
-  si cambia, se actualizan los tres y los ejemplos.
+- El formato de todos los JSON está en `docs/formato-datos.md`. Es el contrato entre el motor y el
+  dashboard: si cambia, se actualizan los dos y los ejemplos.
 
 ## Reglas
 - **Git Flow:** nunca se hace commit directo en `main`.
@@ -35,7 +30,7 @@ trabajo real.
   - **La versión acompaña el avance** (lo pidió el usuario): al terminar un grupo de funciones, proponer el release sin
     esperar a que lo pida. Sube el segundo número si hay funciones nuevas (1.3.0 → 1.4.0) y el tercero si solo son
     correcciones (1.3.0 → 1.3.1). Mientras tanto, cada cambio se anota en `[Sin publicar]` del CHANGELOG. El número va
-    en `configurador/LabSetup.csproj`, `motor/LabSetup.ps1`, `dashboard/Cargo.toml` y `dashboard/Cargo.lock`.
+    en `motor/LabSetup.ps1`, `dashboard/Cargo.toml` y `dashboard/Cargo.lock`.
   - Antes de hacer push, etiquetar o hacer merge a `main`, pregúntale al usuario.
 - Antes de cada commit corre `tools/verificar-publico.ps1` (hook en `.githooks`; se activa con
   `tools/instalar-hooks.ps1`). No saltarlo con `--no-verify`.
@@ -57,42 +52,18 @@ trabajo real.
   - En PS 5.1, `Get-Content` sin `-Encoding UTF8` lee los archivos UTF-8 como ANSI y rompe las tildes. Para
     leer o escribir docs y JSON, usar `[IO.File]::ReadAllText/WriteAllText` con UTF-8 sin BOM.
 
-## Configurador (`configurador/`)
-- Compilar: `tools/compilar-configurador.ps1` → `publicar/LabSetup.exe` (unos 280 KB; el motor va embebido como
-  recurso y "Preparar pendrive" lo escribe tal cual).
-- Opciones sin ventana (sirven para pruebas):
-  - `--datos <carpeta>`: otra área de trabajo.
-  - `--importar <carpeta anterior>`: escribe `importar.log` en el área de trabajo.
-  - `--generar-ini`: escribe `generar-ini.log`.
-  - `--preparar <destino>`: escribe `preparar.log`.
-  - `--captura <carpeta>`: un PNG por pantalla, incluidos los 5 pasos del asistente y el kit base.
-    - Con `LABSETUP_CAPTURA_INSTALADOR=<exe>` también captura "Agregar programa".
-    - Con `LABSETUP_PRUEBA_GUARDAR=1`, además abre y guarda cada sala con el asistente (ida y vuelta: el
-      `sala.json` no debe cambiar).
-  - `--iniciar-sesion <dirección>`: inicia sesión sin ventana y escribe `sesion.log`. Con
-    `LABSETUP_PRUEBA_NAVEGADOR=<archivo>` deja ahí la dirección en vez de abrir el navegador (`tools/probar-sesion.ps1`).
-  - `--detectar "a.exe|b.msi"`: escribe `detectar.log` con cómo instalaría cada archivo.
-- **Interfaz para operadores, no informáticos:** lo técnico va en Modo técnico (`Ajustes.ModoTecnico`): el kit
-  base y las opciones avanzadas. Los mensajes dicen qué hacer.
-- **Bienvenida (`Ui/BienvenidaForm.cs`):** solo quién configura (cuenta del dashboard o nombre). Lo de cada sala se pregunta
-  al crearla, porque cada operador tiene salas distintas: no volver a pedirlo al comienzo.
-- **Inicio de sesión:** `src/Sesion.cs` y `dashboard/src/conectar.rs`; el contrato está en `docs/formato-datos.md`. Al programa
-  llegan solo el nombre y el correo: nunca mandar tokens ni claves por ahí.
-  - El nombre de cada persona vive en el dashboard (tabla `nombres`, **Usuarios**): Access solo entrega el correo.
-  - La dirección no se pide ni se muestra: `dashboard/src/programa.rs` la agrega al final del `.exe` que descarga el operador y
-    `Sesion.DireccionIncluida` la lee. Es para operadores: no volver a mostrar una URL en la bienvenida.
-- **Versión:** `<Version>` del csproj = `$script:Version` del motor (CI lo exige) = etiqueta `vX.Y.Z`.
-  Anotar los cambios en `CHANGELOG.md`.
-- **CI** (`.github/workflows/ci.yml`): verificar-publico, sintaxis y ASCII del motor, versión, `probar-motor`, `simular-sala`, `probar-sesion` y
-  compilación. Una etiqueta publica el `.exe` en Releases.
-- La interfaz se arma en código (sin diseñador), con piezas en `src/Ui/Estilo.cs`:
-  - `Seccion` es una tarjeta con hijos `Dock=Top` y alto calculado. `AutoSize` en paneles anidados achica el
-    ancho a casi nada.
-  - `Fila` pone la ayuda debajo del campo.
-  - `Columna` es un panel con scroll cuyos hijos ocupan todo el ancho.
-- Revisar cómo se ve: compilar, `--captura` sobre un área de trabajo de prueba y mirar los PNG.
-- `DataContractJsonSerializer` no ejecuta los inicializadores de campos: después de `Json.Leer` llamar a
-  `Normalizar()`.
+## Todo desde el dashboard
+- La 2.0.0 quitó `LabSetup.exe` y el dashboard hace lo suyo: claves y archivos cifrados, salas y programas, y preparar el
+  pendrive. El formato del pendrive (`docs/formato-datos.md`) no cambia.
+- El código anterior sirve de referencia: `git show v1.5.0:configurador/src/<archivo>` (`Ui/AsistenteSala.cs`, `Validador.cs`,
+  `Detector.cs`, `KitBase.cs`, `Pendrive.cs`, `NetSupportIni.cs`).
+- **Interfaz para operadores, no informáticos:** preguntas simples, mensajes que dicen qué hacer y sin direcciones ni datos
+  técnicos a la vista. Lo de cada sala se pregunta al crearla: cada operador tiene salas distintas.
+- El nombre de cada persona vive en el dashboard (tabla `nombres`, **Usuarios**): Access solo entrega el correo.
+- **Versión:** `$script:Version` del motor = `version` de `dashboard/Cargo.toml` (CI lo exige) = etiqueta `vX.Y.Z`. Anotar los
+  cambios en `CHANGELOG.md`.
+- **CI** (`.github/workflows/ci.yml`): verificar-publico, sintaxis y ASCII del motor, versión, `probar-motor`, `simular-sala`, la
+  imagen del dashboard con `probar-dashboard` y, en Windows, el pendrive que esta preparó (`probar-pendrive`).
 
 ## Dashboard (`dashboard/`)
 - Imagen: `docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .` desde la raíz. Usa
@@ -102,7 +73,7 @@ trabajo real.
     de cargo y para `target`.
 - Prueba de punta a punta: `tools/probar-dashboard.ps1`. Levanta contenedores en el puerto 18080 y prueba la API,
   los duplicados, la subida, la exportación y los modos de acceso. La CI la corre antes de publicar en ghcr.io.
-- `Cargo.toml` también lleva la versión: la CI exige que coincida con el configurador y el motor.
+- `Cargo.toml` también lleva la versión: la CI exige que coincida con el motor.
 - Modos por variables de entorno (`docs/dashboard.md`): `LABSETUP_TOKEN` (API), `LABSETUP_USUARIO`/`CLAVE`
   (páginas), `LABSETUP_ACCESO` = `no` | `confiar` | `validar` (+ `LABSETUP_CF_EQUIPO`, `LABSETUP_CF_AUD`).
 - El reporte se guarda en JSON canónico (claves ordenadas): el mismo contenido con otro orden es "ya existe";
@@ -118,6 +89,20 @@ trabajo real.
   `LABSETUP_ADMINS` son fijos. Toda ruta nueva del panel va dentro de `panel` en `rutas()` (main.rs): ahí
   `solo_admin` exige el rol y, para los cambios, la cabecera de htmx (contra CSRF). Los cambios se anotan con
   `historial::anotar` en la misma transacción.
+- Kit base (`src/admin_kit.rs`): `claves.rs` (claves), `almacen.rs` (archivos por bloques cifrados), `subidas.rs` (envíos de
+  16 MB desde `static/subidas.js`), `kit.rs` (qué falta) y `nomenclatura.rs`. Todo se cifra con `LABSETUP_LLAVE`
+  (`cifrado.rs`), y cada valor o bloque va atado a su lugar: **mover o renombrar algo obliga a cifrarlo de nuevo.**
+  - Una clave nunca va en una página, un mensaje, el Historial ni un `println!`, tampoco al devolver un formulario con error.
+  - El disco se lee y escribe sin tomar la base (`almacen::recibir`). `ruta_valida` decide qué se puede guardar.
+- Configurar (`src/configurar.rs`, operadores): `config_salas.rs` (sala.json, `Escrito` = lo del asistente, `validar` por paso y
+  `faltas`), `programas.rs` (programa.json) y `detector.rs`. Todo se revisa y calcula en Rust; `static/configurar.js` solo
+  muestra. Exige una persona con cuenta (`Identidad::es_persona`): el token de servicio va en los pendrives.
+- Preparar pendrives: `pendrive.rs` (qué lleva y el `.zip`; el motor va dentro del binario con `include_dir`), `preparar.rs`
+  (rutas) y `static/pendrive.js` (escritura directa). Lo preparado vive en memoria, con las claves descifradas, y solo lo baja
+  quien lo pidió. `importar.rs` + `static/importar.js` traen una carpeta; los datos pasan por las mismas validaciones.
+  - Para probar `pendrive.js` sin un pendrive: `Pendrive.escribir` acepta una carpeta de `navigator.storage.getDirectory()`. Ojo: ahí el
+    navegador no aplica su lista de tipos prohibidos (`.ini`, `.cfg`, `.dll`, `.manifest`, `.scf`, `.lnk`, `.url`), que en un
+    pendrive real rechaza con TypeError y ni siquiera lista. Esos van en `config/aparte.zip` (`Completar-Pendrive` en el motor).
 - Alertas (`src/equipos.rs`): comparan la serie y el nombre del reporte más reciente de cada uno. `Get-Serie` del
   motor pone el nombre del equipo si la BIOS no trae serie: esas y las de relleno se ignoran. Las salas y lo
   exportado usan `db.visibles()` (sin los ocultos y solo la ronda actual); `db.sin_ocultos()` suma las rondas
@@ -138,6 +123,7 @@ trabajo real.
   tocan el equipo están imitadas en `tools/simulador/imitaciones.ps1`. **Si el motor empieza a usar otro comando que
   cambie el equipo, agregarle su imitación antes de correrla.**
   - Con `-Dashboard <url> -Token <token>` envía a un dashboard de prueba. Nunca al real: los reportes no se borran.
+- Pendrive de punta a punta: `tools/probar-dashboard.ps1 -GuardarZip x.zip` y después `tools/probar-pendrive.ps1 -Zip x.zip`.
 - Un reporte es "enviado" solo si la respuesta trae `"resultado"` (`Enviar-Reporte`): Cloudflare Access y los filtros
   web también responden 200.
 - El dominio, los instaladores, Deep Freeze y el antivirus reales solo se prueban en un PC de sala.

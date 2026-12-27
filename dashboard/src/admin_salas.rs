@@ -1,4 +1,4 @@
-//! Panel > Salas: agregar las que no empiezan todavia, quitarlas si no tienen reportes e iniciar rondas.
+//! Panel > Salas: iniciar rondas y quitar las que se agregaron a mano. Las salas se crean en Configurar (configurar.rs).
 
 use std::sync::Arc;
 
@@ -9,7 +9,7 @@ use axum::{Extension, Form};
 use serde::Deserialize;
 
 use crate::auth::Identidad;
-use crate::salas::{self, Conocida};
+use crate::salas;
 use crate::vista;
 use crate::web::{comun, Comun, Falla, Pagina};
 use crate::{con_db, Estado};
@@ -29,19 +29,8 @@ struct Fila {
     manual: bool,
 }
 
-/// Lo escrito en el formulario, para no perderlo si hay un error.
-#[derive(Deserialize, Default)]
-pub struct Nueva {
-    nombre: String,
-    id: String,
-    prefijo: String,
-    cantidad: String,
-}
-
 struct Datos {
     salas: Vec<Fila>,
-    nueva: Nueva,
-    abierto: bool,
     mensaje: String,
     mal: bool,
     /// Ronda recien iniciada, para deshacerla.
@@ -90,31 +79,12 @@ async fn datos(st: &Arc<Estado>) -> Result<Datos, Falla> {
         })
         .collect();
     lista.sort_by(|a, b| (a.id.is_empty(), &a.id).cmp(&(b.id.is_empty(), &b.id)));
-    Ok(Datos { salas: lista, nueva: Nueva::default(), abierto: false, mensaje: String::new(), mal: false, deshacer: None })
+    Ok(Datos { salas: lista, mensaje: String::new(), mal: false, deshacer: None })
 }
 
 pub async fn pagina(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>) -> Pagina {
     let d = datos(&st).await?;
     Ok(Html(PaginaSalas { comun: comun(&st, &id, "admin"), d }.render()?))
-}
-
-pub async fn agregar(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Form(n): Form<Nueva>) -> Pagina {
-    let c = Conocida { id: n.id.clone(), nombre: n.nombre.clone(), prefijo: n.prefijo.clone(), cantidad: n.cantidad.trim().parse().unwrap_or(0), manual: true };
-    // Revisar y guardar va junto: dos personas podrian agregar la misma a la vez
-    let r = con_db(&st, move |db| -> rusqlite::Result<Result<Conocida, String>> {
-        let otras: Vec<_> = vista::salas(&db.ejecuciones()?, &salas::conocidas(db)?, 0).into_iter().filter(|s| !s.id.is_empty()).map(|s| (s.id, s.nombre, s.prefijo)).collect();
-        match salas::validar(c, &otras) {
-            Ok(c) => salas::agregar(db, &id.quien, &c).map(|_| Ok(c)),
-            Err(m) => Ok(Err(m)),
-        }
-    })
-    .await?;
-    let mut d = datos(&st).await?;
-    match r {
-        Ok(c) => d.mensaje = format!("{} agregada. Ya aparece en el inicio en 0%.", c.nombre),
-        Err(m) => (d.mensaje, d.mal, d.nueva, d.abierto) = (m, true, n, true),
-    }
-    Ok(Html(SalasDatos { d }.render()?))
 }
 
 #[derive(Deserialize)]
