@@ -235,7 +235,7 @@ Freeze), se envía sin `log`. La última revisión sí lo lleva.
 Prueba de conexión (la usan `COMPROBAR.bat` y `PROBAR-CONEXION.bat`, con las mismas cabeceras):
 
 ```
-GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "2.0.0"}
+GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "2.1.0"}
                                       401 token incorrecto; 403 API desactivada o Cloudflare Access lo rechazó
 ```
 
