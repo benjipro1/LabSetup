@@ -11,23 +11,12 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 
 | Pantalla | Para qué |
 |---|---|
-| **Avance** | Una tarjeta por sala: porcentaje, barra de avance, PCs verificados, en fase 2, en fase 1, con error y sin datos (contra la cantidad de equipos de la sala), técnico, último reporte y la marca **En configuración** si hubo reportes en las últimas 2 horas. Arriba, el resumen de todas las salas: al tocar **Con error** aparece la lista de esos equipos. También tiene la actividad reciente y una búsqueda de salas y equipos. **Descargar configurador** baja el `LabSetup.exe` de la última versión publicada, con la dirección de este dashboard incluida (en el celular no aparece). Se actualiza sola cada 30 segundos. |
+| **Avance** | Una tarjeta por sala: porcentaje, barra de avance, PCs verificados, en fase 2, en fase 1, con error y sin datos (contra la cantidad de equipos de la sala), técnico, último reporte y la marca **En configuración** si hubo reportes en las últimas 2 horas. Arriba, el resumen de todas las salas: al tocar **Con error** aparece la lista de esos equipos. También tiene la actividad reciente y una búsqueda de salas y equipos. Se actualiza sola cada 30 segundos. |
 | **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
 | **Administración** | Solo para administradores: usuarios y roles, equipos, salas, archivos, respaldo e historial de cambios. Ver [Roles](#roles), [Equipos y archivos](#equipos-y-archivos) y [Salas y rondas](#salas-y-rondas). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
-
-### Iniciar sesión en LabSetup.exe
-
-Al abrir `LabSetup.exe` por primera vez se puede **iniciar sesión** con la cuenta del dashboard: se abre el navegador,
-la persona entra como siempre y vuelve al programa con su perfil listo. Si todavía no tiene [nombre](#nombres), lo
-escribe ahí una vez. Cada inicio de sesión queda en el **Historial**.
-
-- **No hay que escribir ninguna dirección** si el programa se bajó con **Descargar configurador**: ya la trae. Reparte ese
-  y no el de GitHub.
-- Sin internet o sin cuenta se puede escribir solo el nombre.
-- Al programa llegan el nombre y el correo, nada más: el token y las claves siguen en el Kit base.
 
 ### Distribución de los puestos
 
@@ -72,8 +61,7 @@ Conviene saber:
 ### Nombres
 
 Cloudflare Access le entrega al dashboard el correo, no el nombre. Los nombres se escriben en **Administración** →
-**Usuarios**, una vez por persona, y aparecen en el dashboard, en el Historial, en `LabSetup.exe` y en los reportes de los
-pendrives que prepare desde entonces. Con **Agregar persona** se deja listo antes de que entre; no le da acceso: su
+**Usuarios**, una vez por persona, y aparecen en el dashboard y en el Historial. Con **Agregar persona** se deja listo antes de que entre; no le da acceso: su
 correo también tiene que estar en la política de Cloudflare.
 
 ## Equipos y archivos
@@ -102,7 +90,7 @@ Dos secciones de **Administración**:
 En **Administración** → **Salas**:
 
 - **Agregar sala** muestra en 0% una sala que todavía no empieza, y permite dejar lista su distribución. El número y
-  el prefijo deben ser los mismos del configurador: con el primer reporte, la sala toma los datos del pendrive. Mientras
+  el prefijo deben ser los mismos del pendrive: con el primer reporte, la sala toma los datos del pendrive. Mientras
   no tenga reportes se puede **Quitar**.
 - **Nueva ronda** es para cuando se vuelve a clonar: la sala parte otra vez en 0%. No se borra nada. Los reportes
   anteriores se ven en la página de cada equipo y en la hoja *Ejecuciones* de lo exportado, y en **Equipos** esos PCs
@@ -127,7 +115,7 @@ paso en [cloudflare.md](cloudflare.md).
 
 | Variable | Por defecto | Qué hace |
 |---|---|---|
-| `LABSETUP_TOKEN` | (vacío) | Token de la API (mínimo 16 caracteres). Es el mismo que va en el **Kit base** del configurador (*Token de la app*). Vacío = la API queda desactivada y solo se suben registros a mano. |
+| `LABSETUP_TOKEN` | (vacío) | Token de la API (mínimo 16 caracteres). Es el mismo que va en `config\secretos.json` del pendrive (`dashboard.token`). Vacío = la API queda desactivada y solo se suben registros a mano. |
 | `LABSETUP_USUARIO`, `LABSETUP_CLAVE` | (vacío) | Usuario y contraseña para ver las páginas. Van juntos. La API no los usa (usa el token). |
 | `LABSETUP_SECRETO_SESION` | (al azar) | Firma de la sesión. Si no se pone, al reiniciar el contenedor hay que volver a entrar. |
 | `LABSETUP_ACCESO` | `no` | Cloudflare Access: `no`, `validar` (verifica la firma del JWT `Cf-Access-Jwt-Assertion`) o `confiar` (exige la cabecera sin verificarla; solo si el puerto no está publicado). |
@@ -137,7 +125,6 @@ paso en [cloudflare.md](cloudflare.md).
 | `LABSETUP_RETENCION_DIAS` | `0` | Días que se guardan los registros (`.log`). `0` = para siempre. Los reportes no se borran. Es el valor inicial: si un administrador elige otro plazo en **Archivos**, manda ese. |
 | `LABSETUP_ACTIVA_MIN` | `120` | Minutos sin reportes para que una sala deje de mostrarse "En configuración". |
 | `LABSETUP_TITULO` | `LabSetup` | Título de las páginas. |
-| `LABSETUP_PROGRAMA` | la última versión en GitHub | De dónde sale el `LabSetup.exe` de **Descargar configurador**: una dirección o un archivo dentro del contenedor. Si no se puede leer, el botón manda a GitHub. |
 | `LABSETUP_PUERTO` | `8080` | Puerto dentro del contenedor (no hace falta cambiarlo). |
 | `LABSETUP_DATOS` | `/datos` | Carpeta de datos dentro del contenedor (el volumen). |
 | `TZ` | `America/Santiago` en los compose | Zona horaria con que se muestran las fechas. |
@@ -184,15 +171,21 @@ variable se usa `latest`.
 
 ## Configurar los pendrives
 
-En el configurador: **Modo técnico** → **Kit base** → sección **Dashboard**:
+> **Preparar pendrives:** la versión 2.0.0 quitó `LabSetup.exe`. Las salas, los programas, las claves y los pendrives se
+> prepararán desde el dashboard en las próximas versiones. Mientras tanto, los pendrives ya preparados siguen
+> funcionando y se puede usar el `LabSetup.exe` de la
+> [versión 1.5.0](https://github.com/benjipro1/LabSetup/releases/tag/v1.5.0), con *No tengo cuenta o no hay internet* (su
+> inicio de sesión ya no funciona).
+
+El pendrive lleva estos datos en `config\secretos.json`, sección `dashboard`:
 
 | Campo | Red interna | Túnel de Cloudflare |
 |---|---|---|
-| Dirección | `http://192.0.2.10:8080` (IP de la VM) | `https://labsetup.tu-dominio` |
-| Token de la app | el `LABSETUP_TOKEN` | el `LABSETUP_TOKEN` |
-| Cloudflare Access ID / secreto | vacíos | *Client ID* y *Client Secret* del token de servicio |
+| `url` | `http://192.0.2.10:8080` (IP de la VM) | `https://labsetup.tu-dominio` |
+| `token` | el `LABSETUP_TOKEN` | el `LABSETUP_TOKEN` |
+| `cfAccessClientId` / `cfAccessClientSecret` | vacíos | *Client ID* y *Client Secret* del token de servicio |
 
-Después, **Preparar pendrive** en cada pendrive. Para comprobarlo en un PC de la sala:
+Para comprobarlo en un PC de la sala:
 
 - `PROBAR-CONEXION.bat`: prueba la dirección del pendrive y deja escribir otras. Revisa el nombre (DNS), el
   puerto, el token y Cloudflare Access, y explica qué falta si algo falla.

@@ -1,7 +1,19 @@
 # Cambios
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
-[SemVer](https://semver.org/lang/es/). El configurador, el motor y el dashboard comparten número de versión.
+[SemVer](https://semver.org/lang/es/). El motor y el dashboard comparten número de versión.
+
+## [Sin publicar]
+
+Primer paso para hacer todo desde el dashboard, sin depender de un PC Windows. **Esta versión todavía no prepara
+pendrives:** los que ya están listos siguen funcionando, y el `LabSetup.exe` de la 1.5.0 sigue en Releases.
+
+### Quitado
+- **`LabSetup.exe`** y todo lo que dependía de él: *Descargar configurador*, el inicio de sesión del programa y
+  `LABSETUP_PROGRAMA`. Los nombres de las personas en *Usuarios* se mantienen.
+
+### Cambiado
+- **Motor:** los mensajes ya no mandan a usar `LabSetup.exe`.
 
 ## [1.5.0] - 2026-12-26
 

@@ -245,7 +245,6 @@ input[type="file"] { max-width: 100%; color: var(--muted); }
 input[type="file"]::file-selector-button { font: inherit; font-weight: 500; min-height: 44px; margin-right: 12px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--ctl); background: var(--surface); color: var(--text); cursor: pointer; }
 .entrar { width: 100%; max-width: 400px; margin: 32px auto; }
 .entrar h1 { font-size: 20px; }
-.entrar .correo { overflow-wrap: anywhere; }
 .entrar form { display: grid; gap: 14px; }
 .entrar label { display: grid; gap: 6px; font-weight: 500; }
 .log { padding: 16px; max-height: 75vh; overflow: auto; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -344,7 +343,6 @@ div.av { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; jus
   .cab .acc { width: 100%; }
   .acc .sel { flex: 1 1 100%; }
   .acc .exp { display: none; }
-  .bajar { display: none; } /* es un programa de Windows */
   .herr .seg { flex: 1 1 auto; }
   .herr .seg > * { flex: 1; min-height: 44px; }
   .fil { flex-wrap: nowrap; overflow-x: auto; width: 100vw; margin: 0 -16px; padding: 4px 16px; }

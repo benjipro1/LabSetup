@@ -259,9 +259,9 @@ function Enviar-Reporte([string]$rutaRep, [string]$rutaLog) {
         return 'rechazado'
     }
     $que = if ($c -eq 0) { $r.Error }
-           elseif ($r.Ubicacion -match 'cloudflareaccess\.com') { 'Cloudflare Access pide iniciar sesion: revisa el token de servicio en el Kit base' }
+           elseif ($r.Ubicacion -match 'cloudflareaccess\.com') { 'Cloudflare Access pide iniciar sesion: revisa el token de servicio en config\secretos.json' }
            elseif ($c -ge 300 -and $c -lt 400) { 'la direccion lleva a otra pagina: revisa la direccion del dashboard' }
-           elseif ($c -in 401, 403) { "acceso denegado (HTTP $c): revisa el token del dashboard y el de Cloudflare Access en el Kit base" }
+           elseif ($c -in 401, 403) { "acceso denegado (HTTP $c): revisa el token del dashboard y el de Cloudflare Access en config\secretos.json" }
            elseif ($c -in 200, 201) { 'respondio otra pagina, no el dashboard: filtro web o portal de la red' }
            else { "HTTP $c" }
     Write-Host "  [!] No se pudo enviar el reporte al dashboard ($que). Queda en el pendrive para subirlo despues." -ForegroundColor Yellow
@@ -351,17 +351,17 @@ function Probar-Dashboard([string]$url) {
     if ($c -eq 0) { Aviso "No hay respuesta de $url ($($r.Error))"; return $false }
     if ($c -in 301, 302, 303, 307, 308) {
         if ($r.Ubicacion -match 'cloudflareaccess\.com') {
-            Falla "Cloudflare Access pide iniciar sesion: falta el token de servicio (Kit base: CF Access Client Id/Secret) o la politica de Access no tiene la accion Service Auth"
+            Falla "Cloudflare Access pide iniciar sesion: falta el token de servicio (config\secretos.json: cfAccessClientId y cfAccessClientSecret) o la politica de Access no tiene la accion Service Auth"
         } else { Falla "El servidor redirige a '$($r.Ubicacion)': revisa la direccion (http o https)" }
         return $false
     }
     switch ($c) {
         200 { Falla "Responde otra pagina, no el dashboard (filtro web de la red, portal o direccion equivocada)" }
-        401 { Falla "El dashboard rechaza el token: el del Kit base (dashboard.token) no es el LABSETUP_TOKEN del servidor" }
+        401 { Falla "El dashboard rechaza el token: el del pendrive (config\secretos.json, dashboard.token) no es el LABSETUP_TOKEN del servidor" }
         403 {
             if ($r.Cuerpo -match 'API est') { Aviso "El dashboard tiene la API desactivada: los reportes quedan en el pendrive para subirlos a mano" }
             elseif ($r.Cuerpo -match 'Acceso denegado') { Falla "El dashboard rechaza la credencial de Cloudflare Access: revisa LABSETUP_CF_EQUIPO y LABSETUP_CF_AUD en el servidor" }
-            else { Falla "Acceso prohibido (HTTP 403): revisa el token de servicio de Cloudflare Access en el Kit base y la politica de la aplicacion" }
+            else { Falla "Acceso prohibido (HTTP 403): revisa el token de servicio de Cloudflare Access en config\secretos.json y la politica de la aplicacion" }
         }
         404 { Falla "Llega a un servidor que no es el dashboard de LabSetup (HTTP 404): revisa la direccion" }
         { $_ -in 502, 503, 504, 520, 521, 522, 523, 524, 530 } { Aviso "El servidor o Cloudflare no llegan al dashboard (HTTP $c): revisa que el contenedor y el tunel (cloudflared) esten corriendo" }

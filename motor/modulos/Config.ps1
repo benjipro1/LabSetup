@@ -16,7 +16,7 @@ function Leer-Configuracion([string]$base) {
         Programas   = @{}   # cache por id
     }
 
-    if (-not (Test-Path $cfg.DirSalas)) { throw "No existe la carpeta $($cfg.DirSalas). Prepara el pendrive con LabSetup.exe." }
+    if (-not (Test-Path $cfg.DirSalas)) { throw "No existe la carpeta $($cfg.DirSalas). Vuelve a preparar el pendrive." }
 
     $rutaTec = Join-Path $base 'config\tecnico.json'
     if (Test-Path $rutaTec) {

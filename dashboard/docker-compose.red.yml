@@ -4,7 +4,7 @@
 #
 # Variables (en Portainer: "Environment variables" del stack):
 #   LABSETUP_USUARIO / LABSETUP_CLAVE  usuario y contrasena para ver las paginas. Obligatorios.
-#   LABSETUP_TOKEN        token de la API (el mismo que va en el Kit base del configurador).
+#   LABSETUP_TOKEN        token de la API (el mismo que va en config/secretos.json del pendrive).
 #                         Vacio = API desactivada: solo se suben los registros del pendrive a mano.
 #   LABSETUP_PUERTO_VM    puerto de la VM (8080 por defecto)
 #   LABSETUP_ADMINS       usuario que puede abrir el panel de administracion (el mismo LABSETUP_USUARIO)

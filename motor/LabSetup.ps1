@@ -25,7 +25,7 @@ try { $script:Cfg = Leer-Configuracion $BASE }
 catch {
     Write-Host "`nNo se pudo leer la configuracion del pendrive:" -ForegroundColor Red
     Write-Host "  $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host "`nRevisa la carpeta con LabSetup.exe (Preparar pendrive) o con COMPROBAR.bat." -ForegroundColor Yellow
+    Write-Host "`nVuelve a preparar el pendrive o revisalo con COMPROBAR.bat." -ForegroundColor Yellow
     Read-Host "Enter para salir"
     exit 1
 }
