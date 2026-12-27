@@ -3,7 +3,9 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El motor y el dashboard comparten número de versión.
 
-## [Sin publicar]
+## [2.2.0] - 2026-12-27
+
+El motor no cambia: los pendrives preparados con la 2.1.0 siguen al día.
 
 ### Agregado
 - **Dashboard, Deep Freeze:** al crear una sala, arma el mensaje para pedirle el instalador a un administrador de Deep Freeze
