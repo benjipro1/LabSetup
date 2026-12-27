@@ -1,5 +1,5 @@
-# Cada push y pull request: revisa que no haya datos privados, valida el motor, lo prueba en seco y compila el
-# configurador portable (LabSetup.exe queda como artefacto). Con una etiqueta v* publica el .exe en Releases.
+# Cada push y pull request: revisa que no haya datos privados, valida el motor y lo prueba en seco. Con una etiqueta v*
+# crea la version en Releases.
 # Job "dashboard": construye la imagen Docker (con las pruebas de Rust), la prueba de punta a punta y la publica
 # en ghcr.io/benjipro1/labsetup-dashboard (main -> :main; develop -> :develop; etiqueta vX.Y.Z -> :X.Y.Z, :X.Y
 # y :latest). Ramas de Git Flow: ver CLAUDE.md.
@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 jobs:
-  verificar-y-compilar:
+  motor:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,15 +37,14 @@ jobs:
           }
           exit $mal
 
-      - name: Misma version en configurador, motor y etiqueta
+      - name: Misma version en motor, dashboard y etiqueta
         shell: powershell
         run: |
-          $csproj = ([xml](Get-Content configurador/LabSetup.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
           $motor = [regex]::Match((Get-Content motor/LabSetup.ps1 -Raw), "Version = '([\d.]+)'").Groups[1].Value
           $dash = [regex]::Match((Get-Content dashboard/Cargo.toml -Raw), '(?m)^version = "([\d.]+)"').Groups[1].Value
-          Write-Host "configurador $csproj / motor $motor / dashboard $dash"
-          if ($csproj -ne $motor -or $csproj -ne $dash) { Write-Host "::error::Las versiones del configurador ($csproj), el motor ($motor) y el dashboard ($dash) no coinciden"; exit 1 }
-          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$csproj") { Write-Host "::error::La etiqueta $env:GITHUB_REF_NAME no coincide con la version $csproj"; exit 1 }
+          Write-Host "motor $motor / dashboard $dash"
+          if (-not $motor -or $motor -ne $dash) { Write-Host "::error::Las versiones del motor ($motor) y el dashboard ($dash) no coinciden"; exit 1 }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$motor") { Write-Host "::error::La etiqueta $env:GITHUB_REF_NAME no coincide con la version $motor"; exit 1 }
 
       - name: Motor - prueba en seco
         shell: powershell
@@ -55,35 +54,13 @@ jobs:
         shell: powershell
         run: tools/simular-sala.ps1 -Dest "$env:RUNNER_TEMP\labsetup-simulacion"
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-
-      - name: Compilar LabSetup.exe (portable)
-        shell: powershell
-        run: |
-          dotnet build configurador -c Release -nologo
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $exe = Get-Item configurador/bin/Release/net48/LabSetup.exe
-          Write-Host "LabSetup.exe: $([Math]::Round($exe.Length / 1KB)) KB, version $((Get-Item $exe).VersionInfo.ProductVersion)"
-
-      - name: Configurador - iniciar sesion
-        shell: powershell
-        run: tools/probar-sesion.ps1 -Exe configurador/bin/Release/net48/LabSetup.exe -Dest "$env:RUNNER_TEMP\labsetup-sesion"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: LabSetup-exe
-          path: configurador/bin/Release/net48/LabSetup.exe
-
       - name: Publicar en Releases
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: configurador/bin/Release/net48/LabSetup.exe
           body: |
-            LabSetup ${{ github.ref_name }}: configurador portable para Windows 10/11 (no se instala).
-            Descarga `LabSetup.exe`, ponlo en una carpeta y ábrelo. Los cambios están en CHANGELOG.md.
+            LabSetup ${{ github.ref_name }}. El dashboard es la imagen `ghcr.io/benjipro1/labsetup-dashboard`.
+            Los cambios están en CHANGELOG.md.
 
   dashboard:
     runs-on: ubuntu-latest

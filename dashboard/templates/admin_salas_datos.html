@@ -11,7 +11,7 @@
 <details class="caja agregar"{% if d.abierto %} open{% endif %}>
   <summary>Agregar sala</summary>
   <form hx-post="/admin/salas/agregar">
-    <p class="gris">El número y el prefijo deben ser los mismos del configurador: así los reportes llegan a esta sala.</p>
+    <p class="gris">El número y el prefijo deben ser los mismos del pendrive: así los reportes llegan a esta sala.</p>
     <label for="sala-nombre">Nombre<input id="sala-nombre" name="nombre" value="{{ d.nueva.nombre }}" maxlength="60" autocomplete="off" placeholder="Laboratorio 101" required></label>
     <label for="sala-id">Número de sala<input id="sala-id" name="id" value="{{ d.nueva.id }}" maxlength="40" autocomplete="off" placeholder="101" required></label>
     <label for="sala-prefijo">Prefijo de los equipos<input id="sala-prefijo" name="prefijo" value="{{ d.nueva.prefijo }}" maxlength="15" autocomplete="off" placeholder="SEDWSA01LC01" required></label>

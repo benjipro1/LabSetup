@@ -1,8 +1,7 @@
 LABSETUP - configuracion de PCs de sala despues de clonar
 ==========================================================
 
-Este pendrive lo prepara LabSetup.exe (en el PC del tecnico). No edites los archivos a mano:
-usa LabSetup.exe y vuelve a "Preparar pendrive".
+Este pendrive se prepara aparte. No edites los archivos a mano: si algo cambia, vuelve a prepararlo.
 
 EN CADA PC DE LA SALA
   1. Abrir INICIAR.bat (acepta el permiso de administrador).

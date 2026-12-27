@@ -120,7 +120,7 @@ pub fn validar(mut c: Conocida, otras: &[(String, String, String)]) -> Result<Co
         if id.eq_ignore_ascii_case(&c.id) {
             return Err(format!("Ya existe la sala {id} ({nombre})."));
         }
-        // Misma regla del configurador: si no, no se sabria de que sala es un equipo
+        // Misma regla del motor: si no, no se sabria de que sala es un equipo
         let p = prefijo.to_uppercase();
         if !p.is_empty() && (p.starts_with(&c.prefijo) || c.prefijo.starts_with(&p)) {
             return Err(format!("El prefijo se confunde con el de {nombre} ({prefijo})."));

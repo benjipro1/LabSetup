@@ -5,7 +5,7 @@
 # el correo (OTP) a las personas y el token de servicio a los PCs.
 #
 # Variables (en Portainer: "Environment variables" del stack):
-#   LABSETUP_TOKEN        token de la API (el mismo que va en el Kit base del configurador). Obligatorio.
+#   LABSETUP_TOKEN        token de la API (el mismo que va en config/secretos.json del pendrive). Obligatorio.
 #   TUNNEL_TOKEN          token del tunel (Cloudflare Zero Trust > Networks > Tunnels). Obligatorio.
 #   LABSETUP_CF_EQUIPO    dominio del equipo de Zero Trust, ej. miequipo.cloudflareaccess.com
 #   LABSETUP_CF_AUD       "Application Audience (AUD) Tag" de la aplicacion de Access

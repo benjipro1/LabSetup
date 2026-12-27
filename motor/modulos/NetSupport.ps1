@@ -1,6 +1,6 @@
 # NetSupport.ps1 - modulo NetSupport School (alumno con sala, Tutor en el PC del profesor).
 #   programas\netsupport\Setup.exe, CKSINI.exe, plantilla-client32u.ini, plantilla-client32.ini
-#   salas\Sala<id>\archivos\netsupport\client32u.ini + client32.ini   (los genera el configurador con CKSINI)
+#   salas\Sala<id>\archivos\netsupport\client32u.ini + client32.ini   (generados con CKSINI)
 #   licencia en secretos.json -> netsupport { licenciatario, serie, maxClientes, codigoAutorizacion }
 #
 # Hallazgos (no re-investigar):
@@ -124,7 +124,7 @@ function Configurar-SalaNetSupport($dir, $sala) {
     )
     $cksini = Join-Path $dirNss 'CKSINI.exe'
 
-    # 1) Origen: el de la sala (generado por el configurador) > plantilla si ya es de esta sala > plantilla + CKSINI
+    # 1) Origen: el de la sala (ya generado) > plantilla si ya es de esta sala > plantilla + CKSINI
     $tmp = $null
     foreach ($a in $archivos) {
         if ((Test-Path $a.Listo) -and ((Get-Content $a.Listo) -match "^RoomSpec=$([regex]::Escape($roomSpec))$")) {
@@ -146,7 +146,7 @@ function Configurar-SalaNetSupport($dir, $sala) {
     if ($tmp) { Start-Process "$tmp\CKSINI.exe" -WorkingDirectory $tmp -Wait -WindowStyle Hidden }
 
     if (-not $archivos[0].Origen) {
-        Falla "No hay client32u.ini para $roomSpec (ni en la sala ni plantilla + CKSINI.exe). Generalo con LabSetup.exe."
+        Falla "No hay client32u.ini para $roomSpec (ni en la sala ni plantilla + CKSINI.exe). Vuelve a preparar el pendrive."
         Aviso "Sin client32u.ini el alumno queda en la sala por defecto 'Eval'."
         return
     }
