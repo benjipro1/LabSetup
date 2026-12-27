@@ -23,6 +23,7 @@ hex = "0.4"
 base64 = "0.22"
 rand = "0.9"
 jsonwebtoken = "9"
+msi = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 rust_xlsxwriter = "0.105"
 futures-core = "0.3"

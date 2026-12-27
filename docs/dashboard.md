@@ -15,6 +15,7 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 | **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
+| **Configurar** | Crear y editar las salas y los programas que instalan. Ver [Configurar salas y programas](#configurar-salas-y-programas). |
 | **Administración** | Solo para administradores: usuarios y roles, equipos, salas, archivos, respaldo e historial de cambios. Ver [Roles](#roles), [Equipos y archivos](#equipos-y-archivos) y [Salas y rondas](#salas-y-rondas). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
 
@@ -37,7 +38,7 @@ pueden armar salas con dos pasillos, con mesas en U ni con números que avanzan 
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Operador** | Ver las salas y los equipos, subir registros, exportar y editar la distribución de las salas. |
+| **Operador** | Ver las salas y los equipos, subir registros, exportar, editar la distribución y **configurar** salas y programas. |
 | **Administrador** | Todo lo del Operador, más la página **Administración**: usuarios, equipos, salas, kit base, archivos, respaldo e historial de cambios. |
 
 Los roles usan el correo con que cada persona entra por Cloudflare Access:
@@ -89,13 +90,32 @@ Dos secciones de **Administración**:
 
 En **Administración** → **Salas**:
 
-- **Agregar sala** muestra en 0% una sala que todavía no empieza, y permite dejar lista su distribución. El número y
-  el prefijo deben ser los mismos del pendrive: con el primer reporte, la sala toma los datos del pendrive. Mientras
-  no tenga reportes se puede **Quitar**.
+- Las salas se crean en **Configurar**. Desde ese momento aparecen en el inicio en 0% y se puede dejar lista su
+  distribución. Cuando empiezan a llegar reportes, el nombre y la cantidad de equipos son los del pendrive.
+- **Quitar** solo sale en las que se agregaron a mano antes de la 2.2 y no tienen reportes.
 - **Nueva ronda** es para cuando se vuelve a clonar: la sala parte otra vez en 0%. No se borra nada. Los reportes
   anteriores se ven en la página de cada equipo y en la hoja *Ejecuciones* de lo exportado, y en **Equipos** esos PCs
   aparecen como *Ronda anterior* hasta que vuelven a reportar. Se puede deshacer justo después de iniciarla.
 - Un registro de antes de la ronda que se sube más tarde desde el pendrive cuenta para la ronda anterior.
+
+## Configurar salas y programas
+
+En **Configurar**, para cualquier persona que entre con su cuenta (los PCs, con su token de servicio, no pueden).
+
+**Salas.** Un asistente de cinco pasos: ubicación, equipos, red y cuentas, qué se instala y resumen. Mientras se responde
+se ve cómo se llamarán los equipos.
+
+- Las listas (sede, torre, uso…) y las redes salen del [kit base](#kit-base), y siempre se puede escribir otra.
+- Una sala nueva parte con la ubicación, la red, el dominio y las cuentas de la última que creó esa persona. **Duplicar**
+  copia también lo que se instala.
+- El instalador de Deep Freeze es distinto en cada sala: se sube en el paso 4.
+- Se puede guardar aunque falte algo. La lista de salas dice qué falta, con las mismas reglas de `COMPROBAR.bat`.
+- El número de una sala no se cambia: se duplica y se elimina la anterior. Eliminar una sala no borra sus reportes.
+
+**Programas.** Se elige el instalador (`.exe` o `.msi`) y el dashboard averigua cómo instalarlo sin ventanas (MSI, Inno Setup,
+NSIS, WiX, InstallShield y WinRAR), cómo se llama y qué buscar para comprobarlo. Si no lo reconoce, en cada PC se abre su
+asistente. También se puede elegir una **carpeta**: con su instalador, o para copiarla tal cual a los PCs. Un programa que
+usa alguna sala no se puede eliminar.
 
 ## Kit base
 

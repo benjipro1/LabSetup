@@ -33,6 +33,16 @@ pub struct Identidad {
     pub admin: bool,
 }
 
+impl Identidad {
+    /// Una persona con su cuenta. El token de servicio va en los pendrives: no puede cambiar lo que se instala.
+    pub fn es_persona(&self) -> bool {
+        !self.quien.is_empty() && !self.quien.starts_with(TOKEN_DE_SERVICIO)
+    }
+    pub fn como(&self) -> &str {
+        if self.nombre.is_empty() { &self.quien } else { &self.nombre }
+    }
+}
+
 /// Como se identifica un token de servicio de Access: no es una persona, no va en la lista de usuarios.
 const TOKEN_DE_SERVICIO: &str = "token de servicio ";
 

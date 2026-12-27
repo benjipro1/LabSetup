@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 ## [Sin publicar]
 
 ### Agregado
+- **Dashboard, salas:** en *Configurar* → *Salas* se crean y editan con un asistente de cinco pasos, también desde el celular,
+  con vista previa de los nombres de los equipos. La lista dice qué le falta a cada una. Lo usan los operadores.
+- **Dashboard, programas:** en *Configurar* → *Programas* se sube un instalador o una carpeta completa. Detecta cómo instalarlo
+  sin ventanas y cómo comprobar que quedó.
 - **Dashboard, kit base:** en *Administración* → *Kit base* se cargan una vez los archivos de NetSupport y Autologon, la
   licencia, las claves de Office, las redes Wi-Fi, los usuarios que inician sesión solos, la credencial de Cloudflare para
   los PCs y los códigos de los nombres. La página dice qué falta. Todavía no se usan para preparar pendrives.
@@ -16,6 +20,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
   sigue donde quedó, y al terminar se comprueba que llegó igual. Avisa antes si no cabe en el servidor.
 
 ### Cambiado
+- **Dashboard, *Administración* → *Salas*:** ya no tiene *Agregar sala*. Las salas creadas en *Configurar* aparecen solas en 0%.
 - **Respaldo:** incluye las claves cifradas (nunca la llave) y, si se pide, los instaladores.
 
 ## [Sin publicar]

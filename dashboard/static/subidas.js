@@ -1,5 +1,6 @@
 // Sube archivos grandes por partes de 16 MB. Si se corta, sigue donde quedo; al final compara el sha256.
-// Uso: Subidas.agregar(archivo, ruta). Avisa cada cambio con el evento "subida" (detail = la subida).
+// Uso: Subidas.agregar(archivo, ruta) devuelve una promesa que falla con el mensaje para la persona. Cada cambio se
+// avisa ademas con el evento "subida" (detail = la subida).
 (function () {
   'use strict';
   // ---------------------------------------------------------------- sha256 por partes (crypto.subtle no lo permite)
@@ -127,6 +128,7 @@
     };
     avisar(s, 'revisando');
     await insistir(s, iniciar);
+    if (inicio.lista) { s.enviados = s.total; return; } // ya estaba guardado
     var trozos = Math.ceil(s.total / inicio.trozo), partio = 0, base = 0;
     for (var n = 0; n < trozos; ) {
       var desde = n * inicio.trozo, hasta = Math.min(s.total, desde + inicio.trozo);
@@ -172,8 +174,10 @@
       try {
         await subir(s);
         avisar(s, 'lista');
+        s.bien();
       } catch (e) {
         if (e !== CANCELADA) avisar(s, 'mal', e.mensaje || 'No se pudo subir. Intenta de nuevo.');
+        s.mal(s.mensaje);
       }
     }
     ocupado = false;
@@ -184,9 +188,12 @@
     agregar: function (archivo, ruta) {
       this.cancelar(ruta);
       var s = todas[ruta] = { archivo: archivo, ruta: ruta, total: archivo.size, enviados: 0, quedan: 0, estado: '', mensaje: '', id: '' };
+      s.promesa = new Promise(function (bien, mal) { s.bien = bien; s.mal = mal; });
+      s.promesa.catch(function () { /* quien no la use, igual ve el mensaje */ });
       avisar(s, 'espera');
       cola.push(s);
       atender();
+      return s.promesa;
     },
     /** Deja de subir. Con `botar`, tambien borra lo que ya estaba en el servidor. */
     cancelar: function (ruta, botar) {
@@ -196,6 +203,7 @@
       s.estado = 'cancelada';
       delete todas[ruta];
       if (activa && s.pedido) s.pedido.abort();
+      s.mal('');
       return botar && s.id ? fetch('/subidas/' + s.id, { method: 'DELETE', headers: { 'HX-Request': 'true' } }).catch(function () {}) : Promise.resolve();
     },
     activa: function (s) { return ['lista', 'mal', 'cancelada'].indexOf(s.estado) < 0; },
@@ -203,6 +211,18 @@
     tamano: function (b) {
       var MB = 1048576;
       return b >= 1024 * MB ? (b / 1024 / MB).toFixed(1).replace('.', ',') + ' GB' : b >= MB ? (b / MB).toFixed(1).replace('.', ',') + ' MB' : Math.ceil(b / 1024) + ' KB';
+    },
+    /** Muestra una subida en su caja (.sube): barra, texto y boton. Sin subida, la esconde. */
+    pintar: function (caja, s) {
+      caja.hidden = !s;
+      if (!s) return;
+      var b = caja.querySelector('progress');
+      caja.classList.toggle('t-error', s.estado === 'mal');
+      caja.querySelector('span').textContent = this.texto(s);
+      b.hidden = s.estado === 'mal';
+      b.max = s.total || 1;
+      b.value = s.enviados;
+      caja.querySelector('button').textContent = s.estado === 'mal' ? 'Cerrar' : 'Cancelar';
     },
     /** Que decir de una subida. */
     texto: function (s) {

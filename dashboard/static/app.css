@@ -342,6 +342,57 @@ h2.grande { font-size: 18px; font-weight: 700; }
 .listas li span { overflow-wrap: anywhere; }
 .x { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); display: grid; place-items: center; }
 .x:hover { background: var(--mBg); color: var(--text); }
+/* configurar: asistente de sala y programas */
+.campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 20px; align-items: start; }
+.campo { display: grid; gap: 6px; min-width: 0; }
+.campo > label:not(.si), [data-si] > label:not(.si) { font-weight: 500; }
+.campo input:not([type="checkbox"]), .campo .sel { width: 100%; }
+[data-si="profesor"] { display: grid; gap: 6px; }
+.ancho-t { grid-column: 1 / -1; max-width: 640px; }
+.mayus { text-transform: uppercase; }
+.si { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+input[type="radio"] { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: #2563eb; }
+.asistente { display: flex; flex-direction: column; gap: 18px; padding: 0 20px 20px; scroll-margin-top: 12px; }
+.asistente fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 16px; }
+.asistente legend { padding: 0; font-size: 18px; font-weight: 700; outline: none; }
+.asistente legend + * { margin-top: 6px; }
+.pasos-a { display: flex; gap: 4px; margin: 0 -20px; padding: 0 12px; border-bottom: 1px solid var(--border); }
+.pasos-a button { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 500; }
+.pasos-a button:disabled { cursor: default; }
+.pasos-a b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--mBg); font-size: 12px; }
+.pasos-a .hecho b { background: var(--okBg); color: var(--okT); }
+.pasos-a [aria-current] { color: var(--text); font-weight: 600; border-color: var(--accent); }
+.pasos-a [aria-current] b { background: #2563eb; color: #fff; }
+.donde-va { display: none; }
+.asistente details > summary, #programa details > summary { min-height: 36px; align-content: center; cursor: pointer; color: var(--accent); font-weight: 500; }
+.asistente details[open] > summary, #programa details[open] > summary { margin-bottom: 8px; }
+.grupo { display: grid; gap: 10px; }
+.grupo + .grupo { padding-top: 16px; border-top: 1px solid var(--border); }
+.elegir { display: flex; gap: 24px; }
+.modulos { display: grid; gap: 10px; }
+.modulos > li { padding: 6px 16px; border: 1px solid var(--border); border-radius: 10px; }
+.modulos > li:has(> .si input:checked, .fila-p input:checked) { border-color: var(--accent); }
+.modulos > li > div:not(.fila-p) { display: grid; gap: 8px; padding: 0 0 10px 30px; }
+.fila-p { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; }
+.mover { display: flex; gap: 6px; }
+.mover .sel, .mover .btn { min-height: 40px; }
+.archivo-sala { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.archivo-sala .cual { overflow-wrap: anywhere; font-weight: 500; }
+.archivo-sala .sube, #subiendo-programa { flex: 1 1 100%; }
+.sube:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.vista { padding: 14px 16px; border-radius: 10px; background: var(--f2Bg); display: grid; gap: 8px; }
+.vista ul { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.vista li b { font-size: 15px; }
+.botones { display: flex; justify-content: space-between; gap: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.resumen { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 24px; }
+.resumen dt { color: var(--muted); }
+.resumen dd { overflow-wrap: anywhere; }
+.faltas { display: grid; gap: 4px; padding-left: 18px; list-style: disc; }
+.pendiente { padding: 14px 18px; display: grid; gap: 8px; }
+.cosas .faltas { margin-top: 6px; }
+.salas-c > li { padding-top: 14px; padding-bottom: 14px; }
+.caja.cosas > li:first-child { border-top: 0; }
+.av.ojo { background: var(--avisoBg); color: var(--avisoT); }
 .btn:disabled:not(.pri) { color: var(--muted); opacity: .6; cursor: not-allowed; }
 .peli { border-color: var(--error); color: var(--errT); font-weight: 600; }
 input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: #2563eb; }
@@ -429,6 +480,24 @@ div.av { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; jus
   .filtros input[type="search"], .filtros .der { width: 100%; }
   .agregar form, .agregar form.dos, .agregar form.tres, #form-licencia { grid-template-columns: minmax(0, 1fr); }
   #form-licencia > .btn { justify-self: stretch; }
+  .campos { grid-template-columns: minmax(0, 1fr); }
+  .asistente { padding: 16px; }
+  .pasos-a { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; }
+  .pasos-a button { width: 100%; min-height: 30px; padding: 0; border: 0; justify-content: center; }
+  .pasos-a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pasos-a b { width: 100%; height: 6px; border-radius: 3px; font-size: 0; }
+  .pasos-a .hecho b { background: var(--ok); }
+  .donde-va { display: block; margin-top: -12px; }
+  .modulos > li > div:not(.fila-p) { padding-left: 0; }
+  .mover { flex: 1 1 100%; padding-bottom: 6px; }
+  .mover .sel { flex: 1; }
+  .salas-c > li { grid-template-columns: minmax(0, 1fr); }
+  .salas-c > li > .tag { order: -1; justify-self: start; }
+  .resumen { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .resumen dd { margin-bottom: 10px; }
+  .botones .acc { flex: 1; justify-content: flex-end; flex-wrap: nowrap; }
+  #siguiente { flex: 1; max-width: 220px; }
+  .archivo-sala .btn { width: 100%; }
   .kit > .fila { flex-wrap: wrap; }
   .kit > .fila > .btn { width: 100%; }
   .cosas > li { grid-template-columns: minmax(0, 1fr) auto; }
