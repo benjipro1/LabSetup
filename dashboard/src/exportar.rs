@@ -1,10 +1,11 @@
 //! Exportar a CSV (";" y UTF-8 con BOM, para que Excel en espanol lo abra bien) y a Excel (.xlsx).
-//! Dos tablas: estado actual de cada PC y todas las ejecuciones (ultima revision de cada una).
+//! Estado actual de cada PC, todas las ejecuciones (ultima revision de cada una) y, en el Excel, lo que hizo cada persona.
 
 use rust_xlsxwriter::{Format, Workbook};
 use serde_json::Value;
 
 use crate::db::Fila;
+use crate::personas::{self, Persona};
 use crate::vista::{self, PcVista};
 
 const MODULOS: [(&str, &str); 4] = [("autologon", "Autologon"), ("netsupport", "NetSupport"), ("office", "Office"), ("deepfreeze", "Deep Freeze")];
@@ -31,7 +32,7 @@ pub struct Tabla {
 
 pub fn tabla_equipos(pcs: &[(String, &PcVista)]) -> Tabla {
     let mut encabezado: Vec<String> =
-        ["Sala", "Equipo", "Número", "Tipo", "Estado", "Última fase", "Resultado", "Errores", "Avisos", "Técnico", "Fecha", "Serie", "Equipo anterior"]
+        ["Sala", "Equipo", "Número", "Tipo", "Estado", "Última fase", "Resultado", "Errores", "Avisos", "Técnico", "Pendrive de", "Fecha", "Serie", "Equipo anterior"]
             .iter()
             .map(|s| s.to_string())
             .collect();
@@ -52,6 +53,7 @@ pub fn tabla_equipos(pcs: &[(String, &PcVista)]) -> Tabla {
                 p.errores.to_string(),
                 p.avisos.to_string(),
                 p.tecnico.clone(),
+                p.pendrive_de.clone(),
                 p.cuando.clone(),
                 p.serie.clone(),
                 p.equipo_anterior.clone(),
@@ -66,7 +68,7 @@ pub fn tabla_equipos(pcs: &[(String, &PcVista)]) -> Tabla {
 
 pub fn tabla_ejecuciones(filas: &[Fila]) -> Tabla {
     let mut encabezado: Vec<String> = [
-        "Sala", "Nombre sala", "Equipo", "Equipo anterior", "Serie", "Tipo", "Fase", "Resultado", "Errores", "Avisos", "Técnico", "Inicio", "Fin",
+        "Sala", "Nombre sala", "Equipo", "Equipo anterior", "Serie", "Tipo", "Fase", "Resultado", "Errores", "Avisos", "Técnico", "Pendrive de", "Inicio", "Fin",
         "Duración",
     ]
     .iter()
@@ -92,6 +94,7 @@ pub fn tabla_ejecuciones(filas: &[Fila]) -> Tabla {
                 r.errores.to_string(),
                 r.avisos.to_string(),
                 r.tecnico.clone(),
+                personas::pendrive_de(&r.contenido),
                 vista::fecha(&r.inicio),
                 vista::fecha(&r.fin),
                 vista::duracion(&r.inicio, &r.fin),
@@ -113,6 +116,19 @@ pub fn tabla_ejecuciones(filas: &[Fila]) -> Tabla {
                 r.origen.clone(),
             ]);
             f
+        })
+        .collect();
+    Tabla { encabezado, filas }
+}
+
+/// Cuantos equipos hizo cada persona, con lo de todas las rondas.
+pub fn tabla_personas(v: &[Persona]) -> Tabla {
+    let encabezado = ["Persona", "Equipos", "Fase 1 lista", "Fase 2 lista", "Verificados", "Con error", "Salas", "Último"].map(String::from).to_vec();
+    let filas = v
+        .iter()
+        .map(|p| {
+            let n = [p.equipos, p.fases[0], p.fases[1], p.fases[2], p.errores].map(|n| n.to_string());
+            std::iter::once(p.nombre.clone()).chain(n).chain([p.salas.clone(), p.ultimo.clone()]).collect()
         })
         .collect();
     Tabla { encabezado, filas }

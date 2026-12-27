@@ -12,6 +12,7 @@
   <summary>
     <strong>{{ e.fase }}</strong>
     <span class="tag g-{{ e.clase }}">{{ e.resultado }}</span>
+    {% if !e.tecnico.is_empty() %}<span>{{ e.tecnico }}</span>{% endif %}
     <span>{{ e.inicio }}</span>
     <span class="gris">{{ e.hace }}{% if !e.duracion.is_empty() %}, duró {{ e.duracion }}{% endif %}</span>
     {% if e.errores > 0 %}<span class="tag g-error">{{ e.errores }} error(es)</span>{% endif %}
@@ -21,7 +22,8 @@
     <div class="datos">
       <div><span>Sala:</span> <a class="enlace" href="/sala/{{ e.sala_url }}">{{ e.sala_nombre }}</a></div>
       <div><span>Tipo de equipo:</span> {{ e.tipo }}</div>
-      <div><span>Técnico:</span> {{ e.tecnico }}</div>
+      <div><span>Lo configuró:</span> {{ e.tecnico }}</div>
+      {% if !e.pendrive_de.is_empty() %}<div><span>Pendrive de:</span> {{ e.pendrive_de }}</div>{% endif %}
       <div><span>Nombre al empezar:</span> {{ e.equipo_anterior }}</div>
       <div><span>Serie (BIOS):</span> {{ e.serie }}</div>
       <div><span>LabSetup:</span> {{ e.version }}</div>

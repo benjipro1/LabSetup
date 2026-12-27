@@ -74,7 +74,7 @@ function Start-Process {
 function Read-Host {
     param([Parameter(Position = 0)]$Prompt, [switch]$AsSecureString)
     if ($AsSecureString) { return (ConvertTo-SecureString 'x' -AsPlainText -Force) }
-    $r = switch -Regex ([string]$Prompt) { '^\s*Opcion' { $env:SIM_FASE } '\(S/N\)' { 'S' } '^Sala' { $env:SIM_SALA } '^Numero' { $env:SIM_NUM } default { '' } }
+    $r = switch -Regex ([string]$Prompt) { '^\s*Opcion' { $env:SIM_FASE } '\(S/N\)' { 'S' } '^Sala' { $env:SIM_SALA } '^Numero' { $env:SIM_NUM } '^Escribe tu numero' { if ($env:SIM_FASE -eq '3') { '2' } else { '1' } } default { '' } }
     Write-Host "$Prompt : $r"; return [string]$r
 }
 # Ninguna orden real puede quedar sin imitar

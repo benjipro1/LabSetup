@@ -111,6 +111,8 @@ trabajo real.
   más de 12 h antes (margen por los relojes de los PCs). `salas::conocidas` son las que se muestran sin reportes.
 - El respaldo (`src/respaldo.rs`) se arma mientras se descarga; `probar-dashboard.ps1` lo restaura en otro contenedor.
 - Borrar un registro (`src/archivos.rs`) quita el `.log` y deja la marca; los reportes nunca se borran.
+- Quién hizo cada equipo: `tecnico` del reporte es quien lo elige en el PC (`Elegir-Operador`), `pendriveDe` el dueño del pendrive.
+  `src/personas.rs` lo junta por nombre (Administración → Trabajo, la sala y la hoja *Por persona*).
 - Las vistas se arman en Rust (`src/vista.rs`) a partir de la última revisión de cada `runId`. El estado de
   un PC es su ejecución más reciente (por `fin`).
 

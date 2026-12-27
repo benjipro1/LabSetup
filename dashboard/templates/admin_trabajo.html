@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Trabajo{% endblock %}
+{% block contenido %}
+{% let pestana = "trabajo" %}{% include "admin_tabs.html" %}
+<div class="cab">
+  <div><h2 class="grande">Quién hizo cada equipo</h2><p class="gris">Según el nombre que cada persona elige en el PC al empezar una fase.</p></div>
+  <form class="filtros" action="/admin/trabajo" method="get">
+    <select class="sel" name="periodo" aria-label="Período" data-enviar>{% for p in periodos %}<option value="{{ p.0 }}"{% if *p.0 == *periodo %} selected{% endif %}>{{ p.1 }}</option>{% endfor %}</select>
+    <select class="sel" name="sala" aria-label="Sala" data-enviar><option value="">Todas las salas</option>{% for s in salas %}<option value="{{ s.0 }}"{% if s.0 == sala %} selected{% endif %}>{{ s.1 }}</option>{% endfor %}</select>
+    <noscript><button type="submit" class="btn">Filtrar</button></noscript>
+    <a class="btn" href="/exportar/labsetup.xlsx{% if !sala.is_empty() %}?sala={{ sala|urlencode_strict }}{% endif %}">Exportar Excel</a>
+  </form>
+</div>
+{% if personas.is_empty() %}<div class="caja"><p class="aire gris">No hay equipos configurados en este período.</p></div>{% endif %}
+{% for p in personas %}
+<details class="caja ejec">
+  <summary>
+    <strong>{{ p.nombre }}</strong>
+    <span>{{ p.equipos }} {% if p.equipos == 1 %}equipo{% else %}equipos{% endif %}</span>
+    <span class="gris">Fase 1: {{ p.fases[0] }}, fase 2: {{ p.fases[1] }}, verificados: {{ p.fases[2] }}</span>
+    {% if p.errores > 0 %}<span class="tag g-error">{{ p.errores }} con error</span>{% endif %}
+    <span class="gris" title="{{ p.ultimo }}">Último {{ p.hace }}</span>
+  </summary>
+  <div>
+    <p class="gris">{{ p.salas }}</p>
+    <div class="fichas"><table>
+      <thead><tr><th scope="col">Equipo</th><th scope="col">Sala</th><th scope="col">Fase</th><th scope="col">Resultado</th><th scope="col">Cuándo</th><th scope="col">Pendrive</th></tr></thead>
+      <tbody>{% for t in p.trabajos %}
+        <tr><th scope="row"><a class="mono" href="/equipo/{{ t.equipo }}">{{ t.equipo }}</a></th><td data-t="Sala"><a href="/sala/{{ t.sala_url }}">{{ t.sala }}</a></td><td>{{ t.fase }}</td><td><span class="tag g-{{ t.clase }}">{{ t.etiqueta }}</span></td><td data-t="Cuándo" class="gris">{{ t.cuando }}</td><td{% if !t.pendrive.is_empty() %} data-t="Pendrive"{% endif %} class="gris">{{ t.pendrive }}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</details>
+{% endfor %}
+{% endblock %}

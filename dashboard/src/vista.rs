@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::ayuda;
 use crate::db::Fila;
+use crate::personas;
 use crate::salas::Conocida;
 
 // ------------------------------------------------------------------ fechas
@@ -120,6 +121,8 @@ pub struct PcVista {
     pub errores: i64,
     pub avisos: i64,
     pub tecnico: String,
+    /// Quien preparo el pendrive con que se hizo.
+    pub pendrive_de: String,
     pub cuando: String,
     pub hace: String,
     /// Para ordenar del mas reciente al mas antiguo.
@@ -156,6 +159,8 @@ pub struct SalaVista {
     pub nombre: String,
     pub prefijo: String,
     pub tecnicos: String,
+    /// Quienes la configuraron y en cuantos equipos.
+    pub personas: Vec<(String, usize)>,
     pub ultima: String,
     pub hace: String,
     pub activa: bool,
@@ -201,6 +206,7 @@ pub fn pcs(filas: &[Fila]) -> Vec<PcVista> {
             if pc.contenido_modulos.is_empty() && tiene_modulos(&f.contenido) {
                 pc.contenido_modulos = f.contenido.clone();
             }
+            anotar_quien(&mut pc.fases, f);
             continue;
         }
         vistos.insert(&f.equipo, v.len());
@@ -219,6 +225,7 @@ pub fn pcs(filas: &[Fila]) -> Vec<PcVista> {
             errores: f.errores,
             avisos: f.avisos,
             tecnico: f.tecnico.clone(),
+            pendrive_de: personas::pendrive_de(&f.contenido),
             cuando: fecha(&f.momento),
             hace: hace(&f.momento),
             momento: f.momento.clone(),
@@ -243,11 +250,26 @@ pub fn pcs(filas: &[Fila]) -> Vec<PcVista> {
 }
 
 /// Fase 1, 2 y 3 segun la ultima ejecucion: las anteriores ya pasaron y las siguientes faltan.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct FaseVista {
     pub nombre: &'static str,
     pub clase: &'static str,
     pub texto: &'static str,
+    /// Quien la hizo por ultima vez y cuando. Vacio si falta o si no llego su reporte.
+    pub quien: String,
+}
+
+/// Deja quien hizo la fase de `f`, si es una que ya paso y no se sabe todavia (las filas vienen de la mas reciente).
+fn anotar_quien(fases: &mut [FaseVista; 3], f: &Fila) {
+    let i = match f.fase.as_str() {
+        "F1" => 0,
+        "F2" => 1,
+        "F3" => 2,
+        _ => return,
+    };
+    if fases[i].clase != "sin" && fases[i].quien.is_empty() && !f.tecnico.is_empty() {
+        fases[i].quien = format!("{}, {}", f.tecnico, fecha(&f.momento));
+    }
 }
 
 fn fases(f: &Fila) -> [FaseVista; 3] {
@@ -265,9 +287,11 @@ fn fases(f: &Fila) -> [FaseVista; 3] {
             std::cmp::Ordering::Equal => ("error", "Error"),
             std::cmp::Ordering::Greater => ("sin", "Falta"),
         };
-        FaseVista { nombre, clase, texto }
+        FaseVista { nombre, clase, texto, quien: String::new() }
     };
-    [una(1, "Fase 1, red y dominio"), una(2, "Fase 2, programas"), una(3, "Fase 3, verificación")]
+    let mut v = [una(1, "Fase 1, red y dominio"), una(2, "Fase 2, programas"), una(3, "Fase 3, verificación")];
+    anotar_quien(&mut v, f);
+    v
 }
 
 /// Que paso en una ejecucion, en una linea.
@@ -296,9 +320,11 @@ pub fn salas(filas: &[Fila], conocidas: &[Conocida], activa_min: i64) -> Vec<Sal
     let mut info: BTreeMap<String, (String, String, i64)> = BTreeMap::new();
     let mut tecnicos: HashMap<String, Vec<String>> = HashMap::new();
     let mut ultima: HashMap<String, String> = HashMap::new();
+    let mut de_sala: HashMap<&str, Vec<&Fila>> = HashMap::new();
     for f in filas {
         info.entry(f.sala_id.clone()).or_insert_with(|| (f.sala_nombre.clone(), f.sala_prefijo.clone(), f.sala_cantidad));
         ultima.entry(f.sala_id.clone()).or_insert_with(|| f.momento.clone());
+        de_sala.entry(&f.sala_id).or_default().push(f);
         let t = tecnicos.entry(f.sala_id.clone()).or_default();
         if !f.tecnico.is_empty() && !t.contains(&f.tecnico) && t.len() < 3 {
             t.push(f.tecnico.clone());
@@ -363,6 +389,7 @@ pub fn salas(filas: &[Fila], conocidas: &[Conocida], activa_min: i64) -> Vec<Sal
             nombre: if id.is_empty() { "Sin sala".into() } else if nombre.is_empty() { format!("Sala {id}") } else { nombre },
             prefijo,
             tecnicos: tecnicos.remove(&id).unwrap_or_default().join(", "),
+            personas: personas::personas(de_sala.remove(id.as_str()).unwrap_or_default()).into_iter().filter(|p| p.nombre != personas::SIN_NOMBRE).map(|p| (p.nombre, p.equipos)).collect(),
             ultima: fecha(&u),
             hace: hace(&u),
             activa,
@@ -694,7 +721,16 @@ pub mod pruebas {
         let e = con_error(&s);
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].pc.detalle, "Office: No se encuentra el instalador");
-        assert_eq!(e[0].pc.fases.map(|f| f.texto), ["Lista", "Error", "Falta"]);
+        assert_eq!(e[0].pc.fases.clone().map(|f| f.texto), ["Lista", "Error", "Falta"]);
+        // Quien hizo cada fase sale de la ejecucion de esa fase
+        let mut antes = fila("SEDWSA01LC0103", "alumno", "F1", "ok", 9);
+        antes.tecnico = "Beto".into();
+        let mut f = filas();
+        f.push(antes);
+        let s2 = salas(&f, &[], 120).remove(0);
+        let q = s2.pcs.iter().find(|p| p.equipo == "SEDWSA01LC0103").unwrap().fases.clone().map(|f| f.quien.split(',').next().unwrap().to_string());
+        assert_eq!(q, ["Beto", "Ana", ""]);
+        assert_eq!(s2.personas, [("Ana".to_string(), 5), ("Beto".to_string(), 1)]);
         assert!(e[0].pc.que_hacer.iter().any(|x| x.contains("opción 2")));
         assert_eq!(buscar_equipos(&s, "lc0101").len(), 1);
         assert!(buscar_equipos(&s, "sed").is_empty());
