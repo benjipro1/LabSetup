@@ -33,6 +33,8 @@ namespace LabSetup
         /// <summary>
         /// LabSetup.exe [--datos carpeta] [--captura carpeta]
         ///   --datos    usar otra area de trabajo (por defecto LabSetup-datos\ junto al exe)
+        ///   --iniciar-sesion direccion  inicia sesion con la cuenta del dashboard (sin ventana; sesion.log).
+        ///              Con "auto" usa la direccion que ya sabe el programa
         ///   --captura  abre cada pantalla, guarda una imagen PNG por pantalla en la carpeta y se cierra
         ///   --importar carpeta  importa una carpeta del formato anterior (sin ventana; resultado en importar.log)
         ///   --detectar "a.exe|b.msi"  muestra como se instalaria cada archivo (sin ventana; detectar.log)
@@ -56,15 +58,27 @@ namespace LabSetup
                 return;
             }
             var ctx = new Contexto { At = at, Ajustes = at.LeerAjustes() };
+            if (Arg("--iniciar-sesion") is string dir)
+            {
+                try
+                {
+                    var u = Sesion.Direccion(dir == "auto" ? Sesion.Sugerida(at, ctx.Ajustes) : dir) ?? throw new ArgumentException("Direccion no valida: " + dir);
+                    var c = System.Threading.Tasks.Task.Run(() => Sesion.Iniciar(u, Sesion.AbrirNavegador, System.Threading.CancellationToken.None)).GetAwaiter().GetResult();
+                    var t = Sesion.GuardarPerfil(at, c);
+                    ctx.Ajustes.Perfil = t.Nombre; ctx.Ajustes.Dashboard = u.ToString().TrimEnd('/'); at.GuardarAjustes(ctx.Ajustes);
+                    File.WriteAllText(Path.Combine(at.Raiz, "sesion.log"), $"OK: {t.Nombre} <{t.Cuenta}>");
+                }
+                catch (Exception e) { File.WriteAllText(Path.Combine(at.Raiz, "sesion.log"), "ERROR: " + e); }
+                return;
+            }
             var perfiles = at.Perfiles();
             ctx.Tecnico = perfiles.FirstOrDefault(p => p.Nombre == ctx.Ajustes.Perfil) ?? perfiles.FirstOrDefault();
             if (ctx.Tecnico == null && captura == null)
             {
-                // Primera vez: todo empieza por quien configura
-                using (var f = new PerfilForm(null, true))
+                // Primera vez: solo quien configura. Lo de cada sala se pregunta al crearla.
+                using (var f = new BienvenidaForm(ctx, true))
                 {
                     if (f.ShowDialog() != DialogResult.OK) return;
-                    at.GuardarPerfil(f.Resultado);
                     ctx.Tecnico = f.Resultado;
                 }
             }

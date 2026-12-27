@@ -52,6 +52,10 @@ struct DatosUsuarios {
     mal: bool,
     /// Correo y rol anterior, para deshacer un cambio de rol.
     deshacer: Option<(String, &'static str)>,
+    /// Lo escrito en "Agregar persona", para no perderlo si hay un error.
+    nueva: Option<CambioNombre>,
+    /// Correo y nombre propios si acaba de cambiarlos: actualiza tambien el de arriba a la derecha.
+    yo: Option<(String, String)>,
 }
 
 #[derive(Template)]
@@ -76,12 +80,12 @@ async fn datos_usuarios(st: &Arc<Estado>, quien: &str) -> Result<DatosUsuarios, 
         .map(|u| UsuarioVista {
             tu: u.correo == yo,
             rol_fijo: u.fijo || u.bloqueado || (u.admin && usuarios::otros_admins(&lista, &u.correo) == 0),
-            ultimo: vista::hace(&u.ultimo),
+            ultimo: if u.ultimo.is_empty() { "Todavía no entra".into() } else { vista::hace(&u.ultimo) },
             ultimo_fecha: vista::fecha(&u.ultimo),
             u: u.clone(),
         })
         .collect();
-    Ok(DatosUsuarios { usuarios: vistas, mensaje: String::new(), mal: false, deshacer: None })
+    Ok(DatosUsuarios { usuarios: vistas, mensaje: String::new(), mal: false, deshacer: None, nueva: None, yo: None })
 }
 
 pub async fn usuarios(State(st): State<Arc<Estado>>, id: Option<Extension<Identidad>>) -> Pagina {
@@ -95,6 +99,35 @@ pub struct CambioRol {
     correo: String,
     /// "admin" u "operador".
     rol: String,
+}
+
+#[derive(Deserialize)]
+pub struct CambioNombre {
+    correo: String,
+    nombre: String,
+}
+
+pub async fn cambiar_nombre(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Form(f): Form<CambioNombre>) -> Pagina {
+    let quien = id.quien.clone();
+    let mio = usuarios::normalizar(&f.correo) == usuarios::normalizar(&quien);
+    let r = con_db(&st, move |db| usuarios::nombrar(db, &quien, &f.correo, &f.nombre)).await?;
+    let mut d = datos_usuarios(&st, &id.quien).await?;
+    if r.is_ok() && mio {
+        d.yo = d.usuarios.iter().find(|u| u.tu).map(|u| (u.u.correo.clone(), u.u.nombre.clone()));
+    }
+    (d.mal, d.mensaje) = (r.is_err(), r.unwrap_or_else(|e| e));
+    Ok(Html(UsuariosDatos { d }.render()?))
+}
+
+pub async fn agregar_usuario(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Form(f): Form<CambioNombre>) -> Pagina {
+    let (quien, correo, nombre) = (id.quien.clone(), f.correo.clone(), f.nombre.clone());
+    let r = con_db(&st, move |db| usuarios::agregar(db, &quien, &correo, &nombre)).await?;
+    let mut d = datos_usuarios(&st, &id.quien).await?;
+    if r.is_err() {
+        d.nueva = Some(f);
+    }
+    (d.mal, d.mensaje) = (r.is_err(), r.unwrap_or_else(|e| e));
+    Ok(Html(UsuariosDatos { d }.render()?))
 }
 
 #[derive(Deserialize)]
@@ -155,7 +188,7 @@ pub struct FiltroHistorial {
 struct PaginaHistorial {
     comun: Comun,
     anotaciones: Vec<Anotacion>,
-    personas: Vec<String>,
+    personas: Vec<(String, String)>,
     secciones: [&'static str; 4],
     quien: String,
     seccion: String,

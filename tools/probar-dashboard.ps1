@@ -106,7 +106,7 @@ $c1 = 'labsetup-prueba-api'
 try {
     # ================================================================ modo red interna (token + usuario)
     Write-Host "`n== API (token) ==" -ForegroundColor Cyan
-    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_USUARIO=operador', 'LABSETUP_CLAVE=clave-de-prueba', 'LABSETUP_SECRETO_SESION=secreto-de-prueba')
+    Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_USUARIO=operador', 'LABSETUP_CLAVE=clave-de-prueba', 'LABSETUP_SECRETO_SESION=secreto-de-prueba', 'LABSETUP_PROGRAMA=/tmp/programa.exe')
     Revisar "ping sin token -> 401" ((Pedir GET '/api/v1/ping').Codigo -eq 401)
     $r = Pedir GET '/api/v1/ping' -cab $auth
     Revisar "ping con token -> 200 labsetup-dashboard" ($r.Codigo -eq 200 -and $r.Texto -match 'labsetup-dashboard')
@@ -154,7 +154,22 @@ try {
     $ses = @{ Cookie = ($r.Cookie -split ';')[0] }
     $r = Pedir GET '/' -cab $ses
     Revisar "avance: sala 101 en configuracion, con F1, F2 y error" ($r.Codigo -eq 200 -and $r.Texto -match 'Laboratorio 101' -and $r.Texto -match 'En configuraci' -and $r.Texto -match '0 de 30 verificados')
-    Revisar "avance: boton para descargar el configurador" ($r.Texto -match 'href="https://github\.com/benjipro1/LabSetup/releases/latest/download/LabSetup\.exe"[^>]*>.*Descargar configurador')
+    $ped = 'puerto=50123&estado=0123456789abcdef0123456789abcdef'
+    $r = Pedir GET "/conectar?$ped"
+    Revisar "LabSetup.exe sin sesion: pide entrar y recuerda a que volver" ($r.Lugar -eq "/entrar?$ped" -and (Pedir GET $r.Lugar).Texto -match 'name="estado" value="0123456789abcdef0123456789abcdef"')
+    $r2 = Pedir POST '/entrar' "usuario=operador&clave=clave-de-prueba&$ped" 'application/x-www-form-urlencoded'
+    Revisar "LabSetup.exe: despues de entrar vuelve a la pagina de conectar" ($r2.Lugar -eq "/conectar?$ped")
+    $r2 = Pedir POST '/conectar' "$ped&nombre=Ana" 'application/x-www-form-urlencoded' -cab $ses
+    Revisar "LabSetup.exe con un usuario compartido: va el nombre, sin correo" ($r2.Lugar -eq "http://127.0.0.1:50123/cuenta?estado=0123456789abcdef0123456789abcdef&nombre=Ana&correo=")
+    $r = Pedir GET '/' -cab $ses
+    Revisar "avance: boton para descargar el configurador" ($r.Texto -match 'href="/descargar/LabSetup\.exe"[^>]*>.*Descargar configurador')
+    $r = Pedir GET '/descargar/LabSetup.exe' -cab $ses
+    Revisar "descargar: si no puede leer el programa, manda a GitHub" ($r.Codigo -eq 303 -and $r.Lugar -match '^https://github\.com/benjipro1/LabSetup/releases/latest/download/LabSetup\.exe$')
+    $falso = Join-Path ([IO.Path]::GetTempPath()) "labsetup-programa-$([guid]::NewGuid().ToString('N')).exe"
+    [IO.File]::WriteAllText($falso, 'MZ programa de prueba'); docker cp $falso "${c1}:/tmp/programa.exe" | Out-Null; Remove-Item $falso
+    $r = Pedir GET '/descargar/LabSetup.exe' -cab ($ses + @{ 'X-Forwarded-Proto' = 'https' })
+    Revisar "descargar: el programa lleva la direccion del dashboard al final" ($r.Codigo -eq 200 -and $r.Texto -eq "MZ programa de prueba`nLABSETUP-DASHBOARD=https://127.0.0.1:$Puerto`n")
+    Revisar "descargar: pide sesion como las demas paginas" ((Pedir GET '/descargar/LabSetup.exe').Lugar -eq '/entrar')
     $r = Pedir GET '/sala/101' -cab $ses
     Revisar "sala 101: 3 PCs, faltan equipos" ($r.Codigo -eq 200 -and $r.Texto -match 'SEDWSA01LC0102' -and $r.Texto -match 'SEDWSA01LC0103' -and $r.Texto -match 'Equipos sin datos')
     $r = Pedir GET '/equipo/SEDWSA01LC0105' -cab $ses
@@ -254,6 +269,23 @@ try {
     Revisar "operador: el panel responde 403" (@($cerradas | Where-Object { $_ -ne 403 }).Count -eq 0)
     $r = Pedir POST '/admin/usuarios/rol' 'correo=ana%40ejemplo.local&rol=admin' $form -cab $anaHx
     Revisar "operador: no puede hacerse administrador" ($r.Codigo -eq 403 -and (Pedir GET '/admin/usuarios' -cab $ana).Codigo -eq 403)
+    $ped = 'puerto=50123&estado=0123456789abcdef0123456789abcdef'
+    $r = Pedir POST '/conectar' "$ped&nombre=Ana+Soto" $form -cab $ana
+    Revisar "iniciar sesion en LabSetup.exe: vuelve a este PC con nombre y correo" ($r.Codigo -eq 303 -and $r.Lugar -match '^http://127\.0\.0\.1:50123/cuenta\?estado=0123456789abcdef0123456789abcdef&nombre=Ana\+Soto&correo=ana(%40|@)ejemplo\.local$')
+    Revisar "iniciar sesion: recuerda el nombre y queda en el historial" ((Pedir GET "/conectar?$ped" -cab $ana).Texto -match 'Hola, Ana Soto' -and (Pedir GET '/admin/historial' -cab $jefe).Texto -match 'LabSetup\.exe como Ana Soto')
+    $malos = @((Pedir GET '/conectar' -cab $ana).Codigo, (Pedir GET '/conectar?puerto=80&estado=0123456789abcdef0123456789abcdef' -cab $ana).Codigo, (Pedir POST '/conectar' "$ped&nombre=Ana" $form -cab ($ana + @{ 'Sec-Fetch-Site' = 'cross-site' })).Codigo)
+    Revisar "iniciar sesion: solo si lo pide el programa y desde esta pagina" (@($malos | Where-Object { $_ -ne 400 }).Count -eq 0)
+    Revisar "iniciar sesion: sin nombre no sigue" ((Pedir POST '/conectar' "$ped&nombre=+" $form -cab (& $como 'cora@ejemplo.local')).Codigo -eq 422)
+    Revisar "el nombre reemplaza al correo arriba a la derecha" ((Pedir GET '/' -cab $ana).Texto -match 'title="ana@ejemplo\.local">Ana Soto<')
+    $r = Pedir POST '/admin/usuarios/nombre' 'correo=ana%40ejemplo.local&nombre=Ana+Rojas' $form -cab $jefeHx
+    $r2 = Pedir POST '/conectar' "$ped&nombre=Otro+Nombre" $form -cab $ana
+    Revisar "nombre: lo pone el administrador y es el que llega a LabSetup.exe" ($r.Texto -match 'aparece como Ana Rojas' -and $r2.Lugar -match 'nombre=Ana\+Rojas&')
+    $r = Pedir POST '/admin/usuarios/agregar' 'correo=Beto%40ejemplo.local&nombre=Beto+Soto' $form -cab $jefeHx
+    $r = Pedir POST '/admin/usuarios/nombre' 'correo=jefe%40ejemplo.local&nombre=Jefa+Soto' $form -cab $jefeHx
+    Revisar "nombre propio: tambien cambia arriba a la derecha" ($r.Texto -match 'id="yo"[^>]*hx-swap-oob="true">Jefa Soto<')
+    Revisar "agregar persona: queda con su nombre antes de entrar" ($r.Texto -match 'value="Beto Soto"' -and (Pedir GET '/' -cab (& $como 'beto@ejemplo.local')).Texto -match '>Beto Soto<')
+    Revisar "agregar persona: repetida o con mal correo no" ((Pedir POST '/admin/usuarios/agregar' 'correo=beto%40ejemplo.local&nombre=X' $form -cab $jefeHx).Texto -match 'ya est' -and (Pedir POST '/admin/usuarios/agregar' 'correo=beto&nombre=X' $form -cab $jefeHx).Texto -match 'correo completo')
+    Revisar "nombres: un operador no los cambia" ((Pedir POST '/admin/usuarios/nombre' 'correo=ana%40ejemplo.local&nombre=X' $form -cab $anaHx).Codigo -eq 403 -and (Pedir POST '/admin/usuarios/agregar' 'correo=x%40ejemplo.local&nombre=X' $form -cab $anaHx).Codigo -eq 403)
     Revisar "un token de servicio no entra al panel" ((Pedir GET '/admin/usuarios' -cab (& $como '')).Codigo -eq 403)
     $r = Pedir GET '/admin/usuarios' -cab $jefe
     Revisar "administrador fijo: ve los usuarios" ($r.Codigo -eq 200 -and $r.Texto -match 'ana@ejemplo.local' -and $r.Texto -match 'Fijado en el servidor')

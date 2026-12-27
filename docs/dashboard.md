@@ -11,12 +11,23 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 
 | Pantalla | Para qué |
 |---|---|
-| **Avance** | Una tarjeta por sala: porcentaje, barra de avance, PCs verificados, en fase 2, en fase 1, con error y sin datos (contra la cantidad de equipos de la sala), técnico, último reporte y la marca **En configuración** si hubo reportes en las últimas 2 horas. Arriba, el resumen de todas las salas: al tocar **Con error** aparece la lista de esos equipos. También tiene la actividad reciente y una búsqueda de salas y equipos. **Descargar configurador** baja el `LabSetup.exe` de la última versión publicada en GitHub (el PC necesita internet; en el celular no aparece). Se actualiza sola cada 30 segundos. |
+| **Avance** | Una tarjeta por sala: porcentaje, barra de avance, PCs verificados, en fase 2, en fase 1, con error y sin datos (contra la cantidad de equipos de la sala), técnico, último reporte y la marca **En configuración** si hubo reportes en las últimas 2 horas. Arriba, el resumen de todas las salas: al tocar **Con error** aparece la lista de esos equipos. También tiene la actividad reciente y una búsqueda de salas y equipos. **Descargar configurador** baja el `LabSetup.exe` de la última versión publicada, con la dirección de este dashboard incluida (en el celular no aparece). Se actualiza sola cada 30 segundos. |
 | **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
 | **Administración** | Solo para administradores: usuarios y roles, equipos, salas, archivos, respaldo e historial de cambios. Ver [Roles](#roles), [Equipos y archivos](#equipos-y-archivos) y [Salas y rondas](#salas-y-rondas). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
+
+### Iniciar sesión en LabSetup.exe
+
+Al abrir `LabSetup.exe` por primera vez se puede **iniciar sesión** con la cuenta del dashboard: se abre el navegador,
+la persona entra como siempre y vuelve al programa con su perfil listo. Si todavía no tiene [nombre](#nombres), lo
+escribe ahí una vez. Cada inicio de sesión queda en el **Historial**.
+
+- **No hay que escribir ninguna dirección** si el programa se bajó con **Descargar configurador**: ya la trae. Reparte ese
+  y no el de GitHub.
+- Sin internet o sin cuenta se puede escribir solo el nombre.
+- Al programa llegan el nombre y el correo, nada más: el token y las claves siguen en el Kit base.
 
 ### Distribución de los puestos
 
@@ -44,7 +55,7 @@ Los roles usan el correo con que cada persona entra por Cloudflare Access:
 
 1. Pon tu correo en la variable `LABSETUP_ADMINS` del stack (varios, separados por coma) y vuelve a desplegar.
 2. Entra al dashboard: en el menú aparece **Administración**.
-3. Los demás aparecen en **Usuarios** la primera vez que entran, como Operador. Ahí les cambias el rol.
+3. Los demás aparecen en **Usuarios** la primera vez que entran, como Operador (o al agregarlos ahí). Ahí les cambias el rol.
 
 Conviene saber:
 
@@ -57,6 +68,13 @@ Conviene saber:
 - Sin `LABSETUP_ADMINS`, nadie ve el panel y todos trabajan como Operador.
 - En el modo **red interna** todos entran con la misma cuenta, así que los roles no separan a las personas. Si
   pones ese usuario en `LABSETUP_ADMINS`, todos los que la usan verán el panel.
+
+### Nombres
+
+Cloudflare Access le entrega al dashboard el correo, no el nombre. Los nombres se escriben en **Administración** →
+**Usuarios**, una vez por persona, y aparecen en el dashboard, en el Historial, en `LabSetup.exe` y en los reportes de los
+pendrives que prepare desde entonces. Con **Agregar persona** se deja listo antes de que entre; no le da acceso: su
+correo también tiene que estar en la política de Cloudflare.
 
 ## Equipos y archivos
 
@@ -119,6 +137,7 @@ paso en [cloudflare.md](cloudflare.md).
 | `LABSETUP_RETENCION_DIAS` | `0` | Días que se guardan los registros (`.log`). `0` = para siempre. Los reportes no se borran. Es el valor inicial: si un administrador elige otro plazo en **Archivos**, manda ese. |
 | `LABSETUP_ACTIVA_MIN` | `120` | Minutos sin reportes para que una sala deje de mostrarse "En configuración". |
 | `LABSETUP_TITULO` | `LabSetup` | Título de las páginas. |
+| `LABSETUP_PROGRAMA` | la última versión en GitHub | De dónde sale el `LabSetup.exe` de **Descargar configurador**: una dirección o un archivo dentro del contenedor. Si no se puede leer, el botón manda a GitHub. |
 | `LABSETUP_PUERTO` | `8080` | Puerto dentro del contenedor (no hace falta cambiarlo). |
 | `LABSETUP_DATOS` | `/datos` | Carpeta de datos dentro del contenedor (el volumen). |
 | `TZ` | `America/Santiago` en los compose | Zona horaria con que se muestran las fechas. |

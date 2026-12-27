@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Iniciar sesión en LabSetup{% endblock %}
+{% block contenido %}
+<section class="caja aire entrar">
+  {% if listo %}
+  <h1>Sesión iniciada</h1>
+  <p>Ya puedes volver a LabSetup y cerrar esta pestaña.</p>
+  {% else %}
+  <h1>{% if conocido %}Hola, {{ nombre }}{% else %}Iniciar sesión en LabSetup{% endif %}</h1>
+  <p>El programa LabSetup de este PC quiere usar tu cuenta{% if !comun.identidad.is_empty() %} <strong class="correo">{{ comun.identidad }}</strong>{% endif %}.</p>
+  {% if !error.is_empty() %}<p class="av mal" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/conectar">
+    <input type="hidden" name="puerto" value="{{ pedido.puerto }}">
+    <input type="hidden" name="estado" value="{{ pedido.estado }}">
+    {% if !conocido %}<label>Tu nombre <input name="nombre" value="{{ nombre }}" maxlength="60" autocomplete="name" required autofocus></label>{% endif %}
+    <button type="submit" class="btn pri"{% if conocido %} autofocus{% endif %}>Continuar en LabSetup</button>
+  </form>
+  <p class="gris">{% if conocido %}¿Tu nombre está mal? Pídele a un administrador que lo cambie.{% else %}El nombre aparece en las salas que configures y en los reportes.{% endif %} Al programa solo le llegan tu nombre y tu correo. Si no abriste LabSetup, cierra esta página.</p>
+  {% endif %}
+</section>
+{% endblock %}

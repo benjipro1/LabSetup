@@ -96,7 +96,7 @@ namespace LabSetup.Ui
                 int h = tarjeta.Padding.Vertical + tit.Height + (desc?.Height ?? 0) + grilla.Height;
                 if (tarjeta.Height != h) tarjeta.Height = h;
             }
-            tarjeta.Resize += (s, e) => Ajustar();
+            tarjeta.Resize += (s, e) => { Ajustar(); tarjeta.Invalidate(); };   // si no, queda dibujado el borde anterior
             grilla.SizeChanged += (s, e) => Ajustar();
             if (desc != null) desc.SizeChanged += (s, e) => Ajustar();
             tarjeta.Paint += (s, e) => { using (var p = new Pen(Borde)) e.Graphics.DrawRectangle(p, 0, 0, tarjeta.Width - 1, tarjeta.Height - 1); };
