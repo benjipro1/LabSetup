@@ -18,6 +18,7 @@ mod config;
 mod config_salas;
 mod configurar;
 mod db;
+mod deepfreeze;
 mod detector;
 mod distribucion;
 mod equipos;
@@ -126,6 +127,7 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin/kit/clave/quitar", post(admin_kit::quitar_clave))
         .route("/admin/kit/codigo", post(admin_kit::guardar_codigo))
         .route("/admin/kit/codigo/quitar", post(admin_kit::quitar_codigo))
+        .route("/admin/kit/deepfreeze", post(admin_kit::guardar_deepfreeze))
         .route("/admin/kit/archivo", get(admin_kit::descargar))
         .route("/admin/kit/archivo/quitar", post(admin_kit::quitar_archivo))
         .route("/admin/kit/empezar", post(admin_kit::empezar))

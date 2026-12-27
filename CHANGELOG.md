@@ -3,6 +3,15 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El motor y el dashboard comparten número de versión.
 
+## [Sin publicar]
+
+### Agregado
+- **Dashboard, Deep Freeze:** al crear una sala, arma el mensaje para pedirle el instalador a un administrador de Deep Freeze
+  Cloud, con el grupo, el área y la política de esa sala. También explica cómo crearlo a quien tiene acceso. Los datos de la
+  consola se escriben una vez en *Administración* → *Kit base*.
+- **Dashboard, instalador equivocado:** al subirlo pide confirmar que es de esa sala, lo guarda con su número y avisa si es el
+  mismo de otra sala.
+
 ## [2.1.0] - 2026-12-27
 
 Hay que volver a preparar los pendrives para que pregunten quién configura.

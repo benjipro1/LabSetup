@@ -15,6 +15,7 @@ use crate::almacen;
 use crate::auth::Identidad;
 use crate::cifrado::{self, Llave};
 use crate::claves::{self, Guardada, Tipo};
+use crate::deepfreeze::{self, Consola};
 use crate::kit::{self, Pieza, PIEZAS};
 use crate::nomenclatura::{self, Codigo, LISTAS};
 use crate::respaldo;
@@ -69,6 +70,7 @@ struct Datos {
     licencia: Option<ClaveVista>,
     acceso: Option<ClaveVista>,
     listas: Vec<ListaVista>,
+    consola: Consola,
     /// En que seccion va el mensaje.
     seccion: &'static str,
     mensaje: String,
@@ -104,8 +106,8 @@ fn por(cuando: &str, quien: &str) -> String {
 }
 
 async fn datos(st: &Arc<Estado>) -> Result<Datos, Falla> {
-    let (archivos, a_medias, ocupado, guardadas, nom) = con_db(st, |db| -> rusqlite::Result<_> {
-        Ok((almacen::lista(db, "")?, almacen::a_medias(db)?, almacen::ocupado(db)?, claves::lista(db)?, nomenclatura::leer(db)?))
+    let (archivos, a_medias, ocupado, guardadas, nom, consola) = con_db(st, |db| -> rusqlite::Result<_> {
+        Ok((almacen::lista(db, "")?, almacen::a_medias(db)?, almacen::ocupado(db)?, claves::lista(db)?, nomenclatura::leer(db)?, deepfreeze::leer(db)?))
     })
     .await?;
     let faltan = kit::faltantes(&archivos, &guardadas);
@@ -150,6 +152,7 @@ async fn datos(st: &Arc<Estado>) -> Result<Datos, Falla> {
         acceso: de(Tipo::Acceso).next(),
         office,
         listas: LISTAS.iter().map(|&(clave, titulo)| ListaVista { clave, titulo, codigos: nom.lista(clave).to_vec() }).collect(),
+        consola,
         seccion: "",
         mensaje: String::new(),
         mal: false,
@@ -255,6 +258,29 @@ pub async fn guardar_codigo(State(st): State<Arc<Estado>>, Extension(id): Extens
 pub async fn quitar_codigo(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Form(f): Form<FormCodigo>) -> Pagina {
     let r = con_db(&st, move |db| nomenclatura::quitar(db, &id.quien, &f.lista, &f.codigo)).await?;
     responder(&st, "nomenclatura", Ok(r.unwrap_or_else(|m| m)), Escrito::default()).await
+}
+
+#[derive(Deserialize)]
+pub struct FormDeepFreeze {
+    politica: String,
+    /// Uno por linea.
+    grupos: String,
+    patron: String,
+    contacto: String,
+}
+
+pub async fn guardar_deepfreeze(State(st): State<Arc<Estado>>, Extension(id): Extension<Identidad>, Form(f): Form<FormDeepFreeze>) -> Pagina {
+    // Si algo esta mal, lo escrito vuelve a la pagina
+    let escrito = Consola { politica: f.politica.clone(), grupos: f.grupos.lines().map(str::to_string).collect(), patron: f.patron.clone(), contacto: f.contacto.clone() };
+    let r = con_db(&st, move |db| deepfreeze::guardar(db, &id.quien, &f.politica, &f.grupos, &f.patron, &f.contacto)).await?;
+    let mut d = datos(&st).await?;
+    d.seccion = "deepfreeze";
+    d.mal = r.is_err();
+    if d.mal {
+        d.consola = escrito;
+    }
+    d.mensaje = r.unwrap_or_else(|m| m);
+    Ok(Html(KitDatos { d }.render()?))
 }
 
 // ------------------------------------------------------------------ archivos

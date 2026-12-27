@@ -16,6 +16,7 @@ use crate::auth::Identidad;
 use crate::cifrado::Llave;
 use crate::claves::Tipo;
 use crate::config_salas::{self, Corregir, Escrito, Falta, Sala, Todo};
+use crate::deepfreeze::{self, Consola};
 use crate::detector;
 use crate::nomenclatura::{self, Codigo};
 use crate::programas::{self, Cambios, Programa};
@@ -181,10 +182,14 @@ struct PaginaSala {
     conjuntos: Vec<String>,
     programas: Vec<ProgramaVista>,
     con_llave: bool,
+    consola: Consola,
 }
 
 async fn asistente(st: &Arc<Estado>, id: &Option<Extension<Identidad>>, titulo: String, mut e: Escrito) -> Pagina {
-    let (t, nom) = con_db(st, |db| -> rusqlite::Result<_> { Ok((Todo::leer(db)?, nomenclatura::leer(db)?)) }).await?;
+    let (t, nom, mut consola) = con_db(st, |db| -> rusqlite::Result<_> { Ok((Todo::leer(db)?, nomenclatura::leer(db)?, deepfreeze::leer(db)?)) }).await?;
+    if !e.grupo_padre.is_empty() && !consola.grupos.contains(&e.grupo_padre) {
+        consola.grupos.push(e.grupo_padre.clone());
+    }
     let nombres = |tipo: Tipo| -> Vec<Codigo> { t.claves.iter().filter(|c| c.tipo == tipo).map(|c| Codigo { codigo: c.nombre.clone(), nombre: String::new() }).collect() };
     // Si solo hay una opcion, ya viene elegida (en una sala nueva)
     let unica = |v: &mut String, l: &[Codigo]| {
@@ -244,6 +249,7 @@ async fn asistente(st: &Arc<Estado>, id: &Option<Extension<Identidad>>, titulo: 
         conjuntos,
         programas,
         con_llave: puede_guardar(st),
+        consola,
         e,
     };
     Ok(Html(pagina.render()?))
@@ -297,7 +303,7 @@ struct Resumen {
 
 /// Vista previa de los nombres, que corregir y, en el ultimo paso, el resumen.
 pub async fn revisar(State(st): State<Arc<Estado>>, Json(r): Json<Revision>) -> Result<Json<serde_json::Value>, Rechazo> {
-    let t = con_db(&st, Todo::leer).await?;
+    let (t, consola) = con_db(&st, |db| -> rusqlite::Result<_> { Ok((Todo::leer(db)?, deepfreeze::leer(db)?)) }).await?;
     let s = r.e.sala();
     let n = &s.nomenclatura;
     let (vista_previa, largo) = if n.prefijo.is_empty() || !(1..=4).contains(&n.digitos_equipo) || n.codigo_sala.is_empty() && r.e.prefijo.trim().is_empty() {
@@ -322,6 +328,7 @@ pub async fn revisar(State(st): State<Arc<Estado>>, Json(r): Json<Revision>) -> 
     };
     Ok(Json(json!({
         "id": s.id, "nombres": vista_previa, "largo": largo, "max": config_salas::MAX_NOMBRE, "room": s.modulos.netsupport.room_spec,
+        "grupo": consola.grupo(&s), "solicitud": consola.solicitud(&s),
         "error": problema.as_ref().map(|c| &c.1), "paso": problema.as_ref().map(|c| c.0), "resumen": resumen,
     })))
 }

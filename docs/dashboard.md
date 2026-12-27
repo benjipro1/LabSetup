@@ -123,7 +123,10 @@ se ve cómo se llamarán los equipos.
 - Las listas (sede, torre, uso…) y las redes salen del [kit base](#kit-base), y siempre se puede escribir otra.
 - Una sala nueva parte con la ubicación, la red, el dominio y las cuentas de la última que creó esa persona. **Duplicar**
   copia también lo que se instala.
-- El instalador de Deep Freeze es distinto en cada sala: se sube en el paso 4.
+- El instalador de Deep Freeze es distinto en cada sala. El paso 4 arma el mensaje para **pedírselo a un administrador de Deep
+  Freeze Cloud**, con el grupo de la sala, y explica cómo crearlo a quien sí tiene acceso a esa consola. Al subirlo pide
+  confirmar que es de esa sala y lo guarda como `DeepFreeze_Sala-<número>.exe`: de la consola baja con el mismo nombre para
+  todas, y el archivo no dice de qué grupo es. Si dos salas tienen el mismo, la lista de salas lo avisa.
 - Se puede guardar aunque falte algo. La lista de salas dice qué falta, con las mismas reglas de `COMPROBAR.bat`.
 - El número de una sala no se cambia: se duplica y se elimina la anterior. Eliminar una sala no borra sus reportes.
 
@@ -140,6 +143,7 @@ En **Administración** → **Kit base** se carga, una sola vez, lo que usan toda
 |---|---|
 | **Archivos** | Instalador de NetSupport (`Setup.exe`), `CKSINI.exe`, las plantillas `.ini` de un PC que ya funcione y `Autologon64.exe`. Se eligen uno por uno, o con **Buscar en una carpeta**, que encuentra solo lo que sirve (por ejemplo, en la carpeta `programas` de un pendrive ya preparado). |
 | **Redes Wi-Fi** | Nombre y contraseña. |
+| **Deep Freeze Cloud** | Opcional: la política, los grupos de los que depende el de cada sala, cómo se llama el grupo de una sala y a quién se le pide el instalador. |
 | **Usuarios que inician sesión solos** | `DOMINIO\usuario`, o `.\usuario` si es del propio PC. Sin contraseña, se pide en cada PC. La cuenta para unir los PCs al dominio nunca se guarda. |
 | **Claves de Office** | Agrupadas en conjuntos; cada sala usa uno. |
 | **Licencia de NetSupport** | Los cuatro datos del bloque *License Sheet*. Se pueden leer desde la hoja `.txt`: el archivo no se sube, solo llena los campos. |

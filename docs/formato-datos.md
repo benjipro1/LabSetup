@@ -120,6 +120,8 @@ Reglas para una sala válida:
 - **deepfreeze**
   - Último paso: ejecuta el instalador de la sala y el equipo se reinicia solo.
   - `enProfesor:false` = el PC del profesor queda sin Deep Freeze.
+  - `grupo` y `grupoPadre` (opcionales): grupo de la sala en Deep Freeze Cloud, si no es el que le toca por su número, y de cuál
+    depende. El motor no los usa: sirven para pedir el instalador.
 
 ## `programas/<id>/programa.json`: programa extra
 

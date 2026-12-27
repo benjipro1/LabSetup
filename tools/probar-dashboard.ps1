@@ -486,6 +486,12 @@ try {
     Revisar "sala.json y programa.json no se pueden subir" ((& $subir 'salas/Sala101/sala.json' $visor $anaHx) -eq 422 -and (& $subir 'programas/visor/programa.json' $visor $anaHx) -eq 422)
     $sala101 = '"sede":"SE","ambito":"D","tipo":"WS","torre":"A","piso":"01","uso":"LC","codigo":"01","nombre":"Laboratorio 101","digitos":"2","cantidad":"30","red":"wifi","ssid":"LAB_WIFI","dominio":"no","office":true,"conjunto":"office-2024","deepfreeze":true,"instalador":"DF.exe","programas":[{"id":"visor","aplicaA":"alumnos"}]'
     [void](Pedir POST '/configurar/salas/guardar' "{$sala101}" $json -cab $anaHx)
+    $r = Pedir POST '/admin/kit/deepfreeze' 'politica=PoliticaEjemplo&grupos=INFORMATICA%0AREDES&patron=LAB+%7Bsala%7D&contacto=Ana+Soto' $form -cab $jefeHx
+    Revisar "Deep Freeze Cloud: un administrador guarda sus datos" ($r.Codigo -eq 200 -and $r.Texto -match 'Se guardaron los datos de Deep Freeze Cloud' -and (Pedir POST '/admin/kit/deepfreeze' 'politica=X&grupos=&patron=&contacto=' $form -cab $anaHx).Codigo -eq 403)
+    $r = Pedir POST '/configurar/salas/revisar' "{`"paso`":-1,`"deepfreeze`":true,`"grupo_padre`":`"REDES`",$sala102}" $json -cab $anaHx
+    Revisar "Deep Freeze: que pedirle al administrador de la consola" ($r.Texto -match 'para la sala 102' -and $r.Texto -match 'LAB 102' -and $r.Texto -match 'Parent Group\): REDES' -and $r.Texto -match 'PoliticaEjemplo')
+    $r = Pedir GET '/configurar/salas/nueva' -cab $ana
+    Revisar "el asistente dice a quien pedirlo" ($r.Texto -match 'P.deselo a un administrador de Deep Freeze Cloud' -and $r.Texto -match 'Ana Soto' -and $r.Texto -match '<option>INFORMATICA</option>')
     $antes = (Pedir GET '/configurar/salas' -cab $ana).Texto
     [void](& $subir 'salas/Sala101/archivos/deepfreeze/DF.exe' $visor $anaHx)
     $r = Pedir GET '/configurar/salas' -cab $ana
