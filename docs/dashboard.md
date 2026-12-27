@@ -86,6 +86,21 @@ Dos secciones de **Administración**:
 - **Guardar los registros** define cuánto duran. Si el plazo nuevo borraría registros en ese momento, dice cuántos y
   pide confirmar. Lo que se elige aquí manda sobre `LABSETUP_RETENCION_DIAS`.
 
+## Quién hizo cada equipo
+
+Al empezar cada fase, el PC pregunta **quién lo está configurando**. Ofrece primero al dueño del pendrive, así que casi
+siempre basta con Enter. La lista son las personas de **Usuarios** (menos las bloqueadas) y va en el pendrive: después de
+agregar a alguien hay que volver a prepararlo. Mientras tanto, *Otra persona* permite escribir el nombre. Si se elige a otra
+persona, el pendrive la sigue ofreciendo durante 12 horas y después vuelve a su dueño.
+
+- **Administración** → **Trabajo**: por persona, cuántos equipos hizo, en qué salas, cuántas fases terminaron con error y el
+  detalle de cada una. Se puede ver por período y por sala.
+- En cada sala, quiénes la configuraron; en cada equipo, quién hizo cada fase. Si usó el pendrive de otra persona, también
+  sale de quién era.
+- El Excel trae las columnas *Técnico* y *Pendrive de*, y una hoja *Por persona*.
+
+Es el nombre que la persona elige: ordena el trabajo, pero no es una firma. No se pide clave.
+
 ## Salas y rondas
 
 En **Administración** → **Salas**:

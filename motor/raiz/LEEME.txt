@@ -11,6 +11,8 @@ EN CADA PC DE LA SALA
   4. [2] Fase 2: Autologon, NetSupport, Office, programas de la sala y Deep Freeze. Termina
      reiniciando (Deep Freeze reinicia solo). NO retires el pendrive hasta que reinicie.
   5. Despues del reinicio: [3] Verificar.
+  En cada fase pregunta quien configura el equipo: Enter si eres quien sale, o el numero de tu
+  nombre. Asi queda en el dashboard quien hizo cada PC.
   El PC del profesor es el numero indicado en la sala (normalmente 00): Tutor y sin Deep Freeze.
 
 OTRAS HERRAMIENTAS

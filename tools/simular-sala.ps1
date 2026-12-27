@@ -90,6 +90,12 @@ Revisar "alumno: se renombro, se unio al dominio y reinicio" ((Get-Content "$Des
 $r = Reportes A 0100
 Revisar "profesor: sin Deep Freeze y verificado" (($r | Where-Object fase -eq 'F2').modulos.deepfreeze -eq 'omitido' -and $r[-1].fase -eq 'F3' -and $r[-1].resultado -eq 'ok')
 
+Write-Host "`n== Quien configuro cada equipo =="
+$r = Reportes A 0101; $dueno = ([IO.File]::ReadAllText("$m\config\tecnico.json") | ConvertFrom-Json).nombre
+$f3 = @($r | Where-Object fase -eq 'F3')[0].tecnico
+Revisar "la fase 1 y la 2 con Enter: el dueno del pendrive; la 3, otra persona" (-not ($r | Where-Object { $_.fase -ne 'F3' -and $_.tecnico -ne $dueno }) -and $f3 -and $f3 -ne $dueno -and -not ($r | Where-Object pendriveDe -ne $dueno))
+Revisar "el equipo siguiente ofrece a quien se eligio antes" ((Reportes A 0100)[0].tecnico -eq $f3)
+
 Write-Host "`n== Equipos con problemas =="
 $r = Reportes B 0102; Revisar "clave de dominio mala: error en F1" ($r.Count -eq 1 -and $r[0].resultado -eq 'errores' -and (Codigo 0102 'clave-mala') -eq 1)
 $r = Reportes B 0103; Revisar "clave de Office rechazada: error solo en Office" ($r[-1].modulos.office -eq 'error' -and $r[-1].modulos.netsupport -eq 'ok')

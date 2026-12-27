@@ -10,6 +10,7 @@
   "serie": "ABC1234XYZ",
   "sala": { "id": "101", "nombre": "Laboratorio 101", "prefijo": "SEDWSA01LC01", "cantidadEquipos": 30, "configuradaPor": "Ana Pérez" },
   "tecnico": "Ana Pérez",
+  "pendriveDe": "Ana Pérez",
   "fase": "F2",
   "tipoEquipo": "alumno",
   "resultado": "ok",

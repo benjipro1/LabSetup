@@ -379,7 +379,7 @@ function Comprobar-Pendrive {
     Write-Host "  LabSetup $script:Version - Comprobar pendrive" -ForegroundColor Cyan
     Write-Host "===============================================" -ForegroundColor Cyan
     Write-Host "  Carpeta : $($script:Cfg.Base)"
-    Write-Host "  Tecnico : $($script:Cfg.Tecnico)"
+    Write-Host "  De      : $($script:Cfg.Tecnico)$(if (@($script:Cfg.Operadores).Count -gt 1) { "  (se puede elegir entre $(@($script:Cfg.Operadores).Count) personas al configurar)" })"
     Write-Host "  (solo lee: no cambia nada en este equipo)" -ForegroundColor DarkGray
 
     Paso "General"

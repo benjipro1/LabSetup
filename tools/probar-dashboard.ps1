@@ -297,6 +297,9 @@ try {
     $r = Pedir GET '/admin/equipos' -cab $jefe
     Revisar "equipos: lista y alerta de nombre repetido" ($r.Codigo -eq 200 -and $r.Texto -match 'Dos PCs usan el nombre SEDWSA01LC0112' -and $r.Texto -match 'EJ118X7')
     Revisar "buscar por serie" ((Pedir GET '/admin/equipos?q=ej118' -cab $jefe).Texto -match 'Se muestran 1 de 1')
+    $r = Pedir GET '/admin/trabajo?periodo=todo' -cab $jefe
+    Revisar "trabajo: quien hizo cada equipo" ($r.Codigo -eq 200 -and $r.Texto -match '<strong>Ana P' -and $r.Texto -match '/equipo/SEDWSA01LC01')
+    Revisar "trabajo: solo administradores" ((Pedir GET '/admin/trabajo' -cab $ana).Codigo -eq 403)
     $abiertas = foreach ($x in '/admin/equipos', '/admin/archivos', '/admin/archivos/zip?ids=0123456789abcdef') { (Pedir GET $x -cab $ana).Codigo }
     Revisar "operador: no entra a Equipos ni a Archivos" (@($abiertas | Where-Object { $_ -ne 403 }).Count -eq 0)
     $r = Pedir POST '/admin/equipos/descartar' 'clave=nombre%7CSEDWSA01LC0112%7CEJ112X7%7CEJ731X9' $form -cab $jefeHx
@@ -585,7 +588,8 @@ try {
     $claves = (Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto
     Revisar "sus claves: las de esas salas y no las demas" ($claves -match 'clave-del-wifi' -and $claves -match 'id-de-prueba.access' -and $claves -match $token -and $claves -match [regex]::Escape($script:Base) -and $claves -notmatch 'OTRA_RED')
     $n = [array]::IndexOf($rutas, 'config/tecnico.json')
-    Revisar "va a nombre de quien lo preparo" ((Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto -match 'ana@ejemplo.local')
+    $t = (Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto
+    Revisar "va a nombre de quien lo preparo, y ofrece a las demas personas" ($t -match '"nombre": "ana@ejemplo.local"' -and @(($t | ConvertFrom-Json).operadores) -contains 'jefe@ejemplo.local')
     Revisar "otra persona no puede bajar lo que preparo" ((Pedir GET "/configurar/pendrive/$($p.id)/zip" -cab $jefe).Codigo -eq 404)
     $p = (Pedir POST '/configurar/pendrive/preparar' '{"salas":["102"]}' -cab $anaHx).Texto | ConvertFrom-Json
     $n = [array]::IndexOf(@($p.archivos | ForEach-Object { $_.ruta }), 'config/secretos.json')

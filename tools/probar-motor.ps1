@@ -170,6 +170,22 @@ $l = [IO.File]::ReadAllLines("$nss\plantilla-client32.ini"); $l[0] = '0x12345678
 $script:Errores = 0; $g = Generar-IniNetSupport $s1
 Revisar "client32.ini no calza: sigue solo con client32u.ini" ($g.Count -eq 1 -and $g['client32u.ini'] -and $script:Errores -eq 0)
 
+Write-Host "`n== Quien configura el equipo =="
+$leerAntes = ${function:Read-Host}
+$script:DirCurso = "$p\logs\_en_curso"; $nota = "$script:DirCurso\quien.txt"; Remove-Item $nota -Force -ErrorAction SilentlyContinue
+function Responder([string[]]$r) { $script:Respuestas = New-Object Collections.Generic.Queue[string]; $r | ForEach-Object { $script:Respuestas.Enqueue($_) }; Elegir-Operador | Out-Null; $script:Cfg.Tecnico }
+function Read-Host { param($t) if ($script:Respuestas.Count) { $script:Respuestas.Dequeue() } else { throw "pregunto de mas: $t" } }
+Revisar "la lista parte con el dueno del pendrive" (@($script:Cfg.Operadores).Count -eq 2 -and $script:Cfg.Operadores[0] -eq $script:Cfg.Dueno)
+Revisar "Enter: el dueno" ((Responder '') -eq $script:Cfg.Dueno)
+Revisar "por numero, y despues Enter repite a esa persona" ((Responder '2') -eq 'Beto Soto' -and (Responder '') -eq 'Beto Soto')
+(Get-Item $nota).LastWriteTime = (Get-Date).AddHours(-13)
+Revisar "al dia siguiente vuelve a ofrecer al dueno" ((Responder '') -eq $script:Cfg.Dueno)
+Revisar "por parte del nombre, y corrige lo que no calza" ((Responder '9', 'zzz', 'soto') -eq 'Beto Soto')
+Revisar "otra persona: exige un nombre y queda ofrecida" ((Responder '0', '1', '0', 'Carla Diaz') -eq 'Carla Diaz' -and (Responder '3') -eq 'Carla Diaz')
+$rq = Nuevo-Reporte -RunId x -Revision 1 -Equipo PC1 -Fase F1 -Resultado ok
+Revisar "el reporte lleva a quien configuro y de quien es el pendrive" ($rq.tecnico -eq 'Carla Diaz' -and $rq.pendriveDe -eq $script:Cfg.Dueno)
+$script:Cfg.Tecnico = $script:Cfg.Dueno; Remove-Item $nota -Force; Set-Item function:Read-Host $leerAntes
+
 Write-Host "`n== Archivos que el navegador no puede escribir (config\aparte.zip) =="
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 function Nuevo-Aparte($archivos) {

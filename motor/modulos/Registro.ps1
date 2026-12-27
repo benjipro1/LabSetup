@@ -50,6 +50,45 @@ function Get-CarpetaSala([string]$salaId, [string]$equipo) {
     if ($salaId) { "Sala$salaId" } else { 'SinSala' }
 }
 
+# ------------------------------------------------------------------ quien configura
+function Elegir-Operador {
+    # Deja en Cfg.Tecnico a quien esta configurando este equipo: es el nombre que va en el registro y en el dashboard.
+    # Enter = el dueno del pendrive, o el ultimo que se eligio si fue hace menos de 12 horas (la misma jornada).
+    $nombres = @($script:Cfg.Operadores)
+    $nota = Join-Path $script:DirCurso 'quien.txt'
+    $sugerido = $script:Cfg.Dueno
+    try {
+        if ((Test-Path $nota) -and [Math]::Abs(((Get-Date) - (Get-Item $nota).LastWriteTime).TotalHours) -lt 12) {
+            $u = [IO.File]::ReadAllText($nota).Trim()
+            if ($u) { $sugerido = $u; if ($nombres -notcontains $u) { $nombres += $u } }
+        }
+    } catch {}
+    Write-Host "`nQuien esta configurando este equipo?" -ForegroundColor Cyan
+    for ($i = 0; $i -lt $nombres.Count; $i++) { Write-Host ("  [{0}] {1}" -f ($i + 1), $nombres[$i]) }
+    Write-Host "  [0] Otra persona"
+    $quien = ''
+    while (-not $quien) {
+        $r = ([string](Read-Host $(if ($sugerido) { "Quien [Enter = $sugerido]" } else { 'Quien' }))).Trim()
+        if (-not $r) { if ($sugerido) { $quien = $sugerido } }
+        elseif ($r -eq '0') {
+            $o = (([string](Read-Host 'Nombre y apellido')) -replace '[\x00-\x1F]', ' ').Trim()
+            if ($o.Length -ge 3 -and $o.Length -le 60 -and $o -notmatch '^\d+$') { $quien = $o }
+            else { Write-Host '  [!] Escribe el nombre y el apellido' -ForegroundColor Yellow }
+        }
+        elseif ($r -match '^\d{1,3}$') {
+            if ([int]$r -le $nombres.Count) { $quien = $nombres[[int]$r - 1] } else { Write-Host '  [!] Elige un numero de la lista' -ForegroundColor Yellow }
+        }
+        else {
+            # Tambien vale escribir parte del nombre, si calza con uno solo
+            $c = @($nombres | Where-Object { $_.IndexOf($r, [StringComparison]::CurrentCultureIgnoreCase) -ge 0 })
+            if ($c.Count -eq 1) { $quien = $c[0] } else { Write-Host '  [!] Elige un numero de la lista' -ForegroundColor Yellow }
+        }
+    }
+    $script:Cfg.Tecnico = $quien
+    try { Escribir-Utf8 $nota $quien } catch {}
+    Write-Host "  Configura: $quien" -ForegroundColor Green
+    Guardar-Marca
+}
 # ------------------------------------------------------------------ marca EN_CURSO
 function Guardar-Marca {
     if (-not $script:Marca) { return }
@@ -61,6 +100,7 @@ function Guardar-Marca {
           "Hora   : $(Get-Date -Format 'dd-MM-yyyy HH:mm:ss')",
           "Inicio : $($script:Inicio.ToString('yyyy-MM-ddTHH:mm:sszzz'))",
           "Tipo   : $script:TipoEquipo",
+          "Quien  : $($script:Cfg.Tecnico)",
           "Nuevo  : $script:NombreNuevo",
           "RunId  : $script:RunId",
           "Log    : $script:LogActual") | Set-Content $script:Marca -Encoding UTF8 -ErrorAction Stop
@@ -103,11 +143,12 @@ function Revisar-Corte {
         }
         if (Test-Path $nuevo) {
             Write-Host "   Registro cortado guardado en: $nuevo" -ForegroundColor Yellow
-            Agregar-Resumen $m['Equipo'] (Get-CarpetaSala $salaId $m['Equipo']) $fase 'errores_CORTADO' '' '' $m['RunId'] $nuevo
+            $quien = if ($m['Quien']) { $m['Quien'] } else { $script:Cfg.Tecnico }
+            Agregar-Resumen $m['Equipo'] (Get-CarpetaSala $salaId $m['Equipo']) $fase 'errores_CORTADO' '' '' $m['RunId'] $nuevo $quien
             $sala = if ($salaId) { Get-Sala $salaId } else { $null }
             $rep = Nuevo-Reporte -RunId $m['RunId'] -Revision 1 -Inicio $m['Inicio'] `
                 -Equipo $(if ($m['Nuevo']) { $m['Nuevo'] } else { $m['Equipo'] }) -EquipoAnterior $m['Equipo'] `
-                -Sala $sala -Fase $fase -TipoEquipo $m['Tipo'] -Resultado 'cortado' -Errores 1 -Avisos 0 `
+                -Sala $sala -Fase $fase -TipoEquipo $m['Tipo'] -Tecnico $quien -Resultado 'cortado' -Errores 1 -Avisos 0 `
                 -Modulos ([ordered]@{}) -Programas ([ordered]@{}) `
                 -Pasos @([ordered]@{ paso = $m['Paso']; estado = 'error'; mensajes = @("El proceso se corto en este paso ($($m['Hora'])): lo cerraron desde afuera") })
             Escribir-Reporte $rep $nuevo | Out-Null
@@ -156,12 +197,12 @@ function Anotar-Log([string[]]$lineas, [bool]$aErrores) {
     Guardar-Reporte
 }
 
-function Agregar-Resumen($equipo, $carpetaSala, $fase, $resultado, $errores, $avisos, $runId, $log) {
+function Agregar-Resumen($equipo, $carpetaSala, $fase, $resultado, $errores, $avisos, $runId, $log, $quien = $script:Cfg.Tecnico) {
     try {
         $csv = Join-Path $script:DirLogs 'resumen.csv'
         if (-not (Test-Path $csv)) { 'Fecha;Equipo;Sala;Fase;Resultado;Errores;Avisos;Tecnico;RunId;Registro' | Set-Content $csv -Encoding UTF8 }
         $rel = if ($log) { $log.Replace("$($script:DirLogs)\", '') } else { '' }
-        "$(Get-Date -Format 'dd-MM-yyyy HH:mm');$equipo;$($carpetaSala -replace '^Sala', '');$fase;$resultado;$errores;$avisos;$($script:Cfg.Tecnico);$runId;$rel" |
+        "$(Get-Date -Format 'dd-MM-yyyy HH:mm');$equipo;$($carpetaSala -replace '^Sala', '');$fase;$resultado;$errores;$avisos;$quien;$runId;$rel" |
             Add-Content $csv -Encoding UTF8
     } catch {}
 }
@@ -171,7 +212,7 @@ function Get-EquipoReporte { if ($script:NombreNuevo) { $script:NombreNuevo } el
 
 function Nuevo-Reporte {
     param($RunId, [int]$Revision, $Inicio, $Equipo, $EquipoAnterior, $Sala, $Fase, $TipoEquipo, $Resultado,
-          [int]$Errores, [int]$Avisos, $Modulos, $Programas, $Pasos)
+          [int]$Errores, [int]$Avisos, $Modulos, $Programas, $Pasos, $Tecnico = $script:Cfg.Tecnico)
     # En este PS 5.1, @($lista) con una List[object] falla con "Los tipos de argumentos no coinciden":
     # se usa [object[]]. Y el [ordered] de la sala se arma aparte (dentro del literal tambien fallaba).
     $listaPasos = [object[]]$Pasos
@@ -192,7 +233,8 @@ function Nuevo-Reporte {
         equipoAnterior  = [string]$EquipoAnterior
         serie           = $script:Serie
         sala            = $infoSala
-        tecnico         = $script:Cfg.Tecnico
+        tecnico         = [string]$Tecnico
+        pendriveDe      = $script:Cfg.Dueno
         fase            = [string]$Fase
         tipoEquipo      = [string]$TipoEquipo
         resultado       = $Resultado

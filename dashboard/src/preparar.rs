@@ -23,7 +23,7 @@ use crate::config_salas::{self, Todo};
 use crate::pendrive::{self, Para, Preparado};
 use crate::vista::tamano;
 use crate::web::{comun, es_https, Comun, Falla, Pagina};
-use crate::{con_db, historial, respaldo, Estado};
+use crate::{con_db, historial, respaldo, usuarios, Estado};
 
 struct SalaElegible {
     id: String,
@@ -101,7 +101,10 @@ pub async fn preparar(State(st): State<Arc<Estado>>, Extension(id): Extension<Id
     let st2 = st.clone();
     let quien = id.quien.clone();
     let (piezas, salas, zip) = con_db(&st, move |db| -> Result<_, String> {
-        let para = Para { nombre: id.como(), correo: &id.quien, url: &url, token: st2.cfg.token.as_deref().unwrap_or("") };
+        // Los que pueden entrar, por su nombre: asi cada PC sabe a quien ofrecer
+        let mut operadores: Vec<String> = usuarios::lista(db, &st2.cfg.admins).map_err(|e| e.to_string())?.into_iter().filter(|u| !u.bloqueado).map(|u| if u.nombre.is_empty() { u.correo } else { u.nombre }).collect();
+        operadores.sort_by_key(|n| n.to_lowercase());
+        let para = Para { nombre: id.como(), correo: &id.quien, url: &url, token: st2.cfg.token.as_deref().unwrap_or(""), operadores: &operadores };
         let r = pendrive::armar(db, &c, &e.salas, &para)?;
         historial::anotar(&db.con, &id.quien, historial::PENDRIVES, &format!("Preparó un pendrive con {}", r.1.join(", "))).map_err(|e| e.to_string())?;
         let dia = chrono::Local::now().format("%d-%m-%Y").to_string();
