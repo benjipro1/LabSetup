@@ -63,6 +63,8 @@ pub struct Para<'a> {
     pub correo: &'a str,
     pub url: &'a str,
     pub token: &'a str,
+    /// A quienes se ofrece en el PC al preguntar quien lo configura.
+    pub operadores: &'a [String],
 }
 
 fn del_motor(d: &Dir, v: &mut Vec<Pieza>) {
@@ -175,7 +177,7 @@ pub fn armar(db: &Db, c: &Cifrador, ids: &[String], para: &Para) -> Result<(Vec<
     let salas = elegir(&t, ids)?;
     let mut v = Vec::new();
     del_motor(&MOTOR, &mut v);
-    let mut tecnico = json!({ "version": 1, "nombre": para.nombre });
+    let mut tecnico = json!({ "version": 1, "nombre": para.nombre, "operadores": para.operadores });
     if !para.correo.is_empty() {
         tecnico["cuenta"] = para.correo.into();
     }
@@ -245,7 +247,7 @@ mod pruebas {
     use crate::programas::{self, Programa};
     use std::io::Read;
 
-    const PARA: Para = Para { nombre: "Ana Pérez", correo: "ana@ejemplo.local", url: "https://labsetup.ejemplo.cl", token: "token-de-prueba" };
+    const PARA: Para = Para { nombre: "Ana Pérez", correo: "ana@ejemplo.local", url: "https://labsetup.ejemplo.cl", token: "token-de-prueba", operadores: &[] };
 
     fn cargar(db: &Db, c: &Cifrador) {
         for p in &kit::PIEZAS {

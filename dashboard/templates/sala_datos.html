@@ -8,8 +8,8 @@
   <div class="que mas"><p>Causa probable: {{ pc.causa }}</p><ol>{% for x in pc.que_hacer %}<li>{{ x }}</li>{% endfor %}</ol></div>
   {% endif %}
   {% if pc.mensajes.len() > 1 %}<details class="mas"><summary>Lo que informó el equipo</summary><ul class="msj">{% for m in pc.mensajes %}<li>{{ m }}</li>{% endfor %}</ul></details>{% endif %}
-  <dl class="mas"><dt>Nombre</dt><dd class="mono">{{ pc.equipo }}</dd><dt>Reporte</dt><dd>{{ pc.cuando }} ({{ pc.hace }})</dd>{% if !pc.tecnico.is_empty() %}<dt>Técnico</dt><dd>{{ pc.tecnico }}</dd>{% endif %}{% if pc.avisos > 0 %}<dt>Avisos</dt><dd>{{ pc.avisos }}</dd>{% endif %}</dl>
-  <div class="mas"><h3>Fases</h3><ol class="fas">{% for f in pc.fases %}<li><span>{{ f.nombre }}</span><b class="t-{{ f.clase }}">{{ f.texto }}</b></li>{% endfor %}</ol></div>
+  <dl class="mas"><dt>Nombre</dt><dd class="mono">{{ pc.equipo }}</dd><dt>Reporte</dt><dd>{{ pc.cuando }} ({{ pc.hace }})</dd>{% if !pc.tecnico.is_empty() %}<dt>Lo configuró</dt><dd>{{ pc.tecnico }}</dd>{% endif %}{% if pc.avisos > 0 %}<dt>Avisos</dt><dd>{{ pc.avisos }}</dd>{% endif %}</dl>
+  <div class="mas"><h3>Fases</h3><ol class="fas">{% for f in pc.fases %}<li><span>{{ f.nombre }}{% if !f.quien.is_empty() %}<small>{{ f.quien }}</small>{% endif %}</span><b class="t-{{ f.clase }}">{{ f.texto }}</b></li>{% endfor %}</ol></div>
   <button type="button" class="btn solo" data-hoja aria-expanded="false" data-texto="{% if pc.que_hacer.is_empty() %}Ver detalle{% else %}Qué hacer{% endif %}">{% if pc.que_hacer.is_empty() %}Ver detalle{% else %}Qué hacer{% endif %}</button>
   <a class="btn pri mas" href="/equipo/{{ pc.equipo }}">Ver ejecuciones y registro</a>
 {% else %}
@@ -22,7 +22,7 @@
 <div id="sala" class="pila" data-sala="{{ d.s.url_id }}" data-total="{{ d.s.mapa }}" data-guardada="{{ d.guardada }}" data-distribucion="{{ d.distribucion }}" hx-get="/fragmento/sala/{{ d.s.url_id }}" hx-trigger="every 30s" hx-swap="outerHTML">
 <div class="cab">
   <div><div class="tit"><h1>{{ d.s.nombre }}</h1><span class="tag g-{{ d.s.situacion_clase }}">{{ d.s.situacion }}</span></div>
-  <p class="gris">{% if !d.s.prefijo.is_empty() %}<span class="mono">{{ d.s.prefijo }}…</span> · {% endif %}{{ d.s.total }} equipos{% if !d.s.tecnicos.is_empty() %} · {{ d.s.tecnicos }}{% endif %}{% if d.s.hace.is_empty() %} · todavía sin reportes{% else %} · último reporte {{ d.s.hace }}{% endif %}</p></div>
+  <p class="gris">{% if !d.s.prefijo.is_empty() %}<span class="mono">{{ d.s.prefijo }}…</span> · {% endif %}{{ d.s.total }} equipos{% if d.s.hace.is_empty() %} · todavía sin reportes{% else %} · último reporte {{ d.s.hace }}{% endif %}</p></div>
   <div class="acc">
     {% if d.salas.len() > 1 %}<select class="sel" id="cambiar-sala" aria-label="Cambiar de sala">{% for x in d.salas %}<option value="{{ x.0 }}"{% if x.0 == d.s.url_id %} selected{% endif %}>{{ x.1 }}</option>{% endfor %}</select>{% endif %}
     {% if d.configurada %}<a class="btn" href="/configurar/sala/{{ d.s.url_id }}">Configuración</a>{% endif %}
@@ -33,6 +33,7 @@
   <div><span><strong class="g">{{ d.s.pct }}%</strong> <span class="gris">{{ d.s.n_verif }} de {{ d.s.total }} verificados</span></span>
   <ul><li><i class="p-ok"></i><b>{{ d.s.n_verif }}</b>verificados</li><li><i class="p-f2"></i><b>{{ d.s.n_f2 }}</b>fase 2</li><li><i class="p-f1"></i><b>{{ d.s.n_f1 }}</b>fase 1</li><li><i class="p-error"></i><b>{{ d.s.n_error }}</b>con error</li><li><i class="p-sin"></i><b>{{ d.s.n_sin_datos }}</b>sin datos</li></ul></div>
   <div class="barra" role="img" aria-label="{{ d.s.n_verif }} de {{ d.s.total }} verificados">{% for b in d.s.barras %}<span class="p-{{ b.clase }}" style="width: {{ b.pct }}%" title="{{ b.titulo }}"></span>{% endfor %}</div>
+  {% if !d.s.personas.is_empty() %}<p class="gris quienes">La configuraron: {% for p in d.s.personas %}<b>{{ p.0 }}</b> ({{ p.1 }} {% if p.1 == 1 %}equipo{% else %}equipos{% endif %}){% if !loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
 </section>
 <div class="cab herr" id="herramientas">
   <div class="acc">

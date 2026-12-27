@@ -13,7 +13,7 @@
 #>
 param([switch]$Comprobar, [switch]$ProbarConexion, [string]$Url)
 
-$script:Version = '2.0.0'
+$script:Version = '2.1.0'
 $BASE = Split-Path $PSScriptRoot -Parent
 
 foreach ($m in 'Comun', 'Config', 'Registro', 'Red', 'Instalador', 'NetSupport', 'Office', 'DeepFreeze', 'Fases') {
@@ -104,7 +104,7 @@ Write-Host "===============================================" -ForegroundColor Cy
 Write-Host "  Equipo : $env:COMPUTERNAME$(if ($det) { "  (sala $($det.Sala.Id), equipo $($det.Numero))" })"
 Write-Host "  Dominio: $(if ($cs.PartOfDomain) { $cs.Domain } else { 'no (grupo de trabajo)' })"
 Write-Host "  Sesion : $($cs.UserName)"
-Write-Host "  Tecnico: $($script:Cfg.Tecnico)   Salas en el pendrive: $(@($script:Cfg.Salas).Count)"
+Write-Host "  Pendrive de: $($script:Cfg.Tecnico)   Salas en el pendrive: $(@($script:Cfg.Salas).Count)"
 if ($script:Cfg.Problemas.Count) { Write-Host "  [!] El pendrive tiene $($script:Cfg.Problemas.Count) problema(s): usa la opcion 4 para verlos." -ForegroundColor Yellow }
 Write-Host ""
 Write-Host "  [1] Fase 1 - Red, nombre y dominio (reinicia)"
@@ -115,6 +115,7 @@ Write-Host "  [0] Salir"
 $op = (Read-Host "`nOpcion [Enter = $sug]").Trim()
 if (-not $op) { $op = $sug }
 
+if ($op -in '1', '2', '3') { Elegir-Operador }
 switch ($op) {
     '1' { Fase1 }
     '2' { Fase2 }

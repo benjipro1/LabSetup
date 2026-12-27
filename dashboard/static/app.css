@@ -201,6 +201,8 @@ p.aire { display: block; }
 .fas { display: grid; gap: 6px; }
 .fas li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--bg); }
 .fas b { font-weight: 600; }
+.fas small { display: block; color: var(--muted); font-size: 13px; }
+.quienes b { color: var(--text); font-weight: 600; }
 .solo { display: none; }
 .paso { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .paso div { display: flex; align-items: center; gap: 4px; }

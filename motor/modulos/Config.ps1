@@ -42,7 +42,9 @@ function Leer-Configuracion([string]$base) {
         DirSalas    = Join-Path $base 'salas'
         DirProgramas = Join-Path $base 'programas'
         DirLogs     = Join-Path $base 'logs'
-        Tecnico     = '(sin perfil)'
+        Tecnico     = '(sin perfil)'   # quien configura: el dueno, hasta que se pregunta (Elegir-Operador)
+        Dueno       = ''               # quien preparo el pendrive
+        Operadores  = @()              # a quienes se ofrece al preguntar quien configura
         Contacto    = ''
         Secretos    = $null
         Salas       = @()
@@ -57,6 +59,8 @@ function Leer-Configuracion([string]$base) {
     if (Test-Path $rutaTec) {
         $t = Leer-Json $rutaTec
         $cfg.Tecnico = Valor $t.nombre '(sin perfil)'
+        $cfg.Dueno = [string](Valor $t.nombre '')
+        $cfg.Operadores = @(@($cfg.Dueno) + @($t.operadores | ForEach-Object { ([string]$_).Trim() }) | Where-Object { $_ } | Sort-Object -Unique)
         $cfg.Contacto = Valor $t.contacto ''
     } else { $cfg.Problemas.Add("Falta config\tecnico.json: los reportes saldran sin tecnico.") }
 

@@ -28,6 +28,7 @@ mod ingesta;
 mod kit;
 mod nomenclatura;
 mod pendrive;
+mod personas;
 mod preparar;
 mod programas;
 mod reporte;
@@ -107,6 +108,7 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin/usuarios/nombre", post(admin::cambiar_nombre))
         .route("/admin/usuarios/agregar", post(admin::agregar_usuario))
         .route("/admin/usuarios/bloqueo", post(admin::cambiar_bloqueo))
+        .route("/admin/trabajo", get(personas::pagina))
         .route("/admin/equipos", get(admin_equipos::pagina))
         .route("/admin/equipos/ocultar", post(admin_equipos::ocultar))
         .route("/admin/equipos/descartar", post(admin_equipos::descartar))

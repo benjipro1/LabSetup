@@ -2,6 +2,7 @@
   "version": 1,
   "nombre": "Ana Pérez",
   "contacto": "ana.perez@ejemplo.cl",
+  "operadores": ["Ana Pérez", "Beto Soto"],
   "predeterminados": {
     "nomenclatura": { "sede": "SE", "ambito": "D", "tipo": "WS", "uso": "LC", "digitosEquipo": 2, "numeroProfesor": "00" },
     "red": { "tipo": "wifi", "ssid": "LAB_WIFI" },

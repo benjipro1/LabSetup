@@ -3,6 +3,17 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El motor y el dashboard comparten número de versión.
 
+## [2.1.0] - 2026-12-27
+
+Hay que volver a preparar los pendrives para que pregunten quién configura.
+
+### Agregado
+- **Motor, quién configura:** al empezar cada fase pregunta quién está configurando el equipo, con la lista de personas del
+  dashboard. No supone a nadie: hay que marcar un nombre. También se puede escribir otro.
+- **Dashboard, *Administración* → *Trabajo*:** cuántos equipos hizo cada persona, en qué salas y con qué resultado, por período
+  y por sala. Cada sala dice quiénes la configuraron, y cada equipo, quién hizo cada fase y de quién era el pendrive.
+- **Excel:** columna *Pendrive de* y hoja *Por persona*.
+
 ## [2.0.0] - 2026-12-27
 
 Todo se hace desde el dashboard: crear las salas, subir los programas y preparar los pendrives, sin instalar nada y sin

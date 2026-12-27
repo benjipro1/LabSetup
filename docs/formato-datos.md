@@ -55,8 +55,9 @@ Es de quien preparó el pendrive.
 
 | Campo | Tipo | Descripción |
 |---|---|---|
-| `nombre` | texto | Nombre del técnico. Sale en los reportes y en el dashboard. |
+| `nombre` | texto | Nombre del dueño del pendrive. Sale en los reportes y en el dashboard. |
 | `contacto` | texto | Correo o teléfono (opcional). |
+| `operadores` | lista de textos | Nombres que se ofrecen al preguntar quién configura el equipo (opcional). El dashboard pone a todos los que pueden entrar. |
 | `predeterminados` | objeto | Valores con que se rellena una sala nueva: `nomenclatura`, `red`, `dominio` y `autologon`, con el mismo formato que en `sala.json`. Todo es opcional. |
 | `cuenta` | texto | Correo de esa persona en el dashboard (opcional). |
 
@@ -234,7 +235,7 @@ Freeze), se envía sin `log`. La última revisión sí lo lleva.
 Prueba de conexión (la usan `COMPROBAR.bat` y `PROBAR-CONEXION.bat`, con las mismas cabeceras):
 
 ```
-GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "2.0.0"}
+GET {dashboard.url}/api/v1/ping   ->  200 {"ok": true, "servicio": "labsetup-dashboard", "version": "2.1.0"}
                                       401 token incorrecto; 403 API desactivada o Cloudflare Access lo rechazó
 ```
 
@@ -258,6 +259,7 @@ Después de un envío aceptado, el motor reintenta hasta 20 reportes pendientes 
   "serie": "ABC1234XYZ",
   "sala": { "id": "101", "nombre": "Laboratorio 101", "prefijo": "SEDWSA01LC01", "cantidadEquipos": 30, "configuradaPor": "Ana Pérez" },
   "tecnico": "Ana Pérez",
+  "pendriveDe": "Ana Pérez",
   "fase": "F2",
   "tipoEquipo": "alumno",
   "resultado": "ok",
@@ -273,6 +275,8 @@ Después de un envío aceptado, el motor reintenta hasta 20 reportes pendientes 
 ```
 
 **Valores de los campos**
+- `tecnico`: quien configuró el equipo; lo elige en el PC al empezar cada fase. `pendriveDe`: quien preparó el pendrive (desde
+  la 2.1). En una ejecución cortada, `tecnico` es quien la había empezado.
 - `fase`: `F1`, `F2` o `F3`.
 - `tipoEquipo`: `alumno` o `profesor`.
 - `resultado`: `ok`, `errores` o `cortado`. `cortado` es una ejecución anterior que algo cerró desde afuera;

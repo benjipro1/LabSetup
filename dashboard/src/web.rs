@@ -16,6 +16,7 @@ use crate::distribucion::Distribucion;
 use crate::exportar;
 use crate::historial;
 use crate::ingesta::{self, Ingreso, IngresoLog};
+use crate::personas;
 use crate::reporte;
 use crate::salas::{self, Conocida};
 use crate::vista::{self, EnLista, Evento, Item, PasoVista, Puesto, Resumen, SalaVista};
@@ -294,6 +295,7 @@ pub struct EjecVista {
     pub clase: &'static str,
     pub tipo: String,
     pub tecnico: String,
+    pub pendrive_de: String,
     pub inicio: String,
     pub duracion: String,
     pub hace: String,
@@ -366,6 +368,7 @@ pub async fn equipo(State(st): State<Arc<Estado>>, id: Option<Extension<Identida
                 clase: vista::clase(&f.resultado),
                 tipo: f.tipo_equipo.clone(),
                 tecnico: f.tecnico.clone(),
+                pendrive_de: personas::pendrive_de(&f.contenido),
                 inicio: vista::fecha(if f.inicio.is_empty() { &f.momento } else { &f.inicio }),
                 duracion: vista::duracion(&f.inicio, &f.fin),
                 hace: vista::hace(&f.momento),
@@ -667,7 +670,7 @@ pub async fn exportar(State(st): State<Arc<Estado>>, Path(archivo): Path<String>
         "labsetup.xlsx" => (
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             format!("{base}.xlsx"),
-            exportar::xlsx(&[("Equipos", &exportar::tabla_equipos(&pcs)), ("Ejecuciones", &exportar::tabla_ejecuciones(&ejec))])
+            exportar::xlsx(&[("Equipos", &exportar::tabla_equipos(&pcs)), ("Ejecuciones", &exportar::tabla_ejecuciones(&ejec)), ("Por persona", &exportar::tabla_personas(&personas::personas(&ejec)))])
                 .map_err(|e| Falla(StatusCode::INTERNAL_SERVER_ERROR, format!("No se pudo armar el Excel: {e}")))?,
         ),
         _ => return Err(no_existe("ese archivo para exportar")),
