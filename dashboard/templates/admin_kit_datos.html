@@ -107,6 +107,18 @@
       <button type="submit" class="btn pri">Guardar</button></form></details>
 </section>
 
+<section id="kit-deepfreeze" class="caja kit" hx-target="#kit-deepfreeze" hx-select="#kit-deepfreeze" hx-swap="outerHTML">
+  <div class="fila"><div><h3>Deep Freeze Cloud</h3><p class="gris">Cada sala usa su propio instalador, hecho en la consola con el grupo de esa sala. Con estos datos, quien crea una sala sabe qué pedir y a quién.</p></div><span class="tag">Opcional</span></div>
+  {% call av(d.aviso("deepfreeze"), d.mal) %}{% endcall %}
+  <details class="agregar"{% if d.abierto("deepfreeze") %} open{% endif %}><summary>{% if d.consola.politica.is_empty() && d.consola.grupos.is_empty() %}Agregar los datos{% else %}Ver o cambiar los datos{% endif %}</summary>
+    <form class="df" hx-post="/admin/kit/deepfreeze">
+      <label for="df-politica">Política (Enforced Policy)<input id="df-politica" name="politica" value="{{ d.consola.politica }}" maxlength="80" autocomplete="off" spellcheck="false" placeholder="PoliticaEjemplo"></label>
+      <label for="df-contacto">A quién se le pide el instalador<input id="df-contacto" name="contacto" value="{{ d.consola.contacto }}" maxlength="80" autocomplete="off" placeholder="Ana Pérez, anexo 1234"></label>
+      <label for="df-patron">Nombre del grupo de cada sala<input id="df-patron" name="patron" value="{{ d.consola.patron() }}" maxlength="80" autocomplete="off" spellcheck="false"><span class="gris chico">{sala} se cambia por el número: LAB 211.</span></label>
+      <label for="df-grupos" class="ancho-t">De qué grupo dependen (Parent Group), uno por línea<textarea id="df-grupos" name="grupos" rows="5" autocomplete="off" spellcheck="false" placeholder="INFORMATICA&#10;ELECTRICIDAD">{{ d.consola.grupos.join("\n") }}</textarea></label>
+      <button type="submit" class="btn pri">Guardar</button></form></details>
+</section>
+
 <section id="kit-nomenclatura" class="caja kit" hx-target="#kit-nomenclatura" hx-select="#kit-nomenclatura" hx-swap="outerHTML">
   <div><h3>Códigos para los nombres de los equipos</h3><p class="gris">Aparecen con su significado al crear una sala.</p></div>
   {% call av(d.aviso("nomenclatura"), d.mal) %}{% endcall %}

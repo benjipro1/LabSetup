@@ -70,7 +70,23 @@
       {% if conjuntos.len() > 1 %}<div class="campos"><div class="campo"><label for="c-conjunto">Claves</label><select class="sel" id="c-conjunto" name="conjunto" autocomplete="off">{% for c in conjuntos %}<option{% if *c == e.conjunto %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div></div>{% else %}<input type="hidden" name="conjunto" value="{{ e.conjunto }}">{% endif %}
       <details{% if !e.sin_clave.is_empty() %} open{% endif %}><summary>Más opciones</summary><div class="campos"><div class="campo ancho-t"><label for="c-sin_clave">Productos de la imagen que no tienen clave</label><input id="c-sin_clave" name="sin_clave" value="{{ e.sin_clave }}" maxlength="300" autocomplete="off" spellcheck="false" placeholder="VisioPro2024Volume"><span class="gris chico">Si quedan sin activar es un aviso, no un error.</span></div></div></details></div></li>
   <li><label class="si"><input type="checkbox" name="deepfreeze" autocomplete="off"{% if e.deepfreeze %} checked{% endif %}><b>Deep Freeze</b></label>
-    <div data-si="deepfreeze"><p class="gris">Va al final: congela el PC y lo reinicia. Usa el instalador de esta sala, que se baja de la consola de Faronics.</p>
+    <div data-si="deepfreeze"><p class="gris">Va al final: congela el PC y lo reinicia. Cada sala usa su propio instalador.</p>
+      {% if !consola.grupos.is_empty() %}<div class="campos"><div class="campo"><label for="c-grupo_padre">¿A qué área pertenece la sala?</label><select class="sel" id="c-grupo_padre" name="grupo_padre" autocomplete="off"><option value="">No lo sé</option>{% for g in consola.grupos %}<option{% if *g == e.grupo_padre %} selected{% endif %}>{{ g }}</option>{% endfor %}</select><span class="gris chico">Es el grupo del que depende en Deep Freeze.</span></div></div>{% else %}<input type="hidden" name="grupo_padre" value="{{ e.grupo_padre }}">{% endif %}
+      <details class="pedir"{% if e.instalador.is_empty() %} open{% endif %}><summary>{% if e.instalador.is_empty() %}Cómo conseguir el instalador{% else %}Cómo conseguir otro instalador{% endif %}</summary>
+        <p><b>Pídeselo a un administrador de Deep Freeze Cloud.</b> {% if consola.contacto.is_empty() %}Es quien tiene acceso a esa consola.{% else %}Puedes pedírselo a {{ consola.contacto }}.{% endif %} Envíale este mensaje:</p>
+        <pre id="solicitud" tabindex="0" aria-label="Mensaje para pedir el instalador"></pre>
+        <div class="acc"><button type="button" class="btn" id="copiar-solicitud">Copiar mensaje</button><span class="gris" id="copiado" role="status"></span></div>
+        <p class="gris">Cuando te lo envíen, súbelo aquí. Mientras tanto puedes guardar la sala: queda pendiente.</p>
+        <details><summary>Soy administrador de Deep Freeze Cloud: cómo se crea</summary>
+          <ol class="lista">
+            <li>En <b>Groups</b>, busca <b data-grupo></b>. Si no existe, <b>Add Group</b>: escribe ese nombre, en <b>Parent Group</b> elige <b data-padre></b> (viene en «My Groups») y en <b>Enforced Policy</b>, {% if consola.politica.is_empty() %}la política de los laboratorios{% else %}<b>{{ consola.politica }}</b>{% endif %}.</li>
+            <li>Entra a <b>Download Agent</b>, arriba a la derecha, y elige <b>Windows</b>.</li>
+            <li>En <b>Group</b> elige <b data-grupo></b>. La política se pone sola.</li>
+            <li>Deja marcada <b>Download the installer to install on any computer</b> y pulsa <b>Download now</b>.</li>
+            <li>Sube aquí ese archivo. Se descarga con el mismo nombre para todas las salas: no lo mezcles con el de otra.</li>
+          </ol></details>
+        <details><summary>El grupo se llama distinto</summary><div class="campos"><div class="campo"><label for="c-grupo">Nombre del grupo en Deep Freeze</label><input id="c-grupo" name="grupo" value="{{ e.grupo }}" maxlength="80" autocomplete="off" spellcheck="false"><span class="gris chico">En blanco: {{ consola.patron().replace("{sala}", "y el número de sala") }}.</span></div></div></details>
+      </details>
       {% if con_llave %}{% call archivo("deepfreeze", "", e.instalador) %}{% endcall %}{% else %}<p class="t-error">Todavía no se pueden subir archivos: pídele a un administrador que active el kit base.</p>{% endif %}
       <label class="si"><input type="checkbox" name="deepfreeze_profesor" autocomplete="off"{% if e.deepfreeze_profesor %} checked{% endif %}>También en el PC del profesor</label></div></li>
   </ul>
