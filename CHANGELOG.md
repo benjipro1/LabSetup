@@ -5,6 +5,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ## [Sin publicar]
 
+### Agregado
+- **Dashboard, kit base:** en *Administración* → *Kit base* se cargan una vez los archivos de NetSupport y Autologon, la
+  licencia, las claves de Office, las redes Wi-Fi, los usuarios que inician sesión solos, la credencial de Cloudflare para
+  los PCs y los códigos de los nombres. La página dice qué falta. Todavía no se usan para preparar pendrives.
+- **Dashboard, cifrado:** las claves y los instaladores se guardan cifrados con la variable nueva `LABSETUP_LLAVE`. Sin ella,
+  el kit base queda desactivado y lo demás funciona igual. Si se pierde, hay que cargarlos de nuevo. Las claves guardadas
+  no se vuelven a mostrar.
+- **Dashboard, archivos grandes:** se suben por partes, así que pueden pesar más de 100 MB detrás de Cloudflare. Si se corta,
+  sigue donde quedó, y al terminar se comprueba que llegó igual. Avisa antes si no cabe en el servidor.
+
+### Cambiado
+- **Respaldo:** incluye las claves cifradas (nunca la llave) y, si se pide, los instaladores.
+
+## [Sin publicar]
+
 Primer paso para hacer todo desde el dashboard, sin depender de un PC Windows. **Esta versión todavía no prepara
 pendrives:** los que ya están listos siguen funcionando, y el `LabSetup.exe` de la 1.5.0 sigue en Releases.
 

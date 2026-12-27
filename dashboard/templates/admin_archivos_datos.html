@@ -13,7 +13,8 @@
   {% endif %}
 </section>
 <section class="caja plazo">
-  <div><h3>Respaldo</h3><p class="gris">Reportes, registros, salas y usuarios en un solo archivo. {{ d.respaldo }}</p></div>
+  <div><h3>Respaldo</h3><p class="gris">Reportes, registros, salas, usuarios y claves (cifradas) en un solo archivo. {{ d.respaldo }}</p>
+    {% if !d.instaladores.is_empty() %}<p class="gris">Los instaladores del pendrive ({{ d.instaladores }}) van aparte: <a class="enlace" href="/admin/respaldo?instaladores=1" download>descargar con los instaladores</a>.</p>{% endif %}</div>
   <a class="btn" href="/admin/respaldo" download>Descargar respaldo</a>
 </section>
 <form id="filtros-archivos" class="filtros" action="/admin/archivos" method="get" hx-get="/admin/archivos" hx-target="#lista-archivos" hx-select="#lista-archivos" hx-trigger="submit, input changed delay:300ms from:#q-archivos, change" hx-push-url="true" hx-sync="this:replace">

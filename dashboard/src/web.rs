@@ -39,7 +39,7 @@ pub struct Comun {
 
 fn recursos() -> &'static str {
     static HUELLA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js")).as_bytes())[..10].to_string())
+    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js"), include_str!("../static/subidas.js"), include_str!("../static/kit.js")).as_bytes())[..10].to_string())
 }
 
 pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
@@ -728,6 +728,8 @@ pub async fn estatico(Path(archivo): Path<String>) -> Response {
         "app.css" => ("text/css; charset=utf-8", include_bytes!("../static/app.css")),
         "app.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/app.js")),
         "archivos.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/archivos.js")),
+        "subidas.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/subidas.js")),
+        "kit.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/kit.js")),
         "sala.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/sala.js")),
         "inter.woff2" => ("font/woff2", include_bytes!("../static/inter.woff2")),
         "inter-LICENSE.txt" => ("text/plain; charset=utf-8", include_bytes!("../static/inter-LICENSE.txt")),
