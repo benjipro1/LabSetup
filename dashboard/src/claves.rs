@@ -163,6 +163,18 @@ pub fn lista(db: &Db) -> rusqlite::Result<Vec<Guardada>> {
     v
 }
 
+/// Todas, con su valor descifrado. Solo para armar un pendrive.
+pub fn leer_todas(db: &Db, c: &Cifrador) -> Result<Vec<(Guardada, String)>, String> {
+    let mut v = Vec::new();
+    for g in lista(db).map_err(|e| e.to_string())? {
+        let x: Vec<u8> = db.con.query_row("SELECT valor FROM claves WHERE id = ?1", params![g.id], |f| f.get(0)).map_err(|e| e.to_string())?;
+        let que = describir(g.tipo, &g.grupo, &g.nombre);
+        let claro = c.descifrar(&x, &lugar(g.tipo, &g.grupo, &g.nombre)).ok().and_then(|x| String::from_utf8(x).ok()).ok_or_else(|| format!("No se pudo leer {que}: guárdala de nuevo en el kit base."))?;
+        v.push((g, claro));
+    }
+    Ok(v)
+}
+
 /// Guarda o reemplaza. Devuelve el mensaje para la pagina.
 pub fn guardar(db: &Db, c: &Cifrador, quien: &str, n: Nueva) -> rusqlite::Result<String> {
     // Windows no distingue mayusculas en los usuarios, y dos conjuntos o productos que solo cambian en eso son un error

@@ -45,7 +45,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 
 /* cabecera */
 .top { background: var(--surface); border-bottom: 1px solid var(--border); }
-.top > div { max-width: 1280px; margin: 0 auto; padding: 8px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.top > div { max-width: 1280px; margin: 0 auto; padding: 8px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
 .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; min-height: 44px; }
 .logo { display: flex; align-items: center; gap: 10px; }
 .credito { display: inline-flex; align-items: center; min-height: 32px; padding-left: 10px; border-left: 1px solid var(--border); font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -53,6 +53,7 @@ code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; f
 .top nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; }
 .top nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 6px; color: var(--muted); }
 .top nav a[aria-current] { background: var(--nav); color: var(--text); font-weight: 600; }
+.quien { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ico { width: 44px; height: 44px; padding: 0; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; margin-left: auto; }
 .ico.menu { display: none; margin-left: 0; }
 .sol, [data-tema="oscuro"] .luna { display: none; }
@@ -239,6 +240,11 @@ tr.on > * { background: var(--nav); }
 
 /* subir, exportar, entrar y registro */
 .lista { list-style: decimal; padding-left: 20px; display: grid; gap: 6px; }
+.guia > summary { min-height: 36px; align-content: center; cursor: pointer; color: var(--accent); font-weight: 500; }
+.guia ol { counter-reset: p; display: grid; gap: 14px; margin-top: 10px; max-width: 72ch; }
+.guia li { counter-increment: p; position: relative; padding-left: 38px; min-height: 26px; line-height: 1.55; }
+.guia li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+.guia code { overflow-wrap: anywhere; }
 .zona { border: 1.5px dashed var(--ctl); border-radius: 10px; padding: 16px; display: grid; gap: 16px; }
 .zona label { display: grid; gap: 8px; font-weight: 500; }
 input[type="file"] { max-width: 100%; color: var(--muted); }

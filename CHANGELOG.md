@@ -6,16 +6,23 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 ## [Sin publicar]
 
 ### Agregado
+- **Dashboard, preparar pendrives:** en *Configurar* → *Pendrive* se eligen las salas y se escribe directo en el pendrive desde
+  Chrome o Edge (copia solo lo que cambió y comprueba cada archivo; los tipos que el navegador no deja escribir van en un
+  `.zip` pequeño que el motor abre solo) o se baja un `.zip` desde cualquier equipo. Lleva solo
+  los programas y las claves de esas salas, y cada preparación queda en el Historial.
+- **Dashboard, importar:** trae las salas, los programas y las claves de un pendrive ya preparado o de `LabSetup-datos`.
 - **Dashboard, salas:** en *Configurar* → *Salas* se crean y editan con un asistente de cinco pasos, también desde el celular,
   con vista previa de los nombres de los equipos. La lista dice qué le falta a cada una. Lo usan los operadores.
 - **Dashboard, programas:** en *Configurar* → *Programas* se sube un instalador o una carpeta completa. Detecta cómo instalarlo
   sin ventanas y cómo comprobar que quedó.
 - **Dashboard, kit base:** en *Administración* → *Kit base* se cargan una vez los archivos de NetSupport y Autologon, la
   licencia, las claves de Office, las redes Wi-Fi, los usuarios que inician sesión solos, la credencial de Cloudflare para
-  los PCs y los códigos de los nombres. La página dice qué falta. Todavía no se usan para preparar pendrives.
+  los PCs y los códigos de los nombres. La página dice qué falta.
 - **Dashboard, cifrado:** las claves y los instaladores se guardan cifrados con la variable nueva `LABSETUP_LLAVE`. Sin ella,
   el kit base queda desactivado y lo demás funciona igual. Si se pierde, hay que cargarlos de nuevo. Las claves guardadas
   no se vuelven a mostrar.
+- **Motor, NetSupport:** si la sala no trae sus `.ini`, el primer PC los genera y los guarda en el pendrive para los demás.
+  Antes comprueba que `CKSINI.exe` sirva para esa plantilla, y si no, lo dice en vez de dejar mal el PC.
 - **Dashboard, archivos grandes:** se suben por partes, así que pueden pesar más de 100 MB detrás de Cloudflare. Si se corta,
   sigue donde quedó, y al terminar se comprueba que llegó igual. Avisa antes si no cabe en el servidor.
 

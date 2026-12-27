@@ -3,6 +3,7 @@
 <div>
   <h2 class="grande">Kit base</h2>
   <p class="gris">Lo que se prepara una vez y usan todas las salas. Se guarda cifrado; las claves no se vuelven a mostrar.</p>
+  {% if d.llave == "lista" %}<p class="gris">¿Ya tienes un pendrive preparado? <a class="enlace" href="/admin/importar">Importa su carpeta</a>.</p>{% endif %}
 </div>
 <div id="kit-estado">
 {% call av(d.aviso("estado"), d.mal) %}{% endcall %}

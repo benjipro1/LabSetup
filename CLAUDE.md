@@ -52,9 +52,9 @@ trabajo real.
   - En PS 5.1, `Get-Content` sin `-Encoding UTF8` lee los archivos UTF-8 como ANSI y rompe las tildes. Para
     leer o escribir docs y JSON, usar `[IO.File]::ReadAllText/WriteAllText` con UTF-8 sin BOM.
 
-## Todo desde el dashboard (en curso)
-- La 2.0.0 quitó `LabSetup.exe`. Lo que hacía pasa al dashboard por etapas: 2.1 claves y archivos cifrados, 2.2 salas y
-  programas, 2.3 preparar el pendrive. El formato del pendrive (`docs/formato-datos.md`) no cambia.
+## Todo desde el dashboard
+- La 2.0.0 quitó `LabSetup.exe` y el dashboard hace lo suyo: claves y archivos cifrados, salas y programas, y preparar el
+  pendrive. El formato del pendrive (`docs/formato-datos.md`) no cambia.
 - El código anterior sirve de referencia: `git show v1.5.0:configurador/src/<archivo>` (`Ui/AsistenteSala.cs`, `Validador.cs`,
   `Detector.cs`, `KitBase.cs`, `Pendrive.cs`, `NetSupportIni.cs`).
 - **Interfaz para operadores, no informáticos:** preguntas simples, mensajes que dicen qué hacer y sin direcciones ni datos
@@ -62,8 +62,8 @@ trabajo real.
 - El nombre de cada persona vive en el dashboard (tabla `nombres`, **Usuarios**): Access solo entrega el correo.
 - **Versión:** `$script:Version` del motor = `version` de `dashboard/Cargo.toml` (CI lo exige) = etiqueta `vX.Y.Z`. Anotar los
   cambios en `CHANGELOG.md`.
-- **CI** (`.github/workflows/ci.yml`): verificar-publico, sintaxis y ASCII del motor, versión, `probar-motor`, `simular-sala` y
-  la imagen del dashboard con `probar-dashboard`.
+- **CI** (`.github/workflows/ci.yml`): verificar-publico, sintaxis y ASCII del motor, versión, `probar-motor`, `simular-sala`, la
+  imagen del dashboard con `probar-dashboard` y, en Windows, el pendrive que esta preparó (`probar-pendrive`).
 
 ## Dashboard (`dashboard/`)
 - Imagen: `docker build -f dashboard/Dockerfile -t labsetup-dashboard:prueba .` desde la raíz. Usa
@@ -97,6 +97,12 @@ trabajo real.
 - Configurar (`src/configurar.rs`, operadores): `config_salas.rs` (sala.json, `Escrito` = lo del asistente, `validar` por paso y
   `faltas`), `programas.rs` (programa.json) y `detector.rs`. Todo se revisa y calcula en Rust; `static/configurar.js` solo
   muestra. Exige una persona con cuenta (`Identidad::es_persona`): el token de servicio va en los pendrives.
+- Preparar pendrives: `pendrive.rs` (qué lleva y el `.zip`; el motor va dentro del binario con `include_dir`), `preparar.rs`
+  (rutas) y `static/pendrive.js` (escritura directa). Lo preparado vive en memoria, con las claves descifradas, y solo lo baja
+  quien lo pidió. `importar.rs` + `static/importar.js` traen una carpeta; los datos pasan por las mismas validaciones.
+  - Para probar `pendrive.js` sin un pendrive: `Pendrive.escribir` acepta una carpeta de `navigator.storage.getDirectory()`. Ojo: ahí el
+    navegador no aplica su lista de tipos prohibidos (`.ini`, `.cfg`, `.dll`, `.manifest`, `.scf`, `.lnk`, `.url`), que en un
+    pendrive real rechaza con TypeError y ni siquiera lista. Esos van en `config/aparte.zip` (`Completar-Pendrive` en el motor).
 - Alertas (`src/equipos.rs`): comparan la serie y el nombre del reporte más reciente de cada uno. `Get-Serie` del
   motor pone el nombre del equipo si la BIOS no trae serie: esas y las de relleno se ignoran. Las salas y lo
   exportado usan `db.visibles()` (sin los ocultos y solo la ronda actual); `db.sin_ocultos()` suma las rondas
@@ -117,6 +123,7 @@ trabajo real.
   tocan el equipo están imitadas en `tools/simulador/imitaciones.ps1`. **Si el motor empieza a usar otro comando que
   cambie el equipo, agregarle su imitación antes de correrla.**
   - Con `-Dashboard <url> -Token <token>` envía a un dashboard de prueba. Nunca al real: los reportes no se borran.
+- Pendrive de punta a punta: `tools/probar-dashboard.ps1 -GuardarZip x.zip` y después `tools/probar-pendrive.ps1 -Zip x.zip`.
 - Un reporte es "enviado" solo si la respuesta trae `"resultado"` (`Enviar-Reporte`): Cloudflare Access y los filtros
   web también responden 200.
 - El dominio, los instaladores, Deep Freeze y el antivirus reales solo se prueban en un PC de sala.

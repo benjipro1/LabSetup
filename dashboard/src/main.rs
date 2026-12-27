@@ -23,9 +23,12 @@ mod distribucion;
 mod equipos;
 mod exportar;
 mod historial;
+mod importar;
 mod ingesta;
 mod kit;
 mod nomenclatura;
+mod pendrive;
+mod preparar;
 mod programas;
 mod reporte;
 mod respaldo;
@@ -51,6 +54,8 @@ pub struct Estado {
     pub claves_access: tokio::sync::Mutex<auth::ClavesAccess>,
     /// Con que se cifra lo que va en el pendrive. Cambia solo si se empieza de nuevo con otra llave.
     pub llave: std::sync::RwLock<cifrado::Llave>,
+    /// Pendrives preparados que se estan bajando.
+    pub pendrives: pendrive::Preparados,
 }
 
 impl Estado {
@@ -122,6 +127,8 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/admin/kit/archivo", get(admin_kit::descargar))
         .route("/admin/kit/archivo/quitar", post(admin_kit::quitar_archivo))
         .route("/admin/kit/empezar", post(admin_kit::empezar))
+        .route("/admin/importar", get(importar::pagina).post(importar::importar).layer(DefaultBodyLimit::max(20 * 1024 * 1024)))
+        .route("/admin/importar/que-hay", get(importar::que_hay))
         .route("/admin/historial", get(admin::historial))
         .route_layer(middleware::from_fn(admin::solo_admin));
     // Salas y programas: cualquier persona con cuenta (ver configurar.rs)
@@ -139,6 +146,12 @@ pub fn rutas(st: Arc<Estado>) -> Router {
         .route("/configurar/programa/{id}", get(configurar::programa).post(configurar::cambiar_programa))
         .route("/configurar/programa/{id}/instalador", post(configurar::cambiar_instalador))
         .route("/configurar/programa/{id}/eliminar", post(configurar::eliminar_programa))
+        .route("/configurar/pendrive", get(preparar::pagina))
+        .route("/configurar/pendrive/calcular", post(preparar::calcular))
+        .route("/configurar/pendrive/preparar", post(preparar::preparar))
+        .route("/configurar/pendrive/{id}/zip", get(preparar::zip))
+        .route("/configurar/pendrive/{id}/aparte", post(preparar::aparte))
+        .route("/configurar/pendrive/{id}/{archivo}", get(preparar::archivo))
         .route_layer(middleware::from_fn(configurar::con_cuenta));
     // Subir archivos del pendrive: el permiso depende de a que carpeta van (ver subidas.rs)
     let subidas = Router::new()
@@ -247,7 +260,7 @@ async fn main() {
     }
     let puerto = cfg.puerto;
     let retencion = cfg.retencion_dias;
-    let st = Arc::new(Estado { cfg, db: std::sync::Mutex::new(db), claves_access: Default::default(), llave: std::sync::RwLock::new(llave) });
+    let st = Arc::new(Estado { cfg, db: std::sync::Mutex::new(db), claves_access: Default::default(), llave: std::sync::RwLock::new(llave), pendrives: Default::default() });
 
     // Siempre corre: el plazo se puede cambiar en el panel sin reiniciar
     let st2 = st.clone();

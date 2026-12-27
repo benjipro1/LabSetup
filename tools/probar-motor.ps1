@@ -141,6 +141,61 @@ $ro = Get-Content "$p\logs\reportes\${runOcupado}_r1.json" -Raw -ErrorAction Sil
 Revisar "el corte se reporta aunque no se pueda leer su registro" ($ro.resultado -eq 'cortado' -and $ro.pasos[0].paso -eq 'NetSupport School' -and (Get-Content "$p\logs\Sala101\errores\$($ro.log.archivo)" -Raw) -match 'no se pudo leer')
 Cancelar-Registro
 
+Write-Host "`n== NetSupport: .ini de una sala nueva (con un CKSINI de imitacion) =="
+# Imita a CKSINI.exe: pone en la primera linea de cada .ini un checksum del resto. $sal cambia el calculo, como otra version.
+function Nuevo-CKSINI([string]$ruta, [string]$sal) {
+    $cs = 'using System;using System.IO;class P{static void Main(){foreach(var n in new[]{"client32u.ini","client32.ini"}){if(!File.Exists(n))continue;var l=File.ReadAllLines(n);uint h=2166136261;' +
+          'foreach(var c in "SAL"+string.Join("\n",l,1,l.Length-1))h=(h^c)*16777619;l[0]="0x"+h.ToString("x8");File.WriteAllLines(n,l);}}}'
+    Remove-Item $ruta -Force -ErrorAction SilentlyContinue
+    Add-Type -TypeDefinition $cs.Replace('SAL', $sal) -OutputAssembly $ruta -OutputType ConsoleApplication
+}
+$nss = Join-Path $p 'programas\netsupport'; New-Item -ItemType Directory -Force $nss | Out-Null
+Nuevo-CKSINI "$nss\CKSINI.exe" 'v14'
+$taller = Join-Path $Dest 'taller-ini'; New-Item -ItemType Directory -Force $taller | Out-Null
+foreach ($n in 'client32u.ini', 'client32.ini') { [IO.File]::WriteAllLines("$taller\$n", [string[]]('0x00000000', '[Client]', "Archivo=$n", 'RoomSpec=LAB209', 'Fin=1')) }
+Copy-Item "$nss\CKSINI.exe" $taller; Start-Process "$taller\CKSINI.exe" -WorkingDirectory $taller -Wait -WindowStyle Hidden
+foreach ($n in 'client32u.ini', 'client32.ini') { Copy-Item "$taller\$n" "$nss\plantilla-$n" -Force }
+$deSala = Join-Path $s1.Dir 'archivos\netsupport'; Remove-Item $deSala -Recurse -Force -ErrorAction SilentlyContinue
+$script:Errores = 0
+$g = Generar-IniNetSupport $s1
+$ini = [IO.File]::ReadAllLines("$deSala\client32u.ini")
+Revisar "genera los dos .ini y quedan en el pendrive" ($g.Count -eq 2 -and (Test-Path "$deSala\client32.ini") -and $script:Errores -eq 0)
+Revisar "con la sala correcta, su checksum y el resto igual" ($ini -contains 'RoomSpec=LAB101' -and $ini -contains 'Fin=1' -and $ini[0] -ne '0x00000000' -and $ini[0] -ne [IO.File]::ReadAllLines("$nss\plantilla-client32u.ini")[0])
+# Con un CKSINI de otra version el checksum no calza: no se usa
+Remove-Item $deSala -Recurse -Force; Nuevo-CKSINI "$nss\CKSINI.exe" 'v99'
+$g = Generar-IniNetSupport $s1
+Revisar "CKSINI de otra version: avisa y no genera nada" ($g.Count -eq 0 -and $script:Errores -eq 1 -and -not (Test-Path $deSala))
+Nuevo-CKSINI "$nss\CKSINI.exe" 'v14'
+$l = [IO.File]::ReadAllLines("$nss\plantilla-client32.ini"); $l[0] = '0x12345678'; [IO.File]::WriteAllLines("$nss\plantilla-client32.ini", $l)
+$script:Errores = 0; $g = Generar-IniNetSupport $s1
+Revisar "client32.ini no calza: sigue solo con client32u.ini" ($g.Count -eq 1 -and $g['client32u.ini'] -and $script:Errores -eq 0)
+
+Write-Host "`n== Archivos que el navegador no puede escribir (config\aparte.zip) =="
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+function Nuevo-Aparte($archivos) {
+    Remove-Item "$p\config\aparte.zip" -Force -ErrorAction SilentlyContinue
+    $z = [IO.Compression.ZipFile]::Open("$p\config\aparte.zip", 'Create')
+    foreach ($k in $archivos.Keys) { $w = New-Object IO.StreamWriter ($z.CreateEntry($k).Open()); $w.Write($archivos[$k]); $w.Dispose() }
+    $z.Dispose()
+}
+$pa = "$p\programas\visor-aparte"
+Nuevo-Aparte ([ordered]@{ 'programas/visor-aparte/uno.ini' = 'uno'; 'programas/visor-aparte/sub/dos.dll' = 'dos' })
+Completar-Pendrive $p
+Revisar "pone cada archivo en su lugar" ([IO.File]::ReadAllText("$pa\uno.ini") -eq 'uno' -and [IO.File]::ReadAllText("$pa\sub\dos.dll") -eq 'dos')
+$hora = (Get-Item "$pa\uno.ini").LastWriteTimeUtc.AddDays(-1); (Get-Item "$pa\uno.ini").LastWriteTimeUtc = $hora
+Remove-Item "$pa\sub" -Recurse -Force
+Completar-Pendrive $p
+Revisar "la segunda vez solo repone lo que falta" ((Get-Item "$pa\uno.ini").LastWriteTimeUtc -eq $hora -and (Test-Path "$pa\sub\dos.dll"))
+Nuevo-Aparte @{ 'programas/visor-aparte/uno.ini' = 'UNO' }
+Completar-Pendrive $p
+Revisar "con otro .zip: actualiza y quita lo que ya no va" ([IO.File]::ReadAllText("$pa\uno.ini") -ceq 'UNO' -and -not (Test-Path "$pa\sub\dos.dll"))
+Nuevo-Aparte @{ '../fuera.ini' = 'x' }
+$err = $null; try { Completar-Pendrive $p } catch { $err = $_.Exception.Message }
+Revisar "no escribe fuera de LabSetup" ($err -match 'no corresponde' -and -not (Test-Path (Join-Path (Split-Path $p -Parent) 'fuera.ini')))
+Remove-Item "$p\config\aparte.*" -Force
+Completar-Pendrive $p
+Revisar "sin aparte.zip no hace nada" (-not (Test-Path "$p\config\aparte.txt"))
+
 Write-Host "`nRESULTADO: $(if ($script:Fallos) { "$script:Fallos prueba(s) FALLARON" } else { 'todas las pruebas pasaron' })" -ForegroundColor $(if ($script:Fallos) { 'Red' } else { 'Green' })
 
 

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Importar{% endblock %}
+{% block contenido %}
+{% let pestana = "kit" %}{% include "admin_tabs.html" %}
+<div><p class="ruta"><a href="/admin/kit">Kit base</a> /</p><h2 class="grande">Importar una carpeta</h2><p class="gris">Trae las salas, los programas y las claves de un pendrive ya preparado (carpeta <code>LabSetup</code>) o del programa anterior (carpeta <code>LabSetup-datos</code>).</p></div>
+{% if !con_llave %}<section class="caja aire"><p>Primero hay que activar el <a class="enlace" href="/admin/kit">kit base</a>.</p></section>
+{% else %}
+<section class="caja aire" id="importar" data-piezas="{{ piezas }}">
+  <div class="acc"><label class="btn pri elige">Elegir carpeta<input type="file" class="oculto" id="carpeta-i" webkitdirectory multiple></label><span class="gris" id="cual-i"></span></div>
+  <p class="gris chico">La carpeta antigua <code>papuconfiguracion</code> no sirve directo: ábrela una vez con LabSetup.exe 1.5.0, que la convierte, y elige aquí el resultado.</p>
+  <form id="lista-i" class="pila" hidden><h3>¿Qué se trae?</h3><ul class="modulos" id="cosas-i"></ul><div class="acc"><button type="submit" class="btn pri">Importar</button></div></form>
+  <div class="sube" id="avance-i" hidden><progress></progress><span role="status"></span><button type="button" class="simple">Cancelar</button></div>
+  <div class="av mal" id="problema-i" role="alert" hidden></div>
+  <div id="listo-i" class="pila" role="status" hidden></div>
+</section>
+<script src="/static/subidas.js?v={{ comun.recursos }}"></script>
+<script src="/static/importar.js?v={{ comun.recursos }}"></script>
+{% endif %}
+{% endblock %}

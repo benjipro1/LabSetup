@@ -15,7 +15,7 @@ registros en un volumen. No necesita base de datos aparte ni nada instalado en l
 | **Sala** | El mapa de la sala (o una tabla) con el estado de cada PC. Al elegir uno se ve qué pasó, dónde está y, si falló, la causa probable y qué hacer. También la lista de números que todavía no reportan y la exportación de la sala. Se actualiza sola cada 30 segundos. |
 | **Equipo** | Cada ejecución del PC (fase, resultado, duración, técnico), sus módulos, programas y pasos con mensajes, y el registro (`.log`) para verlo o descargarlo. Si una ejecución tiene varias revisiones (Deep Freeze), se muestra la más alta. |
 | **Subir registros** | Se elige la carpeta `logs` del pendrive (o archivos sueltos). Cada archivo se valida y el resultado sale archivo por archivo: nuevo, ya estaba, sin reporte o rechazado (con el motivo). Nunca se duplica nada, así que se puede subir la carpeta completa las veces que haga falta. |
-| **Configurar** | Crear y editar las salas y los programas que instalan. Ver [Configurar salas y programas](#configurar-salas-y-programas). |
+| **Configurar** | Crear y editar las salas y los programas que instalan, y preparar los pendrives. Ver [Configurar salas y programas](#configurar-salas-y-programas) y [Preparar un pendrive](#preparar-un-pendrive). |
 | **Administración** | Solo para administradores: usuarios y roles, equipos, salas, archivos, respaldo e historial de cambios. Ver [Roles](#roles), [Equipos y archivos](#equipos-y-archivos) y [Salas y rondas](#salas-y-rondas). |
 | **Exportar** | Excel (`.xlsx`, hojas *Equipos* y *Ejecuciones*) o CSV (con `;` para Excel en español), de todas las salas o de una. |
 
@@ -38,7 +38,7 @@ pueden armar salas con dos pasillos, con mesas en U ni con números que avanzan 
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Operador** | Ver las salas y los equipos, subir registros, exportar, editar la distribución y **configurar** salas y programas. |
+| **Operador** | Ver las salas y los equipos, subir registros, exportar, editar la distribución, **configurar** salas y programas y preparar pendrives. |
 | **Administrador** | Todo lo del Operador, más la página **Administración**: usuarios, equipos, salas, kit base, archivos, respaldo e historial de cambios. |
 
 Los roles usan el correo con que cada persona entra por Cloudflare Access:
@@ -234,13 +234,35 @@ image** activada. Los datos quedan en el volumen y no se pierden.
 Si fijaste una versión (`LABSETUP_VERSION`, por ejemplo `1.3.0`), cámbiala antes del *redeploy*. Sin esa
 variable se usa `latest`.
 
-## Configurar los pendrives
+## Preparar un pendrive
 
-> **Preparar pendrives:** la versión 2.0.0 quitó `LabSetup.exe`. Las salas, los programas, las claves y los pendrives se
-> prepararán desde el dashboard en las próximas versiones. Mientras tanto, los pendrives ya preparados siguen
-> funcionando y se puede usar el `LabSetup.exe` de la
-> [versión 1.5.0](https://github.com/benjipro1/LabSetup/releases/tag/v1.5.0), con *No tengo cuenta o no hay internet* (su
-> inicio de sesión ya no funciona).
+En **Configurar** → **Pendrive** se eligen las salas. Una sala a la que le falta algo no se puede elegir, y dice qué es.
+
+- **Escribir en el pendrive** (Chrome o Edge, en Windows o Mac, con el dashboard en `https`): se elige la raíz del pendrive
+  y el navegador copia solo lo que cambió. Después vuelve a leer cada archivo para comprobarlo. Quita las salas y los
+  programas que ya no van; los registros (`logs`) y lo demás del pendrive no se tocan. Chrome y Edge no dejan que una página
+  escriba algunos tipos de archivo (`.ini`, `.cfg`, `.dll`, accesos directos): esos quedan juntos en `config\aparte.zip` e
+  `INICIAR.bat` o `COMPROBAR.bat` los ponen en su lugar la primera vez, sin que haya que hacer nada.
+- **Descargar .zip** (cualquier equipo): se descomprime en la raíz del pendrive y queda la carpeta `LabSetup`. La página trae
+  la guía paso a paso, y el nombre dice para qué sala es (`LabSetup_Sala-101_SEDWSA01LC01_27-12-2026.zip`). Baja todo cada
+  vez. Desde un celular depende de cada equipo si se puede descomprimir en un pendrive.
+- Lleva el motor de la misma versión del dashboard, y **solo los programas y las claves de esas salas**. La dirección y el
+  token del dashboard se completan solos, con la dirección con que se está viendo la página.
+- El pendrive lleva esas claves **en texto plano**, porque los PCs las necesitan. Por eso cada preparación queda en el
+  Historial, con quién y qué salas. Después de usar el `.zip`, bórralo.
+- Un archivo de más de 4 GB necesita un pendrive en exFAT; la página avisa.
+- **NetSupport:** la configuración de una sala nueva la genera el primer PC, con `CKSINI.exe` y la plantilla del kit base, y
+  queda en el pendrive para los demás.
+- Después de actualizar el dashboard, vuelve a preparar los pendrives para que lleven el motor nuevo.
+
+### Traer lo que ya tienes
+
+Un administrador puede **importar** un pendrive ya preparado (`LabSetup`) o los datos del programa anterior
+(`LabSetup-datos`): **Administración** → **Kit base** → **Importa su carpeta**. Se elige qué traer; lo que ya existe viene sin
+marcar. La carpeta de la versión más antigua (`papuconfiguracion`) se convierte antes con el `LabSetup.exe` de la
+[versión 1.5.0](https://github.com/benjipro1/LabSetup/releases/tag/v1.5.0).
+
+### Conexión de los PCs con el dashboard
 
 El pendrive lleva estos datos en `config\secretos.json`, sección `dashboard`:
 
