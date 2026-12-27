@@ -3,7 +3,7 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El motor y el dashboard comparten número de versión.
 
-## [Sin publicar]
+## [2.1.0] - 2026-12-27
 
 Hay que volver a preparar los pendrives para que pregunten quién configura.
 
