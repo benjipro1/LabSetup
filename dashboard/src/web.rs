@@ -41,7 +41,7 @@ pub struct Comun {
 
 fn recursos() -> &'static str {
     static HUELLA: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js"), include_str!("../static/subidas.js"), include_str!("../static/kit.js"), include_str!("../static/configurar.js")).as_bytes())[..10].to_string())
+    HUELLA.get_or_init(|| reporte::sha256_hex(concat!(include_str!("../static/app.css"), include_str!("../static/app.js"), include_str!("../static/sala.js"), include_str!("../static/archivos.js"), include_str!("../static/subidas.js"), include_str!("../static/kit.js"), include_str!("../static/configurar.js"), include_str!("../static/pendrive.js"), include_str!("../static/importar.js")).as_bytes())[..10].to_string())
 }
 
 pub fn comun(st: &Estado, id: &Option<Extension<Identidad>>, seccion: &'static str) -> Comun {
@@ -700,7 +700,7 @@ pub async fn entrar_form(State(st): State<Arc<Estado>>) -> Response {
     }
 }
 
-fn es_https(cab: &HeaderMap) -> bool {
+pub fn es_https(cab: &HeaderMap) -> bool {
     let h = |n: &str| cab.get(n).and_then(|v| v.to_str().ok()).unwrap_or("").to_lowercase();
     h("x-forwarded-proto") == "https" || h("cf-visitor").contains("https")
 }
@@ -738,6 +738,8 @@ pub async fn estatico(Path(archivo): Path<String>) -> Response {
         "archivos.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/archivos.js")),
         "subidas.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/subidas.js")),
         "configurar.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/configurar.js")),
+        "pendrive.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/pendrive.js")),
+        "importar.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/importar.js")),
         "kit.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/kit.js")),
         "sala.js" => ("text/javascript; charset=utf-8", include_bytes!("../static/sala.js")),
         "inter.woff2" => ("font/woff2", include_bytes!("../static/inter.woff2")),

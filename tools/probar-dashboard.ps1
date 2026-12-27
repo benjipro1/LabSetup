@@ -17,9 +17,11 @@
       - Salas creadas con el asistente, rondas, y un respaldo que se restaura en otro contenedor.
       - Kit base: claves que nunca se muestran, subir por trozos, cortar y seguir, y el respaldo con la llave, sin ella
         y con otra. Programas (subirlos y detectar como se instalan) y salas que dicen que les falta.
+      - Importar una carpeta y preparar un pendrive: solo con las claves y los programas de sus salas. Con -GuardarZip <ruta> lo
+        deja guardado, para revisarlo en Windows con tools\probar-pendrive.ps1.
     Sale con 1 si algo falla. Funciona en Windows PowerShell 5.1 y en PowerShell 7 (Linux en la CI).
 #>
-param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$Repo = (Split-Path $PSScriptRoot -Parent))
+param([string]$Imagen = 'labsetup-dashboard:prueba', [int]$Puerto = 18080, [string]$GuardarZip = '', [string]$Repo = (Split-Path $PSScriptRoot -Parent))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 $script:Fallos = 0
@@ -534,6 +536,56 @@ try {
         Revisar "llave perdida: empezar de nuevo" ($r.Texto -match 'Falta para completarlo' -and $r.Texto -notmatch 'data-reemplazar="LAB_WIFI"' -and (Pedir POST '/admin/kit/clave' 'tipo=red&nombre=NUEVA&clave=12345678' $form -cab $jefeHx).Texto -match 'Se guard. la clave de la red NUEVA')
         Revisar "empezar de nuevo no sirve con la llave buena" ((Pedir POST '/admin/kit/empezar' 'si=1' $form -cab $jefeHx).Codigo -eq 409)
     } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    Detener-Contenedor $c1
+
+    # ================================================================ importar y preparar un pendrive
+    Write-Host "`n== Importar y preparar un pendrive ==" -ForegroundColor Cyan
+    Iniciar-Contenedor $c1 ($entorno + "LABSETUP_LLAVE=$llave" + "LABSETUP_TOKEN=$token")
+    [void](Pedir GET '/' -cab $ana)
+    $ej = Join-Path $Repo 'ejemplos/LabSetup'
+    $leer = { param($f) [IO.File]::ReadAllText((Join-Path $ej $f)) }
+    $sec = (& $leer 'config/secretos.ejemplo.json') | ConvertFrom-Json
+    # Claves de relleno, armadas aqui para que verificar-publico no las confunda con claves reales
+    $sec.office.'office-2024'[0].clave = @('A' * 5) * 5 -join '-'; $sec.office.'office-2024'[1].clave = @('B' * 5) * 5 -join '-'
+    $sec.cuentas.'EJEMPLO\lab-docente' = 'clave-de-lab-docente'
+    $sec.redes | Add-Member OTRA_RED 'clave-de-otra-red'
+    $sec.dashboard.cfAccessClientId = 'id-de-prueba.access'; $sec.dashboard.cfAccessClientSecret = 'secreto0123456789012345'
+    $mz = [byte[]](@(0x4D, 0x5A) + @(7) * 5000)
+    $ini = [Text.Encoding]::ASCII.GetBytes("0x00000000`r`nRoomSpec=LAB101`r`n")
+    foreach ($x in 'programas/netsupport/Setup.exe', 'programas/netsupport/CKSINI.exe', 'programas/netsupport/plantilla-client32u.ini', 'programas/autologon/Autologon64.exe', 'programas/7zip/7z2408-x64.exe') { [void](& $subir $x $mz $jefeHx) }
+    $deLa101 = 'salas/Sala101/archivos/netsupport/client32u.ini', 'salas/Sala101/archivos/netsupport/client32.ini'
+    foreach ($x in $deLa101) { [void](& $subir $x $ini $jefeHx) }
+    $cuerpo = '{"secretos":' + ($sec | ConvertTo-Json -Depth 8 -Compress) + ',"nomenclatura":' + (& $leer 'config/nomenclatura.json') +
+        ',"programas":[{"datos":' + (& $leer 'programas/7zip/programa.json') + ',"archivos":["programas/7zip/7z2408-x64.exe"]}],"salas":[{"datos":' +
+        (& $leer 'salas/Sala101/sala.json') + ',"archivos":["' + ($deLa101 -join '","') + '"]},{"datos":' + (& $leer 'salas/Sala102/sala.json') + ',"archivos":[]}]}'
+    Revisar "importar es solo de administradores" ((Pedir POST '/admin/importar' $cuerpo -cab $anaHx).Codigo -eq 403 -and (Pedir GET '/admin/importar' -cab $ana).Codigo -eq 403)
+    $r = Pedir POST '/admin/importar' $cuerpo -cab $jefeHx
+    Revisar "importar: claves, codigos, programa y salas" ($r.Codigo -eq 200 -and $r.Texto -match '"mal":\[\]' -and $r.Texto -match 'Laboratorio 101' -and $r.Texto -match '7-Zip')
+    Revisar "lo importado no devuelve ninguna clave" ($r.Texto -notmatch 'clave-de' -and (Pedir GET '/admin/kit' -cab $jefe).Texto -notmatch 'clave-de-')
+    $r = Pedir POST '/configurar/pendrive/preparar' '{"salas":["101"]}' -cab $anaHx
+    Revisar "a la sala 101 le falta su Deep Freeze: no se prepara, y dice por que" ($r.Codigo -eq 422 -and $r.Texto -match 'Laboratorio 101 no est. lista: Falta el instalador de Deep Freeze')
+    [void](& $subir 'salas/Sala101/archivos/deepfreeze/DFCloud_Sala101.exe' $mz $anaHx)
+    Revisar "sin una cuenta no se prepara nada" ((Pedir POST '/configurar/pendrive/preparar' '{"salas":["101"]}' -cab (& $como '' -Hx)).Codigo -eq 403)
+    $p = (Pedir POST '/configurar/pendrive/preparar' '{"salas":["101","102"]}' -cab $anaHx).Texto | ConvertFrom-Json
+    $rutas = @($p.archivos | ForEach-Object { $_.ruta })
+    Revisar "un operador prepara: motor, salas, programas y claves" (@('INICIAR.bat', 'motor/LabSetup.ps1', 'config/secretos.json', 'programas/7zip/programa.json', 'salas/Sala102/sala.json' | Where-Object { $rutas -notcontains $_ }).Count -eq 0)
+    $r = Pedir GET "/configurar/pendrive/$($p.id)/zip" -cab $ana
+    $z = & $leerZip $r.Bytes
+    $mal = foreach ($a in $p.archivos) { $e = $z.GetEntry("LabSetup/$($a.ruta)"); if (-not $e) { $a.ruta; continue }; $ms = New-Object IO.MemoryStream; $s = $e.Open(); $s.CopyTo($ms); $s.Dispose(); if ((Sha256 $ms.ToArray()) -ne $a.sha256) { $a.ruta } }
+    Revisar "el .zip trae cada archivo igual, y nada mas" ($r.Codigo -eq 200 -and -not $mal -and $z.Entries.Count -eq $rutas.Count)
+    if ($GuardarZip) { [IO.File]::WriteAllBytes($GuardarZip, $r.Bytes) }
+    $n = [array]::IndexOf($rutas, 'config/secretos.json')
+    $claves = (Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto
+    Revisar "sus claves: las de esas salas y no las demas" ($claves -match 'clave-del-wifi' -and $claves -match 'id-de-prueba.access' -and $claves -match $token -and $claves -match [regex]::Escape($script:Base) -and $claves -notmatch 'OTRA_RED')
+    $n = [array]::IndexOf($rutas, 'config/tecnico.json')
+    Revisar "va a nombre de quien lo preparo" ((Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto -match 'ana@ejemplo.local')
+    Revisar "otra persona no puede bajar lo que preparo" ((Pedir GET "/configurar/pendrive/$($p.id)/zip" -cab $jefe).Codigo -eq 404)
+    $p = (Pedir POST '/configurar/pendrive/preparar' '{"salas":["102"]}' -cab $anaHx).Texto | ConvertFrom-Json
+    $n = [array]::IndexOf(@($p.archivos | ForEach-Object { $_.ruta }), 'config/secretos.json')
+    $claves = (Pedir GET "/configurar/pendrive/$($p.id)/$n" -cab $ana).Texto
+    Revisar "solo la sala 102: sin las claves de la 101" ($claves -notmatch 'clave-de' -and $claves -notmatch 'AAAAA' -and @($p.archivos | Where-Object { $_.ruta -like 'programas/netsupport*' -or $_.ruta -like '*Sala101*' }).Count -eq 0)
+    $r = Pedir GET '/admin/historial?seccion=Pendrives' -cab $jefe
+    Revisar "cada preparacion queda en el historial" ($r.Texto -match 'Prepar. un pendrive con Laboratorio 101, Sala de prueba sin dominio')
     Detener-Contenedor $c1
 
     Iniciar-Contenedor $c1 @("LABSETUP_TOKEN=$token", 'LABSETUP_ACCESO=validar', 'LABSETUP_CF_EQUIPO=equipo-de-prueba.invalid', 'LABSETUP_CF_AUD=aud-de-prueba')

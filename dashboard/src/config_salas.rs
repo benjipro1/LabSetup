@@ -456,6 +456,11 @@ pub fn ultima_de(db: &Db, quien: &str) -> rusqlite::Result<Option<Sala>> {
 
 /// Revisa y guarda. `nombre`: el de la persona, que va en la sala.
 pub fn guardar(db: &Db, quien: &str, nombre: &str, e: &Escrito) -> rusqlite::Result<Result<Sala, Corregir>> {
+    guardar_como(db, quien, nombre, e, if e.original.is_empty() { "Creó" } else { "Editó" })
+}
+
+/// Igual, diciendo en el historial como llego: "Creó", "Editó" o "Importó".
+pub fn guardar_como(db: &Db, quien: &str, nombre: &str, e: &Escrito, hizo: &str) -> rusqlite::Result<Result<Sala, Corregir>> {
     let mut s = e.sala();
     let otras = lista(db)?;
     let existe = otras.iter().find(|o| !e.original.is_empty() && o.id.eq_ignore_ascii_case(&e.original));
@@ -481,7 +486,7 @@ pub fn guardar(db: &Db, quien: &str, nombre: &str, e: &Escrito) -> rusqlite::Res
     )?;
     // Si se habia agregado a mano para verla en 0%, ahora manda esta
     t.execute("DELETE FROM salas_manuales WHERE id = ?1 COLLATE NOCASE", params![s.id])?;
-    historial::anotar(&t, quien, historial::SALAS, &format!("{} la sala {}, {} equipos", if existe.is_some() { "Editó" } else { "Creó" }, s.nombre, s.nomenclatura.cantidad_equipos))?;
+    historial::anotar(&t, quien, historial::SALAS, &format!("{hizo} la sala {}, {} equipos", s.nombre, s.nomenclatura.cantidad_equipos))?;
     t.commit()?;
     let df = format!("{}archivos/deepfreeze/", s.carpeta());
     almacen::quitar_carpeta(db, &df, &[format!("{}{}", s.carpeta(), s.modulos.deepfreeze.instalador)])?;

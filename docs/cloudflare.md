@@ -138,16 +138,13 @@ debe aparecer el dashboard (todavía sin salas).
 
 ## Paso 7: cargar el token en los pendrives y probar desde una sala
 
-1. En el pendrive, `config\secretos.json`, sección `dashboard`:
-   - `url`: `https://labsetup.tu-dominio`
-   - `token`: el `LABSETUP_TOKEN`
-   - `cfAccessClientId`: el *Client ID* del paso 5
-   - `cfAccessClientSecret`: el *Client Secret* del paso 5
-2. Guarda el archivo y revísalo con `COMPROBAR.bat`.
+1. En el dashboard, **Administración** → **Kit base** → **Credencial de Cloudflare para los PCs**: el *Client ID* y el *Client
+   Secret* del paso 5. La dirección y el `LABSETUP_TOKEN` se agregan solos.
+2. **Prepara de nuevo los pendrives** en **Configurar** → **Pendrive** y revisa uno con `COMPROBAR.bat`.
 3. En un PC de la sala, conectado a la red de la sala, abre `PROBAR-CONEXION.bat` desde el pendrive. Lo bueno
    es:
    ```
-   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 1.5.0)
+   [OK] Dashboard https://labsetup.tu-dominio responde y acepta el token (version 2.3.0)
    ```
 
 Si sale otra cosa:

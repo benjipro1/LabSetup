@@ -412,7 +412,7 @@ function Comprobar-Pendrive {
             if (-not (Get-LicenciaNSS)) { Falla "NetSupport: falta la licencia en secretos.json" }
             $ini = Join-Path $s.Dir 'archivos\netsupport\client32u.ini'
             if ((Test-Path $ini) -and ((Get-Content $ini) -match "^RoomSpec=$([regex]::Escape($s.NetSupport.RoomSpec))$")) { OK "NetSupport $($s.NetSupport.RoomSpec): client32u.ini listo" }
-            elseif ((Test-Path (Join-Path $dn 'plantilla-client32u.ini')) -and (Test-Path (Join-Path $dn 'CKSINI.exe'))) { Aviso "NetSupport $($s.NetSupport.RoomSpec): sin client32u.ini de la sala; se generara en cada PC con CKSINI" }
+            elseif ((Test-Path (Join-Path $dn 'plantilla-client32u.ini')) -and (Test-Path (Join-Path $dn 'CKSINI.exe'))) { OK "NetSupport $($s.NetSupport.RoomSpec): client32u.ini se genera en el primer PC de la sala" }
             else { Falla "NetSupport $($s.NetSupport.RoomSpec): falta archivos\netsupport\client32u.ini (vuelve a preparar el pendrive)" }
         }
         if ($s.Office.Activo) {

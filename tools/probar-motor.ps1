@@ -141,6 +141,35 @@ $ro = Get-Content "$p\logs\reportes\${runOcupado}_r1.json" -Raw -ErrorAction Sil
 Revisar "el corte se reporta aunque no se pueda leer su registro" ($ro.resultado -eq 'cortado' -and $ro.pasos[0].paso -eq 'NetSupport School' -and (Get-Content "$p\logs\Sala101\errores\$($ro.log.archivo)" -Raw) -match 'no se pudo leer')
 Cancelar-Registro
 
+Write-Host "`n== NetSupport: .ini de una sala nueva (con un CKSINI de imitacion) =="
+# Imita a CKSINI.exe: pone en la primera linea de cada .ini un checksum del resto. $sal cambia el calculo, como otra version.
+function Nuevo-CKSINI([string]$ruta, [string]$sal) {
+    $cs = 'using System;using System.IO;class P{static void Main(){foreach(var n in new[]{"client32u.ini","client32.ini"}){if(!File.Exists(n))continue;var l=File.ReadAllLines(n);uint h=2166136261;' +
+          'foreach(var c in "SAL"+string.Join("\n",l,1,l.Length-1))h=(h^c)*16777619;l[0]="0x"+h.ToString("x8");File.WriteAllLines(n,l);}}}'
+    Remove-Item $ruta -Force -ErrorAction SilentlyContinue
+    Add-Type -TypeDefinition $cs.Replace('SAL', $sal) -OutputAssembly $ruta -OutputType ConsoleApplication
+}
+$nss = Join-Path $p 'programas\netsupport'; New-Item -ItemType Directory -Force $nss | Out-Null
+Nuevo-CKSINI "$nss\CKSINI.exe" 'v14'
+$taller = Join-Path $Dest 'taller-ini'; New-Item -ItemType Directory -Force $taller | Out-Null
+foreach ($n in 'client32u.ini', 'client32.ini') { [IO.File]::WriteAllLines("$taller\$n", [string[]]('0x00000000', '[Client]', "Archivo=$n", 'RoomSpec=LAB209', 'Fin=1')) }
+Copy-Item "$nss\CKSINI.exe" $taller; Start-Process "$taller\CKSINI.exe" -WorkingDirectory $taller -Wait -WindowStyle Hidden
+foreach ($n in 'client32u.ini', 'client32.ini') { Copy-Item "$taller\$n" "$nss\plantilla-$n" -Force }
+$deSala = Join-Path $s1.Dir 'archivos\netsupport'; Remove-Item $deSala -Recurse -Force -ErrorAction SilentlyContinue
+$script:Errores = 0
+$g = Generar-IniNetSupport $s1
+$ini = [IO.File]::ReadAllLines("$deSala\client32u.ini")
+Revisar "genera los dos .ini y quedan en el pendrive" ($g.Count -eq 2 -and (Test-Path "$deSala\client32.ini") -and $script:Errores -eq 0)
+Revisar "con la sala correcta, su checksum y el resto igual" ($ini -contains 'RoomSpec=LAB101' -and $ini -contains 'Fin=1' -and $ini[0] -ne '0x00000000' -and $ini[0] -ne [IO.File]::ReadAllLines("$nss\plantilla-client32u.ini")[0])
+# Con un CKSINI de otra version el checksum no calza: no se usa
+Remove-Item $deSala -Recurse -Force; Nuevo-CKSINI "$nss\CKSINI.exe" 'v99'
+$g = Generar-IniNetSupport $s1
+Revisar "CKSINI de otra version: avisa y no genera nada" ($g.Count -eq 0 -and $script:Errores -eq 1 -and -not (Test-Path $deSala))
+Nuevo-CKSINI "$nss\CKSINI.exe" 'v14'
+$l = [IO.File]::ReadAllLines("$nss\plantilla-client32.ini"); $l[0] = '0x12345678'; [IO.File]::WriteAllLines("$nss\plantilla-client32.ini", $l)
+$script:Errores = 0; $g = Generar-IniNetSupport $s1
+Revisar "client32.ini no calza: sigue solo con client32u.ini" ($g.Count -eq 1 -and $g['client32u.ini'] -and $script:Errores -eq 0)
+
 Write-Host "`nRESULTADO: $(if ($script:Fallos) { "$script:Fallos prueba(s) FALLARON" } else { 'todas las pruebas pasaron' })" -ForegroundColor $(if ($script:Fallos) { 'Red' } else { 'Green' })
 
 

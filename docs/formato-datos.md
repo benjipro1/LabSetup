@@ -15,6 +15,7 @@ Ejemplos completos y ficticios en [`ejemplos/LabSetup/`](../ejemplos/LabSetup/).
   config\
     tecnico.json               dueño del pendrive (quien lo preparó)
     secretos.json              claves: redes, cuentas, Office, licencia de NetSupport, dashboard
+    contenido.json             solo si se escribió directo: qué copió el navegador, para no repetirlo. El motor no lo usa
   programas\
     autologon\Autologon64.exe  herramienta del módulo Autologon
     netsupport\                módulo NetSupport: Setup.exe, CKSINI.exe, plantilla-client32u.ini, plantilla-client32.ini
@@ -105,7 +106,8 @@ Reglas para una sala válida:
 
 - **netsupport**
   - Alumnos: instala el componente Student y copia `archivos/netsupport/client32u.ini` y `client32.ini` de
-    la sala. Se generan con CKSINI a partir de las plantillas; si faltan, el motor los genera en el PC.
+    la sala. Si faltan, el primer PC los genera con CKSINI a partir de las plantillas (antes comprueba que CKSINI
+    reproduzca el checksum de la plantilla) y los guarda en el pendrive para los demás.
   - Profesor (si `tutorEnProfesor`): instala el componente Tutor.
   - La licencia está en `secretos.netsupport`.
 - **office**

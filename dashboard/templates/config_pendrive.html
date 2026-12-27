@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Preparar pendrive{% endblock %}
+{% block contenido %}
+{% let pestana = "pendrive" %}{% include "configurar_tabs.html" %}
+<div><h2 class="grande">Preparar un pendrive</h2><p class="gris">Elige las salas. Lleva solo sus programas y sus claves, y queda a tu nombre en los reportes.</p></div>
+{% if !con_llave %}<section class="caja aire"><p>Todavía no se pueden preparar pendrives: pídele a un administrador que active el kit base.</p></section>
+{% else if salas.is_empty() %}<section class="caja aire"><p>Primero crea una sala.</p><div><a class="btn pri" href="/configurar/salas/nueva">Crear la primera sala</a></div></section>
+{% else %}
+{% if !sin_envio.is_empty() %}<div class="av ojo"><span>{{ sin_envio }}</span></div>{% endif %}
+<form class="caja aire" id="pendrive">
+  <ul class="modulos">{% for s in salas %}<li><label class="si"><input type="checkbox" name="sala" value="{{ s.id }}" autocomplete="off"{% if !s.falta.is_empty() %} disabled{% endif %}><b>{{ s.nombre }}</b><span class="gris">{{ s.equipos }} equipos</span></label>
+    {% if !s.falta.is_empty() %}<div><ul class="faltas chico">{% for f in s.falta %}<li class="t-error">{{ f }}</li>{% endfor %}</ul><p class="chico"><a class="enlace" href="/configurar/sala/{{ s.id }}">Editar la sala</a></p></div>{% endif %}</li>{% endfor %}</ul>
+  <p id="pesa" class="gris" role="status">Elige al menos una sala.</p>
+  <div class="acc"><button type="button" class="btn pri" id="escribir" disabled hidden>Escribir en el pendrive</button><button type="button" class="btn" id="bajar-zip" disabled>Descargar .zip</button></div>
+  <p class="gris chico" id="sin-directo" hidden>Con Chrome o Edge en un computador también se puede escribir directo en el pendrive.</p>
+  <div class="sube" id="avance-p" hidden><progress></progress><span role="status"></span><button type="button" class="simple">Cancelar</button></div>
+  <div class="av mal" id="problema-p" role="alert" hidden></div>
+  <div class="av ojo" id="nota-p" hidden></div>
+  <div id="listo-p" class="pila" role="status" hidden></div>
+</form>
+<section class="caja aire"><h3>Cuídalo como una llave</h3><p class="gris">El pendrive lleva las contraseñas de esas salas a la vista de quien lo abra. No lo dejes en un PC de alumnos ni en una carpeta compartida. Cada preparación queda en el Historial.</p></section>
+<script src="/static/subidas.js?v={{ comun.recursos }}"></script>
+<script src="/static/pendrive.js?v={{ comun.recursos }}"></script>
+{% endif %}
+{% endblock %}
