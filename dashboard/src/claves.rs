@@ -141,7 +141,9 @@ pub fn acceso(id: &str, secreto: &str) -> Result<Nueva, String> {
     if !id.ends_with(".access") || id.len() > 200 {
         return Err("El Client ID termina en «.access». Cópialo de nuevo desde Cloudflare.".into());
     }
-    if secreto.len() < 20 || secreto.len() > 200 || !secreto.chars().all(|c| c.is_ascii_alphanumeric()) {
+    // Desde agosto de 2026 empieza con "cfast_" (54 caracteres en total); los anteriores son 64 hexadecimales y siguen sirviendo.
+    let minimo = if secreto.starts_with("cfast_") { 54 } else { 20 };
+    if secreto.len() < minimo || secreto.len() > 200 || !secreto.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err("El Client Secret no está completo. Cópialo de nuevo desde Cloudflare.".into());
     }
     let valor = serde_json::json!({ "cfAccessClientId": id, "cfAccessClientSecret": secreto });
@@ -297,5 +299,11 @@ pub mod pruebas {
         assert!(acceso("abc", "0123456789012345678901").is_err());
         let a = acceso("CF-Access-Client-Id: abc.access", "CF-Access-Client-Secret: 0123456789012345678901").unwrap();
         assert!(a.valor.contains(r#""abc.access""#) && a.valor.contains(r#""0123456789012345678901""#));
+        // El formato nuevo de Cloudflare. Se arma aqui para que ningun buscador de claves lo confunda con uno real.
+        let nuevo = format!("cfast_{}", "a1B2".repeat(12));
+        assert!(acceso("abc.access", &format!(" CF-Access-Client-Secret: {nuevo}\n")).unwrap().valor.contains(&nuevo));
+        assert!(acceso("abc.access", &nuevo[..nuevo.len() - 1]).is_err());
+        assert!(acceso("abc.access", &"0a".repeat(32)).is_ok());
+        assert!(acceso("abc.access", "0123456789 0123456789012").is_err());
     }
 }

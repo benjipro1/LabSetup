@@ -3,6 +3,14 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [SemVer](https://semver.org/lang/es/). El motor y el dashboard comparten número de versión.
 
+## [2.2.1] - 2026-12-31
+
+El motor no cambia: los pendrives preparados con la 2.1.0 o la 2.2.0 siguen al día.
+
+### Corregido
+- **Dashboard, credencial de Cloudflare:** rechazaba los *Client Secret* creados desde agosto de 2026, que empiezan con `cfast_`,
+  con el mensaje "no está completo". Los anteriores siguen sirviendo.
+
 ## [2.2.0] - 2026-12-27
 
 El motor no cambia: los pendrives preparados con la 2.1.0 siguen al día.
