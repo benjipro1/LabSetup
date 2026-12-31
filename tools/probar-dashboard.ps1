@@ -558,7 +558,7 @@ try {
     $sec.office.'office-2024'[0].clave = @('A' * 5) * 5 -join '-'; $sec.office.'office-2024'[1].clave = @('B' * 5) * 5 -join '-'
     $sec.cuentas.'EJEMPLO\lab-docente' = 'clave-de-lab-docente'
     $sec.redes | Add-Member OTRA_RED 'clave-de-otra-red'
-    $sec.dashboard.cfAccessClientId = 'id-de-prueba.access'; $sec.dashboard.cfAccessClientSecret = 'secreto0123456789012345'
+    $sec.dashboard.cfAccessClientId = 'id-de-prueba.access'; $sec.dashboard.cfAccessClientSecret = 'cfast_' + 'a1B2' * 12
     $mz = [byte[]](@(0x4D, 0x5A) + @(7) * 5000)
     $ini = [Text.Encoding]::ASCII.GetBytes("0x00000000`r`nRoomSpec=LAB101`r`n")
     foreach ($x in 'programas/netsupport/Setup.exe', 'programas/netsupport/CKSINI.exe', 'programas/netsupport/plantilla-client32u.ini', 'programas/autologon/Autologon64.exe', 'programas/7zip/7z2408-x64.exe') { [void](& $subir $x $mz $jefeHx) }
